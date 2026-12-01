@@ -30,7 +30,7 @@ export class FeishuInteractions {
     private readonly runtime: OrcaRuntimeService,
     private readonly store: FeishuStore,
     private readonly b: Binding,
-    api: () => Promise<Pick<FeishuTransport, 'request' | 'reply'>>,
+    api: () => Promise<Pick<FeishuTransport, 'request' | 'reply' | 'unreact'>>,
     signal: AbortSignal,
     private readonly active: () => boolean,
     private readonly wake: () => void

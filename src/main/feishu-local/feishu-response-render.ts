@@ -54,6 +54,17 @@ export function feishuResponseText(data: FeishuCardData): string {
   }
   return [...new Set(texts)].join('\n\n')
 }
+/** A response card is posted once the turn settles; until then the message's reaction is the progress signal. */
+export function feishuResponseSettled(data: FeishuCardData): boolean {
+  const response = data.response
+  return Boolean(
+    response &&
+    (response.phase === 'stopped' ||
+      (response.final !== undefined && !response.workersRunning) ||
+      response.supersededBy ||
+      response.question?.pending)
+  )
+}
 export function feishuResponseCard(data: FeishuCardData, botName: string, streaming = false) {
   const response = data.response!
   const cancelled = response.phase === 'stopped'

@@ -5,7 +5,7 @@ import type { FeishuStore } from './feishu-store-ops'
 import type { FeishuTransport } from './feishu-transport'
 import { cardData } from './feishu-card-data'
 import { feishuControlCard } from './feishu-card-render'
-import { feishuResponseCard } from './feishu-response-render'
+import { feishuResponseCard, feishuResponseSettled } from './feishu-response-render'
 import { replyFeishu } from './feishu-replies'
 
 export class FeishuCardDelivery {
@@ -16,7 +16,7 @@ export class FeishuCardDelivery {
   constructor(
     private readonly store: FeishuStore,
     private readonly b: Binding,
-    private readonly api: () => Promise<Pick<FeishuTransport, 'request' | 'reply'>>,
+    private readonly api: () => Promise<Pick<FeishuTransport, 'request' | 'reply' | 'unreact'>>,
     private readonly signal: AbortSignal,
     private readonly active: () => boolean
   ) {
@@ -58,6 +58,15 @@ export class FeishuCardDelivery {
     if (card.revision <= card.sent) {
       return card.message
     }
+    // An explicit progress note may show early; otherwise the reaction marks the working turn.
+    if (
+      data.kind === 'response' &&
+      !card.message &&
+      !feishuResponseSettled(data) &&
+      !data.response?.progress.length
+    ) {
+      return null
+    }
     if (!(await this.store.sendingCard(this.b.account, id, Date.now()))) {
       return null
     }
@@ -89,6 +98,15 @@ export class FeishuCardDelivery {
     if (route) {
       await this.store.putRoute(this.b.account, message, route)
     }
+    if (data.kind === 'response' && feishuResponseSettled(data)) {
+      await this.releaseReaction(card.original)
+    }
     return message
+  }
+  private async releaseReaction(mid: string): Promise<void> {
+    const reaction = await this.store.takeReaction(this.b.account, mid)
+    if (reaction) {
+      await (await this.api()).unreact(mid, reaction).catch(() => {})
+    }
   }
 }

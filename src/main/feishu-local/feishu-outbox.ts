@@ -11,7 +11,7 @@ import { drainFeishuTextOutbox } from './feishu-text-outbox'
 
 /** The journal owns one answer; the response store follows its latest accepted continuation. */
 export async function drainFeishuOutbox(
-  api: Pick<FeishuTransport, 'reply' | 'upload'>,
+  api: Pick<FeishuTransport, 'reply' | 'upload' | 'unreact'>,
   journal: ConnectorReplyJournal,
   inbox: FeishuStore,
   b: Binding,
@@ -156,6 +156,10 @@ export async function drainFeishuOutbox(
         if (!id || !(await cards.publish(id))) {
           changed()
           return
+        }
+        const reaction = await inbox.takeReaction(b.account, row.deliveryId)
+        if (reaction) {
+          await api.unreact(row.deliveryId, reaction).catch(() => {})
         }
         await journal.sent([{ account: b.account, deliveryId: row.deliveryId }])
       })

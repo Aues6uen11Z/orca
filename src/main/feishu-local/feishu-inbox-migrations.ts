@@ -29,4 +29,7 @@ export function migrateFeishuInbox(db: Database.Database): void {
   if (!columns.some((c) => c.name === 'stored_path')) {
     db.exec('ALTER TABLE inbox ADD COLUMN stored_path TEXT')
   }
+  if (!columns.some((c) => c.name === 'reaction')) {
+    db.exec('ALTER TABLE inbox ADD COLUMN reaction TEXT')
+  }
 }

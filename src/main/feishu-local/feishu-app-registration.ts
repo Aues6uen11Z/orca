@@ -14,6 +14,7 @@ const ADDONS: AppAddons = {
       'im:chat:readonly',
       'im:chat.members:read',
       'im:resource',
+      'im:message.reactions:write_only',
       'cardkit:card:write'
     ]
   },

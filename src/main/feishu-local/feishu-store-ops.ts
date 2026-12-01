@@ -39,6 +39,8 @@ const OPS = [
   'uploaded',
   'filePosted',
   'takeProgress',
+  'reactionPosted',
+  'takeReaction',
   'stored',
   'admitted',
   'review',

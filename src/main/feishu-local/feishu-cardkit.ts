@@ -5,7 +5,11 @@ import type { FeishuCardRow } from './feishu-card-store'
 import type { FeishuCardData } from './feishu-card-data'
 import type { FeishuTransport } from './feishu-transport'
 import { replyFeishu } from './feishu-replies'
-import { feishuResponseCard, feishuResponseText } from './feishu-response-render'
+import {
+  feishuResponseCard,
+  feishuResponseSettled,
+  feishuResponseText
+} from './feishu-response-render'
 import {
   streamCardContent,
   updateCardKitCard,
@@ -38,11 +42,7 @@ export class FeishuCardKit {
       await this.store.cardkit(this.b.account, card.id, entity)
     }
     const sequence = () => this.store.cardSequence(this.b.account, card.id)
-    const complete =
-      data.response?.phase === 'stopped' ||
-      (data.response?.final !== undefined && !data.response.workersRunning) ||
-      Boolean(data.response?.supersededBy) ||
-      Boolean(data.response?.question?.pending)
+    const complete = feishuResponseSettled(data)
     const text = feishuResponseText(data)
     // Layout changes replace the card; ordinary token updates touch only the answer element.
     const layout = JSON.stringify({

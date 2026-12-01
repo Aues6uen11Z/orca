@@ -173,6 +173,25 @@ export async function openFeishuSdk(
     async reply(mid: string, chat: string, message: FeishuReply, uuid: string) {
       return replyToOriginal(client, mid, chat, message, uuid)
     },
+    async react(mid: string, emoji: string) {
+      const result = await client.im.v1.messageReaction.create({
+        path: { message_id: mid },
+        data: { reaction_type: { emoji_type: emoji } }
+      })
+      const reactionId = z.string().min(1).safeParse(result.data?.reaction_id)
+      if (result.code !== 0 || !reactionId.success) {
+        throw new FeishuApiError(result.code ?? null, 'POST')
+      }
+      return reactionId.data
+    },
+    async unreact(mid: string, reaction: string) {
+      const result = await client.im.v1.messageReaction.delete({
+        path: { message_id: mid, reaction_id: reaction }
+      })
+      if (result.code !== 0) {
+        throw new FeishuApiError(result.code ?? null, 'DELETE')
+      }
+    },
     async upload(name: string, bytes: Uint8Array) {
       const dir = await mkdtemp(join(tmpdir(), 'orca-feishu-'))
       try {

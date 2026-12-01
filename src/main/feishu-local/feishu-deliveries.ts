@@ -7,6 +7,8 @@ import { dmKey, type Binding } from './feishu-binding'
 import type { FeishuStore } from './feishu-store-ops'
 import { feishuInput } from './feishu-resources'
 import { FEISHU_MESSAGE_INSTRUCTIONS } from './feishu-message-instructions'
+
+const RECEIVED_EMOJI = 'Get'
 import { handleThreadMute } from '../connector-cloud/connector-thread-mute'
 import { readThreadMute } from '../external-conversations/external-conversation-link-writes'
 import { threadMuteSaves, threadMuteSaving } from '../connector-cloud/connector-thread-mute-saves'
@@ -161,6 +163,10 @@ export async function deliverFeishuMessages(
       changed()
     }
     if (initial.outcome === 'accepted') {
+      const reaction = await api.react(row.mid, RECEIVED_EMOJI).catch(() => null)
+      if (reaction !== null) {
+        await inbox.reactionPosted(b.account, row.mid, reaction)
+      }
       if (row.resume) {
         await begin()
       }

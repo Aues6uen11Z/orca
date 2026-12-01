@@ -147,6 +147,21 @@ export class FeishuInbox {
         .run(account, mid).changes
     )
   }
+  reactionPosted(account: string, mid: string, reaction: string): void {
+    this.db
+      .prepare('UPDATE inbox SET reaction=? WHERE account=? AND mid=?')
+      .run(reaction, account, mid)
+  }
+  takeReaction(account: string, mid: string): string | null {
+    const row = this.db
+      .prepare('SELECT reaction FROM inbox WHERE account=? AND mid=?')
+      .get(account, mid)
+    if (typeof row?.reaction !== 'string') {
+      return null
+    }
+    this.db.prepare('UPDATE inbox SET reaction=NULL WHERE account=? AND mid=?').run(account, mid)
+    return row.reaction
+  }
   admitted(account: string, mid: string): void {
     this.db
       .prepare('UPDATE inbox SET body=NULL,stored_path=NULL,context=NULL WHERE account=? AND mid=?')
