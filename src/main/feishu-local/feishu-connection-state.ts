@@ -21,8 +21,6 @@ export async function feishuConnectionState(
             ? retry
             : phase
   return {
-    method: binding.profile === null ? 'sdk' : 'cli',
-    ...(binding.profile === null ? {} : { profile: binding.profile }),
     appId: binding.app,
     ownerId: binding.owner ?? undefined,
     status,

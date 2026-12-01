@@ -2,17 +2,15 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, it, vi } from 'vitest'
-import { runProcess } from '@orca/process-host'
 import { FeishuInbox } from './feishu-inbox'
 import type { FeishuStore } from './feishu-store-ops'
 import { FeishuCardDelivery } from './feishu-card-delivery'
 import { drainFeishuTextOutbox } from './feishu-text-outbox'
 import { drainFeishuOutbox } from './feishu-outbox'
 import { dmKey } from './feishu-binding'
+import { FeishuApiError, type FeishuTransport } from './feishu-transport'
 import type { ConnectorReplyJournal } from '../connector-cloud/connector-reply-outbox'
 import type { JournalConnectorReplyRow } from '../../shared/agent-session/journal/journal-connector-reply'
-
-vi.mock('@orca/process-host', () => ({ runProcess: vi.fn() }))
 
 it('isolates recalled replies across pages and restart, and does not mark failed final answers sent', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'feishu-delivery-'))
@@ -23,42 +21,30 @@ it('isolates recalled replies across pages and restart, and does not mark failed
   const posted: string[] = []
   const attempts: string[] = []
   let transient = true
-  vi.mocked(runProcess).mockImplementation(async ({ args }) => {
-    const target = args?.find((arg) => arg.endsWith('/reply'))
-    let code: number | null = null
-    if (target) {
+  const api: Pick<FeishuTransport, 'request' | 'reply' | 'upload'> = {
+    request: async (method, path) => {
+      if (path.includes('om_bad')) {
+        throw new FeishuApiError(230011, method)
+      }
+      if (path.includes('om_retry') && transient) {
+        throw new FeishuApiError(230020, method)
+      }
+      return { card_id: '12345' }
+    },
+    reply: async (original) => {
+      const target = `/open-apis/im/v1/messages/${original}/reply`
       attempts.push(target)
-      if (target.includes('om_bad')) {
-        code = 230011
+      if (original.includes('om_bad')) {
+        throw new FeishuApiError(230011, 'POST')
       }
-      if (target.includes('om_retry') && transient) {
-        code = 230020
+      if (original.includes('om_retry') && transient) {
+        throw new FeishuApiError(230020, 'POST')
       }
-      if (code === null) {
-        posted.push(target)
-      }
-    }
-    return {
-      code: code === null ? 0 : 1,
-      signal: null,
-      outputTruncated: false,
-      timedOut: false,
-      stdout:
-        code === null
-          ? JSON.stringify({
-              ok: true,
-              identity: 'bot',
-              data: {
-                card_id: '12345',
-                chat_id: 'oc_chat',
-                message_id: `${target?.split('/')[5] ?? 'om_card'}_sent`
-              }
-            })
-          : '',
-      stderr:
-        code === null ? '' : JSON.stringify({ ok: false, error: { code, message: 'redacted' } })
-    }
-  })
+      posted.push(target)
+      return `${original}_sent`
+    },
+    upload: async () => 'file_fixture'
+  }
   const store: FeishuStore = {
     credential: async (...args) => inbox.credential(...args),
     finishReply: async (...args) => inbox.finishReply(...args),
@@ -113,7 +99,7 @@ it('isolates recalled replies across pages and restart, and does not mark failed
     mayPost: async (...args) => inbox.mayPost(...args)
   }
   try {
-    const initial = inbox.add('scope', 'bot', { name: 'p', appId: 'cli_app', brand: 'feishu' })
+    const initial = inbox.add('scope', 'bot', { appId: 'cli_app', sealedSecret: 'sealed' })
     const event = {
       type: 'im.message.receive_v1',
       chat_type: 'p2p',
@@ -139,13 +125,18 @@ it('isolates recalled replies across pages and restart, and does not mark failed
       inbox.queueReply(b.account, mid, mid, 'Progress')
     }
     const signal = new AbortController().signal
-    let cards = new FeishuCardDelivery(store, b, signal, () => true)
+    let cards = new FeishuCardDelivery(
+      store,
+      b,
+      async () => api,
+      signal,
+      () => true
+    )
     const drainText = () =>
       drainFeishuTextOutbox(
         store,
         b,
         () => true,
-        async () => {},
         () => {},
         cards
       )
@@ -156,7 +147,13 @@ it('isolates recalled replies across pages and restart, and does not mark failed
     expect(inbox.needsReview(b.account)).toBe(true)
     inbox.close()
     inbox = new FeishuInbox(path)
-    cards = new FeishuCardDelivery(store, b, signal, () => true)
+    cards = new FeishuCardDelivery(
+      store,
+      b,
+      async () => api,
+      signal,
+      () => true
+    )
     await drainText()
     expect(attempts).toHaveLength(35)
     expect(inbox.deliveryReady(b.account, 'card:response:om_bad00', now + 3600000)).toBe(false)
@@ -187,12 +184,12 @@ it('isolates recalled replies across pages and restart, and does not mark failed
       }
     }
     await drainFeishuOutbox(
+      api,
       journal,
       store,
       b,
       signal,
       () => true,
-      async () => {},
       () => {},
       'Test',
       cards

@@ -1,4 +1,4 @@
-import { FeishuCommandError } from './feishu-cli-status'
+import { FeishuApiError } from './feishu-transport'
 import type { FeishuStore } from './feishu-store-ops'
 
 export class FeishuDeliveryAttempts {
@@ -20,9 +20,9 @@ export class FeishuDeliveryAttempts {
       if (this.signal.aborted) {
         return null
       }
-      const code = error instanceof FeishuCommandError ? error.code : null
+      const code = error instanceof FeishuApiError ? error.code : null
       await this.store.deliveryFailed(this.account, id, code, Date.now())
-      // CLI stderr can include tokens, message bodies and console URLs; retain only the API code.
+      // Error bodies can include tokens and message content; retain only the API code.
       console.warn('[feishu] delivery failed', { id, code })
       return null
     }

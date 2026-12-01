@@ -1,12 +1,11 @@
-import { z } from 'zod'
 import { FeishuDeliveryAttempts } from './feishu-delivery-attempts'
 import { FeishuCardKit } from './feishu-cardkit'
 import type { Binding } from './feishu-binding'
 import type { FeishuStore } from './feishu-store-ops'
+import type { FeishuTransport } from './feishu-transport'
 import { cardData } from './feishu-card-data'
 import { feishuControlCard } from './feishu-card-render'
 import { feishuResponseCard } from './feishu-response-render'
-import { feishuCommand } from './feishu-cli'
 import { replyFeishu } from './feishu-replies'
 
 export class FeishuCardDelivery {
@@ -17,11 +16,12 @@ export class FeishuCardDelivery {
   constructor(
     private readonly store: FeishuStore,
     private readonly b: Binding,
+    private readonly api: () => Promise<Pick<FeishuTransport, 'request' | 'reply'>>,
     private readonly signal: AbortSignal,
     private readonly active: () => boolean
   ) {
     this.attempts = new FeishuDeliveryAttempts(store, b.account, signal)
-    this.cardkit = new FeishuCardKit(store, b, signal)
+    this.cardkit = new FeishuCardKit(store, b, api)
   }
 
   publish(id: string): Promise<string | null> {
@@ -69,31 +69,19 @@ export class FeishuCardDelivery {
     if (data.kind === 'response' && (card.cardkit || !message)) {
       message = await this.cardkit.write(card, data, this.name)
     } else if (message) {
-      const result = await feishuCommand(
-        [
-          '--profile',
-          this.b.app,
-          'api',
-          'PATCH',
-          `/open-apis/im/v1/messages/${message}`,
-          '--as',
-          'bot',
-          '--data',
-          '-'
-        ],
-        this.signal,
-        JSON.stringify({ content: JSON.stringify(content) })
-      )
-      z.object({ ok: z.literal(true), identity: z.literal('bot') }).parse(result)
+      await (
+        await this.api()
+      ).request('PATCH', `/open-apis/im/v1/messages/${message}`, undefined, {
+        content: JSON.stringify(content)
+      })
     } else {
       message = await replyFeishu(
-        this.b.app,
+        await this.api(),
         this.b.account,
         card.original,
         card.chat,
         { type: 'interactive', content },
-        `card:${id}`,
-        this.signal
+        `card:${id}`
       )
     }
     await this.store.postedCard(this.b.account, id, card.revision, message)

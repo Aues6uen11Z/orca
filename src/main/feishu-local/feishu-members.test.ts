@@ -1,14 +1,15 @@
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { expect, it, vi } from 'vitest'
+import { expect, it } from 'vitest'
 import { FeishuMessageIngress } from './feishu-message-ingress'
+import type { FeishuTransport } from './feishu-transport'
 import { FeishuInbox } from './feishu-inbox'
 import { threadKey } from './feishu-route-key'
 import { feishuAsker } from '../../shared/bots/feishu-members'
 import { verifiedOriginal } from './feishu-message'
 import type { BotMember } from '../../shared/bot-types'
-import type { FeishuMessage } from './feishu-cli'
+import type { FeishuMessage } from './feishu-message'
 
 const grant: BotMember = {
   id: 'ou_member',
@@ -36,7 +37,7 @@ it('persists the real asker, scopes grants to the app, and rejects revoked or cr
   try {
     store.pair(
       'scope',
-      store.add('scope', 'bot', { name: 'test', appId: 'cli_test', brand: 'feishu' }),
+      store.add('scope', 'bot', { appId: 'cli_test', sealedSecret: 'sealed' }),
       event
     )
     const [b] = store.bindings('scope')
@@ -132,7 +133,6 @@ it('validates a member attachment against that sender, without treating them as 
   const b = {
     account: 'a',
     bot: 'bot',
-    profile: 'test',
     app: 'cli_test',
     owner: 'ou_owner',
     chat: 'oc_member',
@@ -153,25 +153,21 @@ it('validates a member attachment against that sender, without treating them as 
   expect(b.owner).toBe('ou_owner')
 })
 
-vi.mock('./feishu-cli', () => ({
-  feishuCommand: async () => ({
-    ok: true,
-    identity: 'bot',
-    data: { open_id: 'ou_bot', app_name: 'Test', items: [] }
-  })
-}))
-
 it('requires each group asker’s first mention, preserves their own lane, and revokes ingress live', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'feishu-ingress-'))
   const store = new FeishuInbox(join(dir, 'inbox.sqlite'))
   try {
     store.pair(
       'scope',
-      store.add('scope', 'bot', { name: 'test', appId: 'cli_test', brand: 'feishu' }),
+      store.add('scope', 'bot', { appId: 'cli_test', sealedSecret: 'sealed' }),
       event
     )
     const [b] = store.bindings('scope')
     let members: BotMember[] = [grant]
+    const api: Pick<FeishuTransport, 'request'> = {
+      request: async () => ({ open_id: 'ou_bot', app_name: 'Test' })
+    }
+    const transport = async () => api
     const ingress = new FeishuMessageIngress(
       {
         messageRoute: async (...args) => store.messageRoute(...args),
@@ -179,6 +175,7 @@ it('requires each group asker’s first mention, preserves their own lane, and r
         putRoute: async (...args) => store.putRoute(...args),
         accept: async (...args) => store.accept(...args)
       },
+      transport,
       new AbortController().signal,
       () => members
     )

@@ -1,41 +1,34 @@
 import { randomUUID } from 'node:crypto'
 import type Database from '../sqlite/sync-database'
-import type { FeishuMessage, FeishuProfile } from './feishu-cli'
+import type { FeishuMessage } from './feishu-message'
 import { binding, type Binding } from './feishu-binding'
 
 export class FeishuBindingStore {
   constructor(private readonly db: Database.Database) {}
   bindings(scope: string): Binding[] {
     return this.db
-      .prepare(
-        'SELECT account,bot,CASE WHEN sealed_secret IS NULL THEN profile END AS profile,app,owner,chat,pairedAt FROM bindings WHERE scope=?'
-      )
+      .prepare('SELECT account,bot,app,owner,chat,pairedAt FROM bindings WHERE scope=?')
       .all(scope)
       .map((row) => binding.parse(row))
   }
-  add(
-    scope: string,
-    bot: string,
-    setup: FeishuProfile | { appId: string; sealedSecret: string }
-  ): Binding {
-    const sealed = 'sealedSecret' in setup ? setup.sealedSecret : null
-    if (sealed === '') {
+  add(scope: string, bot: string, setup: { appId: string; sealedSecret: string }): Binding {
+    if (setup.sealedSecret === '') {
       throw new Error('Missing sealed Feishu credential')
     }
     const b = {
       account: `local-feishu/${randomUUID()}`,
       bot,
-      profile: 'name' in setup ? setup.name : null,
       app: setup.appId,
       owner: null,
       chat: null,
       pairedAt: null
     }
+    // The NOT NULL profile column predates the SDK-only connector and keeps the app ID.
     this.db
       .prepare(
         'INSERT INTO bindings(account,scope,bot,profile,app,sealed_secret) VALUES(?,?,?,?,?,?)'
       )
-      .run(b.account, scope, bot, b.profile ?? b.app, b.app, sealed)
+      .run(b.account, scope, bot, b.app, b.app, setup.sealedSecret)
     return b
   }
   credential(account: string): string | null {

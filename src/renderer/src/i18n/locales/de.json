@@ -30693,6 +30693,18 @@
         "expired": "Die Anmeldung ist abgelaufen. Versuche es erneut.",
         "couldNotSignIn": "Anmeldung nicht möglich. Versuche es erneut."
       }
+    },
+    "feishu": {
+      "scan": "Scanne mit Feishu, um eine App für diesen Bot zu erstellen, oder wähle auf derselben Seite eine vorhandene App.",
+      "qrAlt": "Feishu-App-QR-Code",
+      "scanHint": "Scanne mit Feishu und bestätige danach die App. Der Code läuft in {{minutes}} Minuten ab.",
+      "openLink": "Im Browser öffnen",
+      "manual": "Zugangsdaten einer vorhandenen App verwenden",
+      "create": "Feishu-App erstellen",
+      "credentialsRequired": "Der Host konnte das gespeicherte App-Secret nicht öffnen. Trenne die Verbindung und verbinde die App erneut.",
+      "error": "Die Feishu-App konnte nicht verbunden werden. Versuche es erneut oder gib die Zugangsdaten einer vorhandenen App ein.",
+      "listening": "Lauscht auf deine verifizierten Feishu-DMs, Gruppenthemen und Kartenaktionen.",
+      "scopes": "Die App benötigt lange Verbindungen, das Ereignis „Nachricht empfangen“ und den Kartenaktions-Callback. Wenn keine Nachrichten ankommen, prüfe dies in der Entwicklerkonsole und veröffentliche eine Version."
     }
   },
   "plugins": {

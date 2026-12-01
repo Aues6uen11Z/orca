@@ -19,7 +19,6 @@ export async function deliverFeishuMessages(
   bot: Bot,
   signal: AbortSignal,
   active: () => boolean,
-  checkProfile: () => Promise<void>,
   retry: () => void,
   changed: () => void
 ) {
@@ -75,9 +74,6 @@ export async function deliverFeishuMessages(
         row = await inbox.next(b.account)
         continue
       }
-    }
-    if (row.kind !== 'text') {
-      await checkProfile()
     }
     const { prompt, storedImages } = await feishuInput(
       api,

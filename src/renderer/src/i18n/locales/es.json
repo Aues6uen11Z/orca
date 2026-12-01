@@ -31311,6 +31311,18 @@
         "expired": "El inicio de sesión caducó. Inténtalo de nuevo.",
         "couldNotSignIn": "No se pudo iniciar sesión. Inténtalo de nuevo."
       }
+    },
+    "feishu": {
+      "scan": "Escanea con Feishu para crear una app para este bot o elige una app existente en la misma página.",
+      "qrAlt": "Código QR de la app de Feishu",
+      "scanHint": "Escanea con Feishu y luego confirma la app. El código caduca en {{minutes}} minutos.",
+      "openLink": "Abrir en el navegador",
+      "manual": "Usar las credenciales de una app existente",
+      "create": "Crear app de Feishu",
+      "credentialsRequired": "El host no pudo abrir el secreto de app guardado. Desconecta y vuelve a conectar la app.",
+      "error": "No se pudo conectar la app de Feishu. Inténtalo de nuevo o introduce las credenciales de una app existente.",
+      "listening": "Escuchando tus DM verificados de Feishu, temas de grupo y acciones de tarjeta.",
+      "scopes": "La app necesita conexiones largas, el evento Recibir mensaje y la devolución de llamada de acción de tarjeta. Si no llegan mensajes, compruébalo en la consola de desarrollador y publica una versión."
     }
   },
   "plugins": {

@@ -31690,6 +31690,18 @@
       "specFormat": "spec-format",
       "statusBrief": "status-brief",
       "workspaceHygiene": "workspace-hygiene"
+    },
+    "feishu": {
+      "scan": "Escaneie com o Feishu para criar um app para este bot ou escolha um app existente na mesma página.",
+      "qrAlt": "Código QR do app Feishu",
+      "scanHint": "Escaneie com o Feishu e confirme o app. O código expira em {{minutes}} minutos.",
+      "openLink": "Abrir no navegador",
+      "manual": "Usar as credenciais de um app existente",
+      "create": "Criar app do Feishu",
+      "credentialsRequired": "O host não conseguiu abrir o segredo do app salvo. Desconecte e conecte o app novamente.",
+      "error": "Não foi possível conectar o app do Feishu. Tente novamente ou insira as credenciais de um app existente.",
+      "listening": "Ouvindo seus DMs verificados do Feishu, tópicos de grupo e ações de cartão.",
+      "scopes": "O app precisa de conexões longas, do evento Receber mensagem e do callback de ação de cartão. Se as mensagens não chegarem, verifique no console do desenvolvedor e publique uma versão."
     }
   },
   "speechModelUpdate": {

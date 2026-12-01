@@ -1,4 +1,4 @@
-import { unsealFeishuCredential } from './feishu-credential'
+import { sealFeishuCredential, unsealFeishuCredential } from './feishu-credential'
 import { feishuAsker } from '../../shared/bots/feishu-members'
 import { access, open } from 'node:fs/promises'
 import { join, relative, sep } from 'node:path'
@@ -7,9 +7,8 @@ import type { FeishuLocalState, FeishuSetup } from '../../shared/bots/feishu-loc
 import { dmKey, type Binding } from './feishu-binding'
 import { feishuStore, type FeishuStore } from './feishu-store-ops'
 import { errnoCodeOrUnknown } from '../../shared/errors/errno-code'
-import { listProfiles } from './feishu-cli'
-import { getSecretStore } from '../../shared/secure-storage/secret-store'
 import { FeishuConnection } from './feishu-connection'
+import { FeishuAppRegistrations, type FeishuAppQr } from './feishu-app-registration'
 
 export class FeishuLocalHost {
   private readonly inbox: FeishuStore
@@ -23,6 +22,7 @@ export class FeishuLocalHost {
   private readonly failedRemovals = new Set<string>()
   private readonly retiring = new Map<string, Promise<void>>()
   private readonly unwatch: () => void
+  private readonly registrations: FeishuAppRegistrations
   constructor(
     private readonly runtime: OrcaRuntimeService,
     root: string,
@@ -31,6 +31,10 @@ export class FeishuLocalHost {
     this.file = join(root, 'feishu-local.sqlite')
     this.scope = relative(root, profile).split(sep).join('/')
     this.inbox = feishuStore(runtime.botsDb, this.file)
+    this.registrations = new FeishuAppRegistrations(
+      (bot) => runtime.bots.list().find((b) => b.id === bot)?.name ?? 'Bot',
+      (bot, credentials) => this.connectBot(bot, credentials)
+    )
     this.opening = this.restore().catch(() => {
       this.restoreFailed = true
     })
@@ -62,8 +66,7 @@ export class FeishuLocalHost {
       if (this.stopping) {
         return
       }
-      const secret =
-        b.profile === null ? unsealFeishuCredential(await this.inbox.credential(b.account)) : null
+      const secret = unsealFeishuCredential(await this.inbox.credential(b.account))
       if (this.stopping) {
         return
       }
@@ -97,9 +100,6 @@ export class FeishuLocalHost {
     }
     return connection.people(query)
   }
-  async profiles(): Promise<string[]> {
-    return (await listProfiles()).map((p) => p.name)
-  }
   async connect(bot: string, setup: FeishuSetup): Promise<void> {
     const pending = this.connectBot(bot, setup)
     this.connecting.add(pending)
@@ -109,34 +109,37 @@ export class FeishuLocalHost {
       this.connecting.delete(pending)
     }
   }
-  private async connectBot(bot: string, setup: FeishuSetup): Promise<void> {
+  async register(bot: string): Promise<FeishuAppQr> {
     await this.opening
-    if (
-      this.restoreFailed ||
-      this.stopping ||
-      this.retiring.has(bot) ||
-      this.active.has(bot) ||
-      !this.runtime.bots.enabled() ||
-      !this.runtime.bots.list().some((b) => b.id === bot && !b.paused)
-    ) {
+    if (!(await this.available(bot))) {
       throw new Error('The bot is unavailable or already connected')
     }
-    let reservation: Parameters<FeishuStore['add']>[2]
-    if ('profile' in setup) {
-      const profile = (await listProfiles()).find((p) => p.name === setup.profile)
-      if (!profile) {
-        throw new Error('The Feishu profile is unavailable')
-      }
-      reservation = profile
-    } else {
-      const store = getSecretStore()
-      const sealing = store.describeSealing?.()
-      if (!sealing || sealing.kind === 'none' || !store.isEncryptionAvailable()) {
-        throw new Error('Protected credential storage is unavailable on this host')
-      }
-      const encrypted = await (store.encryptStringAsync?.(setup.appSecret) ??
-        store.encryptString(setup.appSecret))
-      reservation = { appId: setup.appId, sealedSecret: encrypted.toString('base64') }
+    return this.registrations.start(bot)
+  }
+  registerWait(bot: string): Promise<void> {
+    return this.registrations.wait(bot)
+  }
+  registerCancel(bot: string): void {
+    this.registrations.cancel(bot)
+  }
+  private async available(bot: string): Promise<boolean> {
+    return (
+      !this.restoreFailed &&
+      !this.stopping &&
+      !this.retiring.has(bot) &&
+      !this.active.has(bot) &&
+      this.runtime.bots.enabled() &&
+      this.runtime.bots.list().some((b) => b.id === bot && !b.paused)
+    )
+  }
+  private async connectBot(bot: string, setup: FeishuSetup): Promise<void> {
+    await this.opening
+    if (!(await this.available(bot))) {
+      throw new Error('The bot is unavailable or already connected')
+    }
+    const reservation = {
+      appId: setup.appId,
+      sealedSecret: await sealFeishuCredential(setup.appSecret)
     }
     let binding: Binding
     try {
@@ -149,7 +152,7 @@ export class FeishuLocalHost {
       await this.inbox.remove(this.scope, bot, binding.account)
       throw new Error('The bot is unavailable')
     }
-    this.launch(binding, 'appSecret' in setup ? setup.appSecret : null, true)
+    this.launch(binding, setup.appSecret, true)
     this.runtime.notifyBotsChanged({ botIds: [bot], kinds: ['settings'] })
   }
   async remove(bot: string): Promise<void> {
@@ -233,7 +236,6 @@ export class FeishuLocalHost {
       this.stopping ||
       this.retiring.has(botId) ||
       !c?.binding.owner ||
-      c.binding.profile === null ||
       (dmKey(c.binding).externalId !== externalId &&
         !(await this.inbox.laneRoute(c.binding.account, externalId))) ||
       !this.runtime.bots.enabled() ||
@@ -285,6 +287,7 @@ export class FeishuLocalHost {
     }
     this.stopping = true
     this.unwatch()
+    this.registrations.stop()
     await Promise.allSettled(
       [...this.active.values()]
         .map((c) => c.stop())

@@ -25,7 +25,7 @@ export function BotFeishuCard({
       status={null}
     >
       <p className="text-xs text-muted-foreground">
-        {state.method === 'sdk' ? t('bots.feishu.credentials', 'App credentials') : state.profile}
+        {state.appId ?? t('bots.feishu.name', 'Feishu')}
       </p>
       <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
         {t('bots.feishu.settings', 'Connection settings')}

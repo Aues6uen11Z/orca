@@ -10,7 +10,7 @@ it('persists the current question across finalization, restart, and stale questi
   const path = join(dir, 'db.sqlite')
   let store = new FeishuInbox(path)
   try {
-    const b = store.add('scope', 'bot', { name: 'p', appId: 'cli_app', brand: 'feishu' })
+    const b = store.add('scope', 'bot', { appId: 'cli_app', sealedSecret: 'sealed' })
     const response = () =>
       cardData.parse(JSON.parse(store.getCard(b.account, 'response:om_one')!.body)).response!
     const put = (id: string, external = 'lane') =>

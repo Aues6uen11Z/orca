@@ -10,11 +10,7 @@ it('routes a native restart claim back to its saved response without trusting te
   const dir = await mkdtemp(join(tmpdir(), 'feishu-restart-'))
   let store = new FeishuInbox(join(dir, 'db'))
   try {
-    const { account } = store.add('scope', 'bot', {
-      name: 'profile',
-      appId: 'app',
-      brand: 'feishu'
-    })
+    const { account } = store.add('scope', 'bot', { appId: 'cli_app', sealedSecret: 'sealed' })
     const id = store.updateResponse(account, 'lane', 'original', 'chat', { kind: 'begin' })!
     store.updateResponse(account, 'lane', 'original', 'chat', {
       kind: 'final',

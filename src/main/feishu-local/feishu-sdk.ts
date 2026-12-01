@@ -27,15 +27,24 @@ import { addAbortSignal, type Readable } from 'node:stream'
 import type { Cache, Client, HttpInstance } from '@larksuiteoapi/node-sdk'
 import { z } from 'zod'
 import { sanitizeAgentSessionAttachmentName } from '../../shared/agent-session/agent-session-attachments'
-import { FEISHU_MESSAGE_EVENT, readFeishuMessage, type FeishuMessage } from './feishu-message'
+import {
+  FEISHU_CARD_ACTION_EVENT,
+  FEISHU_MESSAGE_EVENT,
+  readFeishuMessage,
+  type FeishuMessage
+} from './feishu-message'
 
 const quiet = () => {}
 const logger = { error: quiet, warn: quiet, info: quiet, debug: quiet, trace: quiet }
 const REQUEST_TIMEOUT = 20_000
 
-import { FeishuReplyTargetGone, FeishuUploadPermissionError } from './feishu-transport'
-
-import type { FeishuReply, FeishuTransport } from './feishu-transport'
+import {
+  FeishuApiError,
+  FeishuReplyTargetGone,
+  FeishuUploadPermissionError,
+  type FeishuReply,
+  type FeishuTransport
+} from './feishu-transport'
 
 export async function openFeishuSdk(
   appId: string,
@@ -49,7 +58,7 @@ export async function openFeishuSdk(
     signal,
     timeout: REQUEST_TIMEOUT,
     maxRedirects: 0,
-    maxContentLength: 1024 * 1024
+    maxContentLength: 4 * 1024 * 1024
   })
   transport.interceptors.response.use((response) =>
     '$return_headers' in response.config && response.config.$return_headers
@@ -77,7 +86,8 @@ export async function openFeishuSdk(
   async function listen(
     ready: () => void,
     reconnecting: () => void,
-    receive: (message: FeishuMessage) => Promise<void>
+    receive: (message: FeishuMessage) => Promise<void>,
+    click: (event: unknown) => Promise<void>
   ): Promise<void> {
     signal.throwIfAborted()
     const dispatcher = new EventDispatcher({ logger }).register({
@@ -85,6 +95,11 @@ export async function openFeishuSdk(
         const message = readFeishuMessage(event, appId)
         if (message && !signal.aborted) {
           await receive(message)
+        }
+      },
+      [FEISHU_CARD_ACTION_EVENT]: async (event: unknown) => {
+        if (!signal.aborted) {
+          await click(event)
         }
       }
     })
@@ -117,20 +132,39 @@ export async function openFeishuSdk(
     }
   }
 
+  async function request(
+    method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
+    path: string,
+    params?: Record<string, unknown>,
+    data?: unknown
+  ): Promise<unknown> {
+    let result: { code?: number; data?: unknown }
+    try {
+      result = await client.request({ url: path, method, params, data })
+    } catch (error) {
+      throw new FeishuApiError(apiErrorCode(error), method)
+    }
+    if (result.code !== 0) {
+      throw new FeishuApiError(result.code ?? null, method)
+    }
+    return result.data
+  }
+
   return {
     listen,
+    request,
     async original(mid: string): Promise<unknown> {
       const result = await client.im.v1.message.get({
         path: { message_id: mid },
         params: { user_id_type: 'open_id' }
       })
       if (result.code !== 0) {
-        throw new Error('Could not read the original Feishu message')
+        throw new FeishuApiError(result.code ?? null, 'GET')
       }
       return result.data?.items
     },
     async reply(mid: string, chat: string, message: FeishuReply, uuid: string) {
-      await replyToOriginal(client, mid, chat, message, uuid)
+      return replyToOriginal(client, mid, chat, message, uuid)
     },
     async upload(name: string, bytes: Uint8Array) {
       const dir = await mkdtemp(join(tmpdir(), 'orca-feishu-'))
@@ -148,13 +182,10 @@ export async function openFeishuSdk(
           return z.object({ file_key: z.string().regex(/^file_[a-zA-Z0-9_-]+$/) }).parse(result)
             .file_key
         } catch (error) {
-          const code = z
-            .object({ response: z.object({ data: z.object({ code: z.number() }) }) })
-            .safeParse(error).data?.response.data.code
-          if (code === 99991672) {
+          if (apiErrorCode(error) === 99991672) {
             throw new FeishuUploadPermissionError()
           }
-          throw new Error('Feishu file upload failed')
+          throw new FeishuApiError(apiErrorCode(error), 'POST')
         } finally {
           file.destroy()
           await closed
@@ -190,6 +221,13 @@ export async function openFeishuSdk(
   }
 }
 
+function apiErrorCode(error: unknown): number | null {
+  return (
+    z.object({ response: z.object({ data: z.object({ code: z.number() }) }) }).safeParse(error).data
+      ?.response.data.code ?? null
+  )
+}
+
 function replyTargetGone(code: unknown): boolean {
   return code === 230011 || code === 230019 || code === 230110
 }
@@ -200,7 +238,7 @@ async function replyToOriginal(
   chat: string,
   message: FeishuReply,
   uuid: string
-) {
+): Promise<string> {
   let result: Awaited<ReturnType<Client['im']['v1']['message']['reply']>>
   try {
     result = await client.im.v1.message.reply({
@@ -208,23 +246,25 @@ async function replyToOriginal(
       data: { msg_type: message.type, content: JSON.stringify(message.content), uuid }
     })
   } catch (error) {
-    const code = z
-      .object({ response: z.object({ data: z.object({ code: z.number() }) }) })
-      .safeParse(error).data?.response.data.code
+    const code = apiErrorCode(error)
     if (replyTargetGone(code)) {
       throw new FeishuReplyTargetGone('The Feishu reply target is unavailable')
     }
-    throw new Error('Feishu reply failed')
+    throw new FeishuApiError(code, 'POST')
   }
   if (replyTargetGone(result.code)) {
     throw new FeishuReplyTargetGone('The Feishu reply target is unavailable')
   }
+  const sent = result.data
   if (
     result.code !== 0 ||
-    result.data?.chat_id !== chat ||
-    (result.data?.parent_id && result.data.parent_id !== mid) ||
-    !/^om_[a-zA-Z0-9_-]+$/.test(result.data?.message_id ?? '')
+    !sent ||
+    sent.chat_id !== chat ||
+    (sent.parent_id && sent.parent_id !== mid) ||
+    typeof sent.message_id !== 'string' ||
+    !/^om_[a-zA-Z0-9_-]+$/.test(sent.message_id)
   ) {
-    throw new Error('Could not verify the Feishu reply')
+    throw new FeishuApiError(result.code ?? null, 'POST')
   }
+  return sent.message_id
 }

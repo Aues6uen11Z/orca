@@ -10,7 +10,7 @@ it('keeps native worker activity across final replies and restart until workers 
   const path = join(dir, 'db.sqlite')
   let store = new FeishuInbox(path)
   try {
-    const b = store.add('scope', 'bot', { name: 'profile', appId: 'cli_app', brand: 'feishu' })
+    const b = store.add('scope', 'bot', { appId: 'cli_app', sealedSecret: 'sealed' })
     const update = (change: Parameters<FeishuInbox['updateResponse']>[4]) =>
       store.updateResponse(b.account, 'lane', 'om_one', 'oc_chat', change)
     const id = update({ kind: 'begin' })!
@@ -43,7 +43,7 @@ it('keeps one durable response per delivery, fences late events and deduplicates
   const path = join(dir, 'db.sqlite')
   let store = new FeishuInbox(path)
   try {
-    const b = store.add('scope', 'bot', { name: 'profile', appId: 'cli_app', brand: 'feishu' })
+    const b = store.add('scope', 'bot', { appId: 'cli_app', sealedSecret: 'sealed' })
     const read = (id: string) => cardData.parse(JSON.parse(store.getCard(b.account, id)!.body))
     const id = store.updateResponse(b.account, 'lane', 'om_one', 'oc_chat', { kind: 'begin' })!
     store.updateResponse(b.account, 'lane', 'om_one', 'oc_chat', { kind: 'start', turn: 100 })
@@ -112,7 +112,7 @@ it('merges bounded native snapshots across restart without reopening completed t
   const path = join(dir, 'db.sqlite')
   let store = new FeishuInbox(path)
   try {
-    const b = store.add('scope', 'bot', { name: 'profile', appId: 'cli_app', brand: 'feishu' })
+    const b = store.add('scope', 'bot', { appId: 'cli_app', sealedSecret: 'sealed' })
     const value = {
       turnItemId: 'turn-1',
       startedAt: 100,
@@ -169,7 +169,7 @@ it('persists cancellation across late worker snapshots without losing the origin
   const path = join(dir, 'db.sqlite')
   let store = new FeishuInbox(path)
   try {
-    const b = store.add('scope', 'bot', { name: 'profile', appId: 'cli_app', brand: 'feishu' })
+    const b = store.add('scope', 'bot', { appId: 'cli_app', sealedSecret: 'sealed' })
     const update = (change: Parameters<FeishuInbox['updateResponse']>[4]) =>
       store.updateResponse(b.account, 'lane', 'om_one', 'oc_chat', change)
     const id = update({ kind: 'begin' })!

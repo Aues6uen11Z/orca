@@ -1,9 +1,10 @@
 import type { BotMember } from '../../shared/bot-types'
 import { feishuAsker } from '../../shared/bots/feishu-members'
 import { z } from 'zod'
-import { feishuCommand, type FeishuMessage } from './feishu-cli'
+import type { FeishuMessage } from './feishu-message'
 import type { Binding } from './feishu-binding'
 import type { FeishuStore } from './feishu-store-ops'
+import type { FeishuTransport } from './feishu-transport'
 import { threadKey } from './feishu-route-key'
 import { feishuThreadContext } from './feishu-thread-history'
 
@@ -12,22 +13,15 @@ export class FeishuMessageIngress {
   private botName?: string
   constructor(
     private readonly store: Pick<FeishuStore, 'messageRoute' | 'laneRoute' | 'putRoute' | 'accept'>,
+    private readonly api: () => Promise<Pick<FeishuTransport, 'request'>>,
     private readonly signal: AbortSignal,
     private readonly members: () => readonly BotMember[] = () => []
   ) {}
-  async displayName(app: string): Promise<string> {
+  async displayName(): Promise<string> {
     if (!this.botName) {
-      const response = await feishuCommand(
-        ['--profile', app, 'api', 'GET', '/open-apis/bot/v3/info', '--as', 'bot'],
-        this.signal
-      )
-      const { data } = z
-        .object({
-          ok: z.literal(true),
-          identity: z.literal('bot'),
-          data: z.object({ open_id: z.string(), app_name: z.string().trim().min(1) })
-        })
-        .parse(response)
+      const data = z
+        .object({ open_id: z.string(), app_name: z.string().trim().min(1) })
+        .parse(await (await this.api()).request('GET', '/open-apis/bot/v3/info'))
       this.botOpenId = data.open_id
       this.botName = data.app_name
     }
@@ -49,12 +43,14 @@ export class FeishuMessageIngress {
     const external = threadKey(b, m.chat_id, root, m.sender_id).externalId
     const own = await this.store.laneRoute(b.account, external)
     if (m.chat_type === 'group') {
-      await this.displayName(b.app)
+      await this.displayName()
       if (!own && !m.mentions?.some((mention) => mention.id === this.botOpenId)) {
         return
       }
     }
-    const history = !own ? await feishuThreadContext(b, m, this.signal, this.members) : []
+    const history = !own
+      ? await feishuThreadContext(await this.api(), b, m, this.signal, this.members)
+      : []
     if (!feishuAsker(b, this.members(), m.sender_id)) {
       return
     }

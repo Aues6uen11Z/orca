@@ -3,20 +3,40 @@ import type { FeishuStore } from './feishu-store-ops'
 import type { Binding } from './feishu-binding'
 import type { BotMember } from '../../shared/bot-types'
 import type { FeishuCardDelivery } from './feishu-card-delivery'
-import { consumeFeishuEvent } from './feishu-cli'
-import { setTimeout as delay } from 'node:timers/promises'
 import { z } from 'zod'
 
+/** The long connection delivers the v2 shape; the flat aliases keep older envelopes readable. */
 const click = lazyZodSchema(() =>
-  z.object({
-    type: z.literal('card.action.trigger'),
-    operator_id: z.string().regex(/^ou_[a-zA-Z0-9_-]+$/),
-    message_id: z.string().regex(/^om_[a-zA-Z0-9_-]+$/),
-    chat_id: z.string().regex(/^oc_[a-zA-Z0-9_-]+$/),
-    host: z.literal('im_message'),
-    action_tag: z.literal('button'),
-    action_value: z.string()
-  })
+  z
+    .object({
+      context: z
+        .object({ open_message_id: z.string().optional(), open_chat_id: z.string().optional() })
+        .optional(),
+      message_id: z.string().optional(),
+      chat_id: z.string().optional(),
+      operator: z.object({ open_id: z.string().optional() }).optional(),
+      operator_id: z.string().optional(),
+      host: z.literal('im_message').optional(),
+      action: z.object({ tag: z.string().optional(), value: z.unknown().optional() }).optional(),
+      action_tag: z.string().optional(),
+      action_value: z.unknown().optional()
+    })
+    .transform((event) => ({
+      operator_id: event.operator?.open_id ?? event.operator_id,
+      message_id: event.context?.open_message_id ?? event.message_id,
+      chat_id: event.context?.open_chat_id ?? event.chat_id,
+      tag: event.action?.tag ?? event.action_tag,
+      value: event.action?.value ?? event.action_value
+    }))
+    .pipe(
+      z.object({
+        operator_id: z.string().regex(/^ou_[a-zA-Z0-9_-]+$/),
+        message_id: z.string().regex(/^om_[a-zA-Z0-9_-]+$/),
+        chat_id: z.string().regex(/^oc_[a-zA-Z0-9_-]+$/),
+        tag: z.literal('button'),
+        value: z.unknown()
+      })
+    )
 )
 const choice = lazyZodSchema(() =>
   z.object({
@@ -25,34 +45,19 @@ const choice = lazyZodSchema(() =>
     question: z.string().min(1).max(1024).optional()
   })
 )
-export function readFeishuClick(line: string) {
-  try {
-    const event = click.parse(JSON.parse(line))
-    return { ...event, ...choice.parse(JSON.parse(event.action_value)) }
-  } catch {
+export function readFeishuClick(event: unknown) {
+  const { data, success } = click.safeParse(event)
+  if (!success) {
     return null
   }
-}
-
-export async function listenFeishuCardActions(
-  app: string,
-  signal: AbortSignal,
-  checkProfile: () => Promise<void>,
-  wake: () => void,
-  click: (line: string) => Promise<void>
-): Promise<void> {
-  while (!signal.aborted) {
-    try {
-      await checkProfile()
-      await consumeFeishuEvent(app, 'card.action.trigger', signal, () => {}, click)
-    } catch {
-      if (!signal.aborted) {
-        wake()
-      }
+  try {
+    const { value, ...rest } = data
+    return {
+      ...rest,
+      ...choice.parse(JSON.parse(typeof value === 'string' ? value : JSON.stringify(value)))
     }
-    if (!signal.aborted) {
-      await delay(15000, undefined, { signal }).catch(() => {})
-    }
+  } catch {
+    return null
   }
 }
 
@@ -63,9 +68,9 @@ export async function handleFeishuClick(
   cards: FeishuCardDelivery,
   active: () => boolean,
   wake: () => void,
-  line: string
+  event: unknown
 ): Promise<void> {
-  const click = readFeishuClick(line)
+  const click = readFeishuClick(event)
   if (!click || !active()) {
     return
   }

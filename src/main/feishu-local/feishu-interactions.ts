@@ -17,8 +17,9 @@ import type { FeishuStore } from './feishu-store-ops'
 import { cardData } from './feishu-card-data'
 import { feishuPromptData } from './feishu-card-render'
 import { FeishuCardDelivery } from './feishu-card-delivery'
-import { handleFeishuClick, listenFeishuCardActions } from './feishu-card-events'
+import { handleFeishuClick } from './feishu-card-events'
 import { offerFeishuResume } from './feishu-resume'
+import type { FeishuTransport } from './feishu-transport'
 
 export class FeishuInteractions {
   private readonly native: FeishuNativeFeed
@@ -29,22 +30,18 @@ export class FeishuInteractions {
     private readonly runtime: OrcaRuntimeService,
     private readonly store: FeishuStore,
     private readonly b: Binding,
-    private readonly signal: AbortSignal,
+    api: () => Promise<Pick<FeishuTransport, 'request' | 'reply'>>,
+    signal: AbortSignal,
     private readonly active: () => boolean,
     private readonly wake: () => void
   ) {
     this.native = new FeishuNativeFeed(runtime, store, b, signal, active, wake)
-    this.cards = new FeishuCardDelivery(store, b, signal, active)
+    this.cards = new FeishuCardDelivery(store, b, api, signal, active)
     this.asyncQuestions = new FeishuAsyncQuestions(runtime, store, b, signal, active, wake)
   }
 
   private members() {
     return this.runtime.bots.list().find((bot) => bot.id === this.b.bot)?.members ?? []
-  }
-  listen(checkProfile: () => Promise<void>): Promise<void> {
-    return listenFeishuCardActions(this.b.app, this.signal, checkProfile, this.wake, (line) =>
-      this.click(line)
-    )
   }
   event(event: ConversationEvent | ConversationSnapshot): void {
     this.events = this.events
@@ -53,7 +50,7 @@ export class FeishuInteractions {
         this.wake()
       })
   }
-  click(line: string): Promise<void> {
+  click(event: unknown): Promise<void> {
     return handleFeishuClick(
       this.store,
       this.b,
@@ -61,7 +58,7 @@ export class FeishuInteractions {
       this.cards,
       this.active,
       this.wake,
-      line
+      event
     )
   }
   private async record(

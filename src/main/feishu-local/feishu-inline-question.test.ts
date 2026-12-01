@@ -11,7 +11,7 @@ it('keeps button continuations on one persisted card, rejects stale clicks, and 
   const path = join(dir, 'db.sqlite')
   let store = new FeishuInbox(path)
   try {
-    const b = store.add('scope', 'bot', { name: 'p', appId: 'cli_app', brand: 'feishu' })
+    const b = store.add('scope', 'bot', { appId: 'cli_app', sealedSecret: 'sealed' })
     const change = (mid: string, c: FeishuResponseChange) =>
       store.updateResponse(b.account, 'lane', mid, 'oc_chat', c)
     const response = () =>
@@ -92,7 +92,7 @@ it('keeps native approval ownership on the latest response across restart and re
   const path = join(dir, 'db.sqlite')
   let store = new FeishuInbox(path)
   try {
-    const b = store.add('scope', 'bot', { name: 'p', appId: 'cli_app', brand: 'feishu' })
+    const b = store.add('scope', 'bot', { appId: 'cli_app', sealedSecret: 'sealed' })
     store.updateResponse(b.account, 'lane', 'om_one', 'oc_chat', {
       kind: 'native',
       value: { turnItemId: 't1', startedAt: 1, messages: [], tools: [] }

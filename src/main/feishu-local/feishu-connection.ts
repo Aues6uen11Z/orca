@@ -3,15 +3,12 @@ import { drainFeishuConnection } from './feishu-connection-delivery'
 import { FeishuPeopleDirectory } from './feishu-people'
 import { FeishuMessageIngress } from './feishu-message-ingress'
 import { FeishuInteractions } from './feishu-interactions'
-import { listProfiles } from './feishu-cli'
 import { FeishuPairing } from './feishu-pairing'
 import { setTimeout as delay } from 'node:timers/promises'
 import type { FeishuLocalState } from '../../shared/bots/feishu-local'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { runtimeConversationHost } from '../external-conversations/external-conversation-runtime-host'
 import type { FeishuMessage } from './feishu-message'
-import { feishuCliTransport } from './feishu-cli-transport'
-import { feishuProblem, FeishuHostError } from './feishu-cli-status'
 import { FeishuUploadPermissionError } from './feishu-transport'
 import { openFeishuSdk } from './feishu-sdk'
 import type { FeishuTransport } from './feishu-transport'
@@ -31,7 +28,6 @@ export class FeishuConnection {
   private retry?: NodeJS.Timeout
   private again = false
   private deliveryRetry: 'retrying' | 'upload-permission' | null = null
-  private cardConsumer?: Promise<void>
   private readonly directory = new FeishuPeopleDirectory()
   private readonly ingress: FeishuMessageIngress
   private readonly interactions: FeishuInteractions
@@ -41,7 +37,13 @@ export class FeishuConnection {
     private readonly scope: string,
     readonly binding: Binding
   ) {
-    this.ingress = new FeishuMessageIngress(inbox, this.signal, () => {
+    const api = async (): Promise<FeishuTransport> => {
+      if (!this.transport) {
+        throw new Error('Feishu is not connected')
+      }
+      return this.transport
+    }
+    this.ingress = new FeishuMessageIngress(this.inbox, api, this.signal, () => {
       const bot = this.bot()
       return bot ? bot.members : []
     })
@@ -49,6 +51,7 @@ export class FeishuConnection {
       runtime,
       inbox,
       binding,
+      api,
       this.signal,
       () => !this.signal.aborted && Boolean(this.bot()),
       () => this.wake()
@@ -65,7 +68,7 @@ export class FeishuConnection {
     }
   }
   start(secret: string | null, pair: boolean): void {
-    if (this.binding.profile === null && !secret) {
+    if (!secret) {
       this.setPhase('credentials-required')
       return
     }
@@ -81,14 +84,8 @@ export class FeishuConnection {
       })
     }
     this.watch()
-    this.transport =
-      this.binding.profile !== null
-        ? Promise.resolve(feishuCliTransport(this.binding.app, this.binding.profile, this.signal))
-        : openFeishuSdk(this.binding.app, secret!, this.signal)
+    this.transport = openFeishuSdk(this.binding.app, secret, this.signal)
     this.consumer = this.listen(this.transport)
-    if (this.binding.profile !== null) {
-      this.cardConsumer = this.interactions.listen(() => this.checkProfile())
-    }
     this.wake()
   }
   watch(): void {
@@ -97,9 +94,7 @@ export class FeishuConnection {
       this.release = this.runtime
         .getExternalConversationSeam()
         ?.watch(runtimeConversationHost(this.runtime), (event) => {
-          if (this.binding.profile !== null) {
-            this.interactions.event(event)
-          }
+          this.interactions.event(event)
           if (event.kind === 'turn-ended' && event.conversation.source === 'feishu-local') {
             this.wake()
           }
@@ -117,17 +112,10 @@ export class FeishuConnection {
     )
   }
   async people(query: string) {
-    if (this.binding.profile === null || !this.binding.owner) {
-      throw new Error('Pair a local CLI connection before looking up members')
+    if (!this.binding.owner || !this.transport) {
+      throw new Error('Pair the Feishu connection before looking up members')
     }
-    await this.checkProfile()
-    return this.directory.search(this.binding.app, query, this.signal)
-  }
-  private async checkProfile(): Promise<void> {
-    const profiles = await listProfiles(this.signal)
-    if (!profiles.some((p) => p.appId === this.binding.app && p.name === this.binding.profile)) {
-      throw new FeishuHostError('profile-changed')
-    }
+    return this.directory.search(await this.transport, query, this.signal)
   }
   private bot() {
     return (
@@ -141,12 +129,11 @@ export class FeishuConnection {
     this.pairing = undefined
     this.release?.()
     clearTimeout(this.retry)
-    await Promise.allSettled([this.consumer, this.cardConsumer, this.work])
+    await Promise.allSettled([this.consumer, this.work])
   }
   private async listen(transport: Promise<FeishuTransport>): Promise<void> {
     let backoff = 1000
     while (!this.signal.aborted) {
-      let problem: FeishuLocalState['status'] = 'retrying'
       try {
         const api = await transport
         this.setPhase('connecting')
@@ -164,46 +151,38 @@ export class FeishuConnection {
               this.setPhase('retrying')
             }
           },
-          (message) => this.receive(api, message)
+          (message) => this.receive(message),
+          (event) => this.interactions.click(event)
         )
-      } catch (error) {
-        if (this.binding.profile !== null) {
-          problem = feishuProblem(error)
-        }
+      } catch {
+        // A closed listener restarts below; the SDK reconnects transient drops itself.
       }
       if (this.signal.aborted) {
         break
       }
-      this.setPhase(problem)
+      this.setPhase('retrying')
       await delay(backoff, undefined, { signal: this.signal }).catch(() => {})
       backoff = Math.min(backoff * 2, 30_000)
     }
   }
-  private async receive(api: FeishuTransport, m: FeishuMessage): Promise<void> {
+  private async receive(m: FeishuMessage): Promise<void> {
     if (!this.bot()) {
       return
     }
     const b = this.binding
     if (b.owner) {
-      if (b.profile !== null) {
-        await this.ingress.receive(b, m)
-      } else if (b.owner === m.sender_id && b.chat === m.chat_id && m.chat_type === 'p2p') {
-        await this.inbox.accept(b, m)
-      } else {
-        return
-      }
+      await this.ingress.receive(b, m)
       this.wake()
     } else if (m.message_type === 'text' && this.pairing?.matches(m.content)) {
-      await this.confirm(api, m, this.pairing)
+      await this.confirm(m, this.pairing)
     }
   }
-  private async confirm(
-    api: FeishuTransport,
-    m: FeishuMessage,
-    challenge: FeishuPairing
-  ): Promise<void> {
+  private async confirm(m: FeishuMessage, challenge: FeishuPairing): Promise<void> {
+    if (!this.transport) {
+      return
+    }
     const result = await challenge.verify(
-      api,
+      await this.transport,
       m,
       () => !this.signal.aborted && !this.binding.owner && Boolean(this.bot()),
       () => this.inbox.pair(this.scope, this.binding, m)
@@ -241,10 +220,7 @@ export class FeishuConnection {
     this.work = this.transport
       .then((api) => this.drain(api))
       .then(async () => {
-        if (
-          this.binding.profile !== null &&
-          (await this.inbox.deliveryRetrying(this.binding.account))
-        ) {
+        if (await this.inbox.deliveryRetrying(this.binding.account)) {
           this.deliveryRetry = 'retrying'
           this.retryWork()
           this.changed()
@@ -288,12 +264,8 @@ export class FeishuConnection {
         binding: this.binding,
         signal: this.signal,
         bot: () => this.bot(),
-        checkProfile: () => this.checkProfile(),
         retryWork: () => this.retryWork(),
         changed: () => this.changed(),
-        repeat: () => {
-          this.again = true
-        },
         ingress: this.ingress,
         interactions: this.interactions
       },

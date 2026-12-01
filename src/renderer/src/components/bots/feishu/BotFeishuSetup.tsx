@@ -1,26 +1,17 @@
 import React, { useEffect, useState } from 'react'
-import { createNonSecureContextUuid } from '../../../../../shared/identifiers/non-secure-context-uuid'
 import { botTarget } from '@/lib/bot-hosts'
 import { openOwnedHttpLink } from '@/lib/browser/navigation/http-link-routing'
 import { BotAppBrandLogo } from '../apps/BotAppBrandLogo'
-import { botHostHas } from '@/lib/bot-host-status'
-import { BOTS_FEISHU_SDK_CAPABILITY } from '../../../../../shared/bot-runtime-capabilities'
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue
-} from '@/components/ui/select'
 import { useTranslate } from '@/i18n/use-translate'
 import type { Bot } from '../../../../../shared/bot-types'
-import { FEISHU_CLI_MISSING, type FeishuLocalState } from '../../../../../shared/bots/feishu-local'
+import type { FeishuLocalState } from '../../../../../shared/bots/feishu-local'
 import { feishuCall, useFeishuState } from './feishu-local-client'
+
+type FeishuAppQr = { url: string; expireIn: number; qrDataUrl: string | null }
 
 export function BotFeishuSetup({
   bot,
@@ -31,64 +22,52 @@ export function BotFeishuSetup({
 }): React.JSX.Element {
   const t = useTranslate()
   const state = useFeishuState(bot)
-  const [createCommand] = useState(
-    () =>
-      `lark-cli config init --new --name orca-feishu-${createNonSecureContextUuid().slice(0, 8)} --brand feishu`
-  )
-  const sdkAvailable = botHostHas(bot.hostId, BOTS_FEISHU_SDK_CAPABILITY)
-  const [method, setMethod] = useState<'sdk' | 'cli'>(sdkAvailable ? 'sdk' : 'cli')
+  const [qr, setQr] = useState<FeishuAppQr | null>(null)
+  const [manual, setManual] = useState(false)
   const [appId, setAppId] = useState('')
   const [secret, setSecret] = useState('')
-  const sdk = sdkAvailable && method === 'sdk'
-  const [cliMissing, setCliMissing] = useState(false)
-  const [profiles, setProfiles] = useState<string[]>([])
-  const [selected, select] = useState('')
-  const [refresh, setRefresh] = useState(0)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(false)
   const target = botTarget(bot)
   const off = state?.status === 'off'
-  useEffect(() => {
-    if (!off || sdk) {
-      return
-    }
-    let alive = true
-    void feishuCall<string[]>(bot, 'profiles', {})
-      .then((names) => {
-        if (alive) {
-          setCliMissing(false)
-          setProfiles(names)
-          select((p) => (names.includes(p) ? p : names.length === 1 ? names[0]! : ''))
-          setError(false)
-        }
-      })
-      .catch((cause: unknown) => {
-        if (alive) {
-          const missing = cause instanceof Error && cause.message.includes(FEISHU_CLI_MISSING)
-          setCliMissing(missing)
-          setProfiles([])
-          select('')
-          setError(!missing)
-        }
-      })
-    return () => {
-      alive = false
-    }
-  }, [bot, off, refresh, sdk])
-  const change = async (): Promise<void> => {
+  useEffect(
+    () => () => {
+      if (qr) {
+        void feishuCall(bot, 'registerCancel', {}).catch(() => {})
+      }
+    },
+    [bot, qr]
+  )
+  const register = async (): Promise<void> => {
     setBusy(true)
     setError(false)
     try {
-      await feishuCall(
-        bot,
-        off ? 'connect' : 'remove',
-        off
-          ? sdk
-            ? { botId: bot.id, appId: appId.trim(), appSecret: secret }
-            : { botId: bot.id, profile: selected }
-          : { botId: bot.id }
-      )
+      setQr(await feishuCall<FeishuAppQr>(bot, 'register', { botId: bot.id }))
+      setBusy(false)
+      await feishuCall(bot, 'registerWait', { botId: bot.id })
+      setQr(null)
+    } catch {
+      setQr(null)
+      setError(true)
+      setBusy(false)
+    }
+  }
+  const connect = async (): Promise<void> => {
+    setBusy(true)
+    setError(false)
+    try {
+      await feishuCall(bot, 'connect', { botId: bot.id, appId: appId.trim(), appSecret: secret })
       setSecret('')
+    } catch {
+      setError(true)
+    }
+    setBusy(false)
+  }
+  const disconnect = async (): Promise<void> => {
+    setBusy(true)
+    setError(false)
+    try {
+      await feishuCall(bot, 'remove', { botId: bot.id })
     } catch {
       setError(true)
     }
@@ -109,44 +88,12 @@ export function BotFeishuSetup({
       case 'credentials-required':
         return t(
           'bots.feishu.credentialsRequired',
-          'The host could not open the stored app secret. Disconnect and enter the credentials again.'
+          'The host could not open the stored app secret. Disconnect and connect the app again.'
         )
       case 'off':
-        if (sdk) {
-          return t(
-            'bots.feishu.sdkHelp',
-            'Use the credentials from your Feishu app’s developer console. Orca stores the secret on the bot’s host.'
-          )
-        }
         return t(
-          'bots.feishu.choose',
-          'Choose a Feishu CLI profile on the computer that runs this bot.'
-        )
-      case 'cli-missing':
-        if (!off || sdk) {
-          return t(
-            'bots.feishu.installReconnect',
-            'Install lark-cli on the computer running this bot. Orca will retry the connection automatically.'
-          )
-        }
-        return t(
-          'bots.feishu.cliMissing',
-          'Install lark-cli on the computer running this bot, then refresh profiles.'
-        )
-      case 'permission':
-        return t(
-          'bots.feishu.permission',
-          'Grant the app permission to receive private messages and publish the updated app version. Orca will retry.'
-        )
-      case 'subscription':
-        return t(
-          'bots.feishu.subscription',
-          'Subscribe to Receive message (im.message.receive_v1) using a long connection and publish the updated app version. Orca will retry.'
-        )
-      case 'profile-changed':
-        return t(
-          'bots.feishu.profileChanged',
-          'The selected CLI profile no longer resolves to the paired app. Restore it or disconnect to choose another profile.'
+          'bots.feishu.scan',
+          'Scan with Feishu to create an app for this bot, or pick an existing app on the same page.'
         )
       case 'connecting':
         return t('bots.feishu.connecting', 'Starting the Feishu listener…')
@@ -163,7 +110,7 @@ export function BotFeishuSetup({
       case 'listening':
         return t(
           'bots.feishu.listening',
-          'Listening for messages, images and files in your verified Feishu DM.'
+          'Listening for your verified Feishu DMs, group topics and card actions.'
         )
       case 'retrying':
         return t(
@@ -195,34 +142,71 @@ export function BotFeishuSetup({
           <BotAppBrandLogo app={{ id: 'feishu-local' }} />
           <DialogTitle>{t('bots.feishu.title', 'Feishu on this host')}</DialogTitle>
         </div>
-        {off && sdkAvailable ? (
-          <RadioGroup
-            layout="inline"
-            aria-label={t('bots.feishu.method', 'Connection method')}
-            value={method}
-            disabled={busy}
-            onValueChange={(v) => {
-              setMethod(v === 'cli' ? 'cli' : 'sdk')
-              setError(false)
-              setSecret('')
-            }}
-          >
-            <RadioGroupItem value="sdk" variant="pill">
-              {t('bots.feishu.credentials', 'App credentials')}
-            </RadioGroupItem>
-            <RadioGroupItem value="cli" variant="pill">
-              {t('bots.feishu.cliMethod', 'Local CLI')}
-            </RadioGroupItem>
-          </RadioGroup>
-        ) : null}
         <p className="text-sm text-muted-foreground" role="status">
           {state
-            ? status(off && !sdk && cliMissing ? 'cli-missing' : state.status)
+            ? status(state.status)
             : state === null
               ? t('bots.feishu.hostError', 'Could not read the bot’s host.')
               : t('bots.feishu.loading', 'Checking the host…')}
         </p>
-        {off && sdk ? (
+        {off && !manual ? (
+          <div className="grid gap-3">
+            {qr ? (
+              <div className="flex flex-col items-center gap-3 rounded-lg border border-border/60 py-6">
+                {qr.qrDataUrl ? (
+                  <img
+                    src={qr.qrDataUrl}
+                    alt={t('bots.feishu.qrAlt', 'Feishu app QR code')}
+                    width={192}
+                    height={192}
+                    className="block"
+                  />
+                ) : null}
+                <p className="text-muted-foreground max-w-xs text-center text-xs">
+                  {t(
+                    'bots.feishu.scanHint',
+                    'Scan with Feishu, then confirm the app. The code expires in {{minutes}} minutes.',
+                    { minutes: Math.max(1, Math.round(qr.expireIn / 60)) }
+                  )}
+                </p>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() =>
+                    openOwnedHttpLink(qr.url, {
+                      sourceOwner:
+                        target.kind === 'environment'
+                          ? { kind: 'runtime', runtimeEnvironmentId: target.environmentId }
+                          : target,
+                      forceSystemBrowser: true
+                    })
+                  }
+                >
+                  {t('bots.feishu.openLink', 'Open in browser')}
+                </Button>
+              </div>
+            ) : (
+              <Button
+                className="justify-self-start"
+                disabled={busy}
+                onClick={() => void register()}
+              >
+                {t('bots.feishu.create', 'Create Feishu app')}
+              </Button>
+            )}
+            <Button
+              variant="link"
+              className="justify-self-start"
+              onClick={() => {
+                setManual(true)
+                setError(false)
+              }}
+            >
+              {t('bots.feishu.manual', 'Use credentials from an existing app')}
+            </Button>
+          </div>
+        ) : null}
+        {off && manual ? (
           <div className="grid gap-3">
             <div className="grid gap-1.5">
               <Label htmlFor="feishu-app-id">{t('bots.feishu.appId', 'App ID')}</Label>
@@ -246,53 +230,19 @@ export function BotFeishuSetup({
                 disabled={busy}
               />
             </div>
-          </div>
-        ) : null}
-        {off && !sdk ? (
-          <>
-            <Label htmlFor="feishu-profile">{t('bots.feishu.profile', 'Feishu CLI profile')}</Label>
-            <Select value={selected} onValueChange={select} disabled={!profiles.length || busy}>
-              <SelectTrigger id="feishu-profile">
-                <SelectValue
-                  placeholder={
-                    profiles.length
-                      ? t('bots.feishu.selectProfile', 'Choose a profile')
-                      : t('bots.feishu.noProfiles', 'No Feishu profile available')
-                  }
-                />
-              </SelectTrigger>
-              <SelectContent>
-                {profiles.map((p) => (
-                  <SelectItem value={p} key={p}>
-                    {p}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
             <p className="text-xs text-muted-foreground">
               {t(
-                'bots.feishu.create',
-                'To create a PersonalAgent, run this command on the bot’s computer. Finish the CLI’s browser setup, then refresh profiles.'
+                'bots.feishu.sdkHelp',
+                'Use the credentials from your Feishu app’s developer console. Orca stores the secret on the bot’s host.'
               )}
             </p>
-            <code className="select-all rounded-md bg-muted p-2 text-xs">{createCommand}</code>
-            <Button
-              size="sm"
-              variant="outline"
-              className="justify-self-start"
-              onClick={() =>
-                void window.api.ui.writeClipboardText(createCommand).catch(() => setError(true))
-              }
-            >
-              {t('bots.feishu.copyCommand', 'Copy setup command')}
-            </Button>
-          </>
+          </div>
         ) : null}
         {off ? (
           <p className="text-xs text-muted-foreground">
             {t(
               'bots.feishu.scopes',
-              'Enable long connections and the Receive message event. Publish app permissions to read DMs, reply as the bot and upload IM files.'
+              'The app needs long connections, the Receive message event and the card action callback. If messages do not arrive, check them in the developer console and publish a version.'
             )}
           </p>
         ) : null}
@@ -339,28 +289,22 @@ export function BotFeishuSetup({
           <p role="alert" className="text-xs text-destructive">
             {t(
               'bots.feishu.error',
-              'Check the selected setup method and confirm this app is available for this bot.'
+              'The Feishu app could not be connected. Try again, or enter the credentials of an existing app.'
             )}
           </p>
         ) : null}
         <div className="flex justify-end gap-2">
-          {off && !sdk ? (
-            <Button variant="ghost" onClick={() => setRefresh((n) => n + 1)}>
-              {t('bots.feishu.refresh', 'Refresh profiles')}
-            </Button>
-          ) : null}
           {state ? (
             <Button
               variant={off ? 'default' : 'outline'}
               disabled={
                 busy ||
                 (off &&
-                  (sdk
-                    ? !/^cli_[a-fA-F0-9]{16}$/.test(appId.trim()) ||
-                      !/^[\x21-\x7e]{1,256}$/.test(secret)
-                    : !selected))
+                  (!manual ||
+                    !/^cli_[a-fA-F0-9]{16}$/.test(appId.trim()) ||
+                    !/^[\x21-\x7e]{1,256}$/.test(secret)))
               }
-              onClick={() => void change()}
+              onClick={() => void (off ? connect() : disconnect())}
             >
               {off
                 ? t('bots.feishu.pair', 'Pair my DM')

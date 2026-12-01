@@ -1,19 +1,38 @@
 import type { FeishuMessage } from './feishu-message'
 
-export type FeishuReply = { type: 'text' | 'post' | 'file'; content: unknown }
+export type FeishuReply = { type: 'text' | 'post' | 'file' | 'interactive'; content: unknown }
 export type FeishuTransport = {
   listen(
     ready: () => void,
     reconnecting: () => void,
-    receive: (message: FeishuMessage) => Promise<void>
+    receive: (message: FeishuMessage) => Promise<void>,
+    click: (event: unknown) => Promise<void>
   ): Promise<void>
   original(mid: string): Promise<unknown>
   download(mid: string, key: string, kind: 'image' | 'file', limit: number): Promise<Buffer>
   upload(name: string, bytes: Uint8Array): Promise<string>
-  reply(mid: string, chat: string, message: FeishuReply, uuid: string): Promise<void>
+  reply(mid: string, chat: string, message: FeishuReply, uuid: string): Promise<string>
+  /** Resolves to the API's `data` object; any other code rejects with FeishuApiError. */
+  request(
+    method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
+    path: string,
+    params?: Record<string, unknown>,
+    data?: unknown
+  ): Promise<unknown>
 }
 
 /** A recalled original or a missing topic cannot accept another reply. */
 export class FeishuReplyTargetGone extends Error {}
-export class FeishuPermissionError extends Error {}
 export class FeishuUploadPermissionError extends Error {}
+export class FeishuApiError extends Error {
+  constructor(
+    readonly code: number | null,
+    readonly operation: string
+  ) {
+    super(code === null ? `Feishu ${operation} failed` : `Feishu ${operation} failed (${code})`)
+  }
+}
+
+export function feishuApiCode(error: unknown): number | null {
+  return error instanceof FeishuApiError ? error.code : null
+}

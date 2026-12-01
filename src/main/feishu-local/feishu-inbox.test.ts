@@ -3,12 +3,12 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { it, expect } from 'vitest'
-import { eligibleProfiles, readFeishuMessage } from './feishu-cli'
+import { readFeishuMessage } from './feishu-message'
 import { dmKey } from './feishu-binding'
 import { FeishuInbox } from './feishu-inbox'
 import { cloudConversation } from '../../shared/connectors/connector-cloud-contract'
 
-const profile = { name: 'example', appId: 'cli_example', brand: 'feishu' }
+const app = { appId: 'cli_example', sealedSecret: 'sealed' }
 const event = {
   type: 'im.message.receive_v1',
   chat_type: 'p2p',
@@ -21,24 +21,51 @@ const event = {
   content: 'Hello'
 } as const
 
-it('drops unsupported streams and rejects an alias that shadows a pinned app', () => {
-  expect(readFeishuMessage(JSON.stringify(event))).toEqual(event)
-  expect(readFeishuMessage(JSON.stringify({ ...event, chat_type: 'group' }))).toMatchObject({
-    chat_type: 'group'
+it('reads only this app’s user messages and maps the thread and mention fields', () => {
+  const envelope = {
+    app_id: 'cli_example',
+    event_id: 'event-one',
+    sender: { sender_type: 'user', sender_id: { open_id: 'ou_one' } },
+    message: {
+      message_id: 'om_first',
+      chat_id: 'oc_one',
+      chat_type: 'group',
+      message_type: 'text',
+      create_time: '1800000000000',
+      content: '{"text":"Hello @bot"}',
+      root_id: 'om_root',
+      parent_id: 'om_parent',
+      thread_id: 'omt_thread',
+      mentions: [{ key: '@_user_1', id: { open_id: 'ou_bot' }, name: 'Bot' }]
+    }
+  }
+  expect(readFeishuMessage(envelope, 'cli_example')).toEqual({
+    message_id: 'om_first',
+    chat_id: 'oc_one',
+    chat_type: 'group',
+    message_type: 'text',
+    create_time: '1800000000000',
+    content: 'Hello @bot',
+    root_id: 'om_root',
+    thread_id: 'omt_thread',
+    event_id: 'event-one',
+    sender_id: 'ou_one',
+    reply_to: 'om_parent',
+    mentions: [{ id: 'ou_bot', key: '@_user_1', name: 'Bot' }]
   })
-  expect(readFeishuMessage(JSON.stringify({ ...event, message_type: 'post' }))).toBeNull()
-  expect(readFeishuMessage(JSON.stringify({ ...event, sender_id: '' }))).toBeNull()
+  expect(readFeishuMessage(envelope, 'cli_other')).toBeNull()
   expect(
-    eligibleProfiles([profile, { ...profile, name: 'cli_example', appId: 'cli_other' }])
-  ).not.toContainEqual(profile)
-})
-
-it('offers a shared app once under the profile the CLI actually resolves for its ID', () => {
-  const alias = { ...profile, name: 'second-name' }
-  expect(eligibleProfiles([profile, alias])).toEqual([profile])
-  expect(eligibleProfiles([alias, profile])).toEqual([alias])
-  expect(eligibleProfiles([profile, { ...alias, name: profile.appId }])).not.toContainEqual(profile)
-  expect(eligibleProfiles([profile, { ...alias, name: profile.name }])).toEqual([])
+    readFeishuMessage(
+      { ...envelope, sender: { sender_type: 'bot', sender_id: { open_id: 'ou_one' } } },
+      'cli_example'
+    )
+  ).toBeNull()
+  expect(
+    readFeishuMessage(
+      { ...envelope, message: { ...envelope.message, message_id: '../../other' } },
+      'cli_example'
+    )
+  ).toBeNull()
 })
 
 it('keeps the pairing, actor, original DM and both replay keys bound across a restart', async () => {
@@ -47,9 +74,9 @@ it('keeps the pairing, actor, original DM and both replay keys bound across a re
   let inbox = new FeishuInbox(path)
   const other = new FeishuInbox(path)
   try {
-    const b = inbox.add('first', 'bot', profile)
+    const b = inbox.add('first', 'bot', app)
     expect(other.bindings('second')).toEqual([])
-    expect(() => other.add('second', 'another', profile)).toThrow()
+    expect(() => other.add('second', 'another', app)).toThrow()
     expect(inbox.pair('first', b, event)).toBe(true)
     inbox.close()
     inbox = new FeishuInbox(path)
@@ -84,7 +111,7 @@ it('keeps the pairing, actor, original DM and both replay keys bound across a re
     other.remove('second', 'bot', b.account)
     expect(inbox.bindings('first')).toHaveLength(1)
     inbox.remove('first', 'bot', b.account)
-    const replacement = inbox.add('first', 'bot', profile)
+    const replacement = inbox.add('first', 'bot', app)
     inbox.remove('first', 'bot', b.account)
     expect(inbox.bindings('first')).toEqual([replacement])
   } finally {
@@ -99,7 +126,7 @@ it('persists explicit replies and stops uncertain retries before the provider fo
   const path = join(dir, 'inbox.sqlite')
   let inbox = new FeishuInbox(path)
   try {
-    const b = inbox.add('first', 'bot', profile)
+    const b = inbox.add('first', 'bot', app)
     inbox.pair('first', b, event)
     const [bound] = inbox.bindings('first')
     inbox.accept(bound, {
@@ -152,7 +179,7 @@ it('persists explicit replies and stops uncertain retries before the provider fo
   }
 })
 
-it('opens a legacy paired CLI grant without changing its identity and reserves both transports in the same database', async () => {
+it('opens a legacy profile grant without a secret and reserves each app once', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'feishu-upgrade-'))
   const file = join(dir, 'inbox.sqlite')
   try {
@@ -165,7 +192,6 @@ it('opens a legacy paired CLI grant without changing its identity and reserves b
       const oldGrant = {
         account: 'old-account',
         bot: 'old-bot',
-        profile: 'old-profile',
         app: 'cli_old',
         owner: 'ou_one',
         chat: 'oc_one',
@@ -180,9 +206,10 @@ it('opens a legacy paired CLI grant without changing its identity and reserves b
         store.add('scope', 'old-bot', { appId: 'cli_new', sealedSecret: 'encrypted' })
       ).toThrow()
       const sdk = store.add('scope', 'new-bot', { appId: 'cli_new', sealedSecret: 'encrypted' })
-      expect(sdk.profile).toBeNull()
       expect(store.credential(sdk.account)).toBe('encrypted')
-      expect(() => store.add('another', 'another', { ...profile, appId: 'cli_new' })).toThrow()
+      expect(() =>
+        store.add('another', 'another', { appId: 'cli_new', sealedSecret: 'x' })
+      ).toThrow()
       expect(new Set(store.bindings('scope'))).toEqual(new Set([oldGrant, sdk]))
     } finally {
       store.close()

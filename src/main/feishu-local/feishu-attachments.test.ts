@@ -38,7 +38,6 @@ it('migrates existing file receipts without reposting them or changing their ide
 
 const verified = {
   account: 'example-account',
-  profile: null,
   bot: 'example-bot',
   app: 'cli_example',
   owner: 'ou_owner',
@@ -101,7 +100,7 @@ it('keeps identically named original messages and generated uploads separate acr
       content: 'example'
     } as const
     for (const name of ['alpha', 'beta']) {
-      const b = db.add('scope', name, { name, appId: `cli_${name}`, brand: 'feishu' })
+      const b = db.add('scope', name, { appId: `cli_${name}`, sealedSecret: 'sealed' })
       db.pair('scope', b, event)
     }
     const [first, second] = db.bindings('scope')

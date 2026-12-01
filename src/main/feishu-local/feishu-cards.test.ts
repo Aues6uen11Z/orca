@@ -10,7 +10,7 @@ it('persists one answer per card, rejects cross-chat and invalid options, and ne
   const path = join(dir, 'db.sqlite')
   let store = new FeishuInbox(path)
   try {
-    const b = store.add('scope', 'bot', { name: 'profile', appId: 'cli_app', brand: 'feishu' })
+    const b = store.add('scope', 'bot', { appId: 'cli_app', sealedSecret: 'sealed' })
     const data = {
       kind: 'prompt' as const,
       promptId: 'p1',
@@ -76,21 +76,25 @@ it('persists one answer per card, rejects cross-chat and invalid options, and ne
 
 it('rejects forged callback shapes instead of accepting an unbound option', () => {
   const event = {
-    type: 'card.action.trigger',
-    operator_id: 'ou_owner',
-    message_id: 'om_card',
-    chat_id: 'oc_chat',
+    context: { open_message_id: 'om_card', open_chat_id: 'oc_chat' },
+    operator: { open_id: 'ou_owner' },
     host: 'im_message',
-    action_tag: 'button',
-    action_value: JSON.stringify({ orca: 'answer', option: 'yes' })
+    action: { tag: 'button', value: { orca: 'answer', option: 'yes' } }
   }
-  expect(readFeishuClick(JSON.stringify(event))?.option).toBe('yes')
+  expect(readFeishuClick(event)?.option).toBe('yes')
+  expect(
+    readFeishuClick({
+      ...event,
+      action: { tag: 'button', value: JSON.stringify({ orca: 'answer', option: 'yes' }) }
+    })?.option
+  ).toBe('yes')
   for (const bad of [
-    { ...event, action_value: 'yes' },
-    { ...event, message_id: '../../other' },
+    { ...event, action: { tag: 'button', value: 'yes' } },
+    { ...event, context: { open_message_id: '../../other', open_chat_id: 'oc_chat' } },
     { ...event, host: 'im_top_notice' },
-    { ...event, action_tag: 'input' }
+    { ...event, action: { tag: 'input', value: { orca: 'answer', option: 'yes' } } },
+    { ...event, operator: { user_id: 'ou_owner' } }
   ]) {
-    expect(readFeishuClick(JSON.stringify(bad))).toBeNull()
+    expect(readFeishuClick(bad)).toBeNull()
   }
 })

@@ -10,7 +10,7 @@ it('moves a running answer forward across repeated steers and restart while free
   const path = join(dir, 'db.sqlite')
   let store = new FeishuInbox(path)
   try {
-    const b = store.add('scope', 'bot', { name: 'profile', appId: 'cli_app', brand: 'feishu' })
+    const b = store.add('scope', 'bot', { appId: 'cli_app', sealedSecret: 'sealed' })
     const change = (original: string, value: FeishuResponseChange) =>
       store.updateResponse(b.account, 'lane', original, 'oc_chat', value)
     const card = (original: string) => store.getCard(b.account, `response:${original}`)!
@@ -75,8 +75,8 @@ it('refuses handoffs across accounts, chats, lanes and native turns', async () =
   const dir = await mkdtemp(join(tmpdir(), 'feishu-handoff-fence-'))
   const store = new FeishuInbox(join(dir, 'db.sqlite'))
   try {
-    const b = store.add('scope', 'bot', { name: 'p', appId: 'cli_app', brand: 'feishu' })
-    const other = store.add('scope', 'other', { name: 'q', appId: 'cli_other', brand: 'feishu' })
+    const b = store.add('scope', 'bot', { appId: 'cli_app', sealedSecret: 'sealed' })
+    const other = store.add('scope', 'other', { appId: 'cli_other', sealedSecret: 'sealed' })
     store.updateResponse(b.account, 'lane', 'om_one', 'oc_chat', {
       kind: 'native',
       value: { turnItemId: 'turn-1', startedAt: 100, messages: [], tools: [] }

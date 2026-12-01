@@ -3,7 +3,7 @@ import type { Binding } from './feishu-binding'
 import type { FeishuStore } from './feishu-store-ops'
 import type { FeishuCardRow } from './feishu-card-store'
 import type { FeishuCardData } from './feishu-card-data'
-import { feishuCommand } from './feishu-cli'
+import type { FeishuTransport } from './feishu-transport'
 import { replyFeishu } from './feishu-replies'
 import { feishuResponseCard, feishuResponseText } from './feishu-response-render'
 import {
@@ -18,42 +18,23 @@ export class FeishuCardKit {
   constructor(
     private readonly store: FeishuStore,
     private readonly b: Binding,
-    private readonly signal: AbortSignal
+    private readonly api: () => Promise<Pick<FeishuTransport, 'request' | 'reply'>>
   ) {}
   private request: CardKitRequest = async (method, path, data) => {
-    const result = await feishuCommand(
-      ['--profile', this.b.app, 'api', method, path, '--as', 'bot', '--data', '-'],
-      this.signal,
-      JSON.stringify(data)
-    )
-    z.object({ ok: z.literal(true), identity: z.literal('bot') }).parse(result)
+    await (await this.api()).request(method, path, undefined, data)
   }
   async write(card: FeishuCardRow, data: FeishuCardData, name: string): Promise<string> {
     const content = feishuResponseCard(data, name, true)
     let entity = card.cardkit
     if (!entity) {
-      const result = await feishuCommand(
-        [
-          '--profile',
-          this.b.app,
-          'api',
-          'POST',
-          '/open-apis/cardkit/v1/cards',
-          '--as',
-          'bot',
-          '--data',
-          '-'
-        ],
-        this.signal,
-        JSON.stringify({ type: 'card_json', data: JSON.stringify(content) })
-      )
-      entity = z
-        .object({
-          ok: z.literal(true),
-          identity: z.literal('bot'),
-          data: z.object({ card_id: z.string().regex(/^\d+$/) })
+      entity = z.object({ card_id: z.string().regex(/^\d+$/) }).parse(
+        await (
+          await this.api()
+        ).request('POST', '/open-apis/cardkit/v1/cards', undefined, {
+          type: 'card_json',
+          data: JSON.stringify(content)
         })
-        .parse(result).data.card_id
+      ).card_id
       await this.store.cardkit(this.b.account, card.id, entity)
     }
     const sequence = () => this.store.cardSequence(this.b.account, card.id)
@@ -96,13 +77,12 @@ export class FeishuCardKit {
     return (
       card.message ??
       replyFeishu(
-        this.b.app,
+        await this.api(),
         this.b.account,
         card.original,
         card.chat,
         { type: 'interactive', content: { type: 'card', data: { card_id: entity } } },
-        `card:${card.id}`,
-        this.signal
+        `card:${card.id}`
       )
     )
   }

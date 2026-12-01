@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import type Database from '../sqlite/sync-database'
 import type { Binding } from './feishu-binding'
-import type { FeishuMessage } from './feishu-cli'
+import type { FeishuMessage } from './feishu-message'
 import type { FeishuRoutes } from './feishu-routes'
 import type { BotMember } from '../../shared/bot-types'
 import type { ConnectorContextItem } from '../../shared/connector-asker-contract'
@@ -44,8 +44,6 @@ export class FeishuAdmissions {
     control: { mentioned?: boolean; resume?: boolean } = {}
   ): void {
     if (
-      (b.profile === null &&
-        (m.sender_id !== b.owner || m.chat_type !== 'p2p' || m.chat_id !== b.chat)) ||
       !feishuAsker(b, members, m.sender_id) ||
       m.sender_type === 'bot' ||
       (m.chat_id !== b.chat && this.routes.message(b.account, m.message_id)?.chat !== m.chat_id) ||

@@ -1,17 +1,13 @@
 import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import { z } from 'zod'
-import { feishuCommand } from './feishu-cli'
+import type { FeishuTransport } from './feishu-transport'
 
 const page = lazyZodSchema(() =>
   z.object({
-    ok: z.literal(true),
-    identity: z.literal('bot'),
-    data: z.object({
-      items: z.array(z.unknown()).default([]),
-      has_more: z.boolean().default(false),
-      page_token: z.string().optional(),
-      trigger_security_conf_limit: z.boolean().optional()
-    })
+    items: z.array(z.unknown()).default([]),
+    has_more: z.boolean().default(false),
+    page_token: z.string().optional(),
+    trigger_security_conf_limit: z.boolean().optional()
   })
 )
 const person = lazyZodSchema(() =>
@@ -25,27 +21,21 @@ const person = lazyZodSchema(() =>
 export type FeishuPeople = { members: { id: string; name: string }[]; complete: boolean }
 
 /** Only the bot's own group membership, never the owner's user-token address book. */
-export async function feishuPeople(app: string, signal: AbortSignal): Promise<FeishuPeople> {
+export async function feishuPeople(
+  api: Pick<FeishuTransport, 'request'>,
+  signal: AbortSignal
+): Promise<FeishuPeople> {
   let complete = true
   const read = async (path: string, params: Record<string, unknown>) => {
     const items: unknown[] = []
     let token: string | undefined
     for (let i = 0; i < 10; i++) {
-      const { data } = page.parse(
-        await feishuCommand(
-          [
-            '--profile',
-            app,
-            'api',
-            'GET',
-            path,
-            '--as',
-            'bot',
-            '--params',
-            JSON.stringify({ ...params, page_size: 100, ...(token ? { page_token: token } : {}) })
-          ],
-          signal
-        )
+      const data = page.parse(
+        await api.request('GET', path, {
+          ...params,
+          page_size: 100,
+          ...(token ? { page_token: token } : {})
+        })
       )
       items.push(...data.items)
       if (data.trigger_security_conf_limit) {
@@ -84,11 +74,11 @@ export async function feishuPeople(app: string, signal: AbortSignal): Promise<Fe
 }
 
 export class FeishuPeopleDirectory {
-  private cached?: { app: string; at: number; result: Promise<FeishuPeople> }
-  async search(app: string, query: string, signal: AbortSignal) {
-    if (!this.cached || this.cached.app !== app || Date.now() - this.cached.at > 60_000) {
-      const result = feishuPeople(app, AbortSignal.any([signal, AbortSignal.timeout(30_000)]))
-      this.cached = { app, at: Date.now(), result }
+  private cached?: { at: number; result: Promise<FeishuPeople> }
+  async search(api: Pick<FeishuTransport, 'request'>, query: string, signal: AbortSignal) {
+    if (!this.cached || Date.now() - this.cached.at > 60_000) {
+      const result = feishuPeople(api, AbortSignal.any([signal, AbortSignal.timeout(30_000)]))
+      this.cached = { at: Date.now(), result }
       void result.catch(() => {
         if (this.cached?.result === result) {
           this.cached = undefined

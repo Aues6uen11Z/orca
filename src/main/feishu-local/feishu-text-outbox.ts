@@ -7,7 +7,6 @@ export async function drainFeishuTextOutbox(
   inbox: FeishuStore,
   b: Binding,
   active: () => boolean,
-  checkProfile: () => Promise<void>,
   changed: () => void,
   cards: FeishuCardDelivery
 ): Promise<void> {
@@ -21,10 +20,6 @@ export async function drainFeishuTextOutbox(
     for (const row of rows) {
       after = row.id
       await cards.attempts.run(`text:${row.id}`, async () => {
-        if (!active()) {
-          return
-        }
-        await checkProfile()
         if (!active()) {
           return
         }

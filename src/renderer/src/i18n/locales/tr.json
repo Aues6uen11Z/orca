@@ -31072,6 +31072,18 @@
         "incident-timeline": "Gelişmeleri saatleriyle kaydedin, ardından kişileri suçlamadan süreci açıklayan bir rapor taslağı hazırlayın.",
         "workspace-hygiene": "Bir çalışma alanının tamamlandığı veya terk edildiği nasıl anlaşılır ve kaldırılmadan önce neler kontrol edilir?"
       }
+    },
+    "feishu": {
+      "scan": "Bu bot için bir uygulama oluşturmak üzere Feishu ile tarayın veya aynı sayfada mevcut bir uygulamayı seçin.",
+      "qrAlt": "Feishu uygulama QR kodu",
+      "scanHint": "Feishu ile tarayın, ardından uygulamayı onaylayın. Kod {{minutes}} dakika içinde sona erer.",
+      "openLink": "Tarayıcıda aç",
+      "manual": "Mevcut bir uygulamanın kimlik bilgilerini kullan",
+      "create": "Feishu uygulaması oluştur",
+      "credentialsRequired": "Ana makine kayıtlı uygulama sırrını açamadı. Bağlantıyı kesin ve uygulamayı yeniden bağlayın.",
+      "error": "Feishu uygulaması bağlanamadı. Yeniden deneyin veya mevcut bir uygulamanın kimlik bilgilerini girin.",
+      "listening": "Doğrulanmış Feishu DM'lerinizi, grup konularını ve kart işlemlerini dinliyor.",
+      "scopes": "Uygulama uzun bağlantılar, Mesaj Al olayı ve kart işlemi geri çağrısını gerektirir. Mesajlar gelmiyorsa geliştirici konsolunda kontrol edin ve bir sürüm yayınlayın."
     }
   },
   "plugins": {

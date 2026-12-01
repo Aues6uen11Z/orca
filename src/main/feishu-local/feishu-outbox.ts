@@ -6,16 +6,17 @@ import { dmKey, type Binding } from './feishu-binding'
 import { replyFeishu, uploadFeishuFile } from './feishu-replies'
 import type { FeishuStore } from './feishu-store-ops'
 import type { FeishuCardDelivery } from './feishu-card-delivery'
+import type { FeishuTransport } from './feishu-transport'
 import { drainFeishuTextOutbox } from './feishu-text-outbox'
 
 /** The journal owns one answer; the response store follows its latest accepted continuation. */
 export async function drainFeishuOutbox(
+  api: Pick<FeishuTransport, 'reply' | 'upload'>,
   journal: ConnectorReplyJournal,
   inbox: FeishuStore,
   b: Binding,
   signal: AbortSignal,
   active: () => boolean,
-  checkProfile: () => Promise<void>,
   changed: () => void,
   botName: string,
   cards: FeishuCardDelivery,
@@ -37,7 +38,7 @@ export async function drainFeishuOutbox(
   }
   const defaultChat = b.chat
   cards.name = botName
-  await drainFeishuTextOutbox(inbox, b, active, checkProfile, changed, cards)
+  await drainFeishuTextOutbox(inbox, b, active, changed, cards)
   const handedOff = new Set<string>()
   let after: string | null = null
   do {
@@ -95,7 +96,6 @@ export async function drainFeishuOutbox(
           return
         }
         if (fill.answerDeliveryId === row.deliveryId) {
-          await checkProfile()
           if (!active()) {
             return
           }
@@ -107,8 +107,7 @@ export async function drainFeishuOutbox(
             if (!['answered', 'quiet'].includes(fill.outcome) || artifact.posted) {
               continue
             }
-            const key =
-              artifact.key ?? (await uploadFeishuFile(b.app, artifact.name, artifact.bytes, signal))
+            const key = artifact.key ?? (await uploadFeishuFile(api, artifact.name, artifact.bytes))
             if (!active()) {
               return
             }
@@ -119,13 +118,12 @@ export async function drainFeishuOutbox(
               return
             }
             await replyFeishu(
-              b.app,
+              api,
               b.account,
               await inbox.replyMessage(b.account, row.deliveryId),
               chat,
               { type: 'file', content: { file_key: key } },
-              artifact.part,
-              signal
+              artifact.part
             )
             await inbox.filePosted(b.account, row.deliveryId, artifact.name)
           }

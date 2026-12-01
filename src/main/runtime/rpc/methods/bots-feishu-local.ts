@@ -67,10 +67,25 @@ export const BOT_FEISHU_LOCAL_METHODS = [
     handler: ({ botId }, context) => ownerHost(context).state(botId)
   }),
   defineMethod({
-    name: 'bots.feishuLocal.profiles',
+    name: 'bots.feishuLocal.register',
     permission: 'accounts-admin',
-    params: null,
-    handler: (_, context) => ownerHost(context).profiles()
+    params: FeishuLocalBot,
+    handler: ({ botId }, context) => ownerHost(context).register(botId)
+  }),
+  defineMethod({
+    name: 'bots.feishuLocal.registerWait',
+    permission: 'accounts-admin',
+    params: FeishuLocalBot,
+    handler: async ({ botId }, context) => {
+      await ownerHost(context).registerWait(botId)
+      return host(context).state(botId)
+    }
+  }),
+  defineMethod({
+    name: 'bots.feishuLocal.registerCancel',
+    permission: 'accounts-admin',
+    params: FeishuLocalBot,
+    handler: async ({ botId }, context) => ownerHost(context).registerCancel(botId)
   }),
   defineMethod({
     name: 'bots.feishuLocal.connect',

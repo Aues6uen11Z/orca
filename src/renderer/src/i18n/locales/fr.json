@@ -31301,6 +31301,18 @@
       "every2h": "Toutes les 2 heures, de 8 h à 20 h",
       "twiceDaily": "Deux fois par jour, à 8 h et à 13 h",
       "mornings": "Chaque matin à 8 h"
+    },
+    "feishu": {
+      "scan": "Scannez avec Feishu pour créer une application pour ce bot, ou choisissez une application existante sur la même page.",
+      "qrAlt": "Code QR de l’application Feishu",
+      "scanHint": "Scannez avec Feishu, puis confirmez l’application. Le code expire dans {{minutes}} minutes.",
+      "openLink": "Ouvrir dans le navigateur",
+      "manual": "Utiliser les identifiants d’une application existante",
+      "create": "Créer une application Feishu",
+      "credentialsRequired": "L’hôte n’a pas pu ouvrir le secret d’application enregistré. Déconnectez puis reconnectez l’application.",
+      "error": "L’application Feishu n’a pas pu être connectée. Réessayez ou saisissez les identifiants d’une application existante.",
+      "listening": "À l’écoute de vos DM Feishu vérifiés, des sujets de groupe et des actions de carte.",
+      "scopes": "L’application nécessite des connexions longues, l’événement Réception de message et le rappel d’action de carte. Si aucun message n’arrive, vérifiez-les dans la console développeur et publiez une version."
     }
   },
   "plugins": {

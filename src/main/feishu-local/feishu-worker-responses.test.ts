@@ -12,7 +12,7 @@ it('returns proven worker reports to their durable response, not a newer request
   const path = join(dir, 'db')
   let store = new FeishuInbox(path)
   try {
-    const b = store.add('scope', 'bot', { name: 'profile', appId: 'app', brand: 'feishu' })
+    const b = store.add('scope', 'bot', { appId: 'cli_app', sealedSecret: 'sealed' })
     const worker = {
       name: 'Worker',
       party: { address: 'worker:1', terminalHandle: null, orcaSessionId: null }
