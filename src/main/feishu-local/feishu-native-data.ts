@@ -21,6 +21,8 @@ export const nativeResponse = lazyZodSchema(() =>
     resumed: z.literal(true).optional(),
     failed: z.literal(true).optional(),
     cancelled: z.literal(true).optional(),
+    /** The turn's latest item is assistant prose, so the reply is being written. */
+    replying: z.literal(true).optional(),
     messages: z.array(z.object({ id: z.string(), text: z.string() })),
     tools: z.array(nativeStep)
   })

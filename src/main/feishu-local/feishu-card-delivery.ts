@@ -58,11 +58,12 @@ export class FeishuCardDelivery {
     if (card.revision <= card.sent) {
       return card.message
     }
-    // An explicit progress note may show early; otherwise the reaction marks the working turn.
+    // The reaction marks tool work; the card appears once the reply starts streaming or the turn settles.
     if (
       data.kind === 'response' &&
       !card.message &&
       !feishuResponseSettled(data) &&
+      !data.response?.native?.replying &&
       !data.response?.progress.length
     ) {
       return null

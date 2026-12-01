@@ -127,6 +127,7 @@ export class FeishuNativeProjection {
     const ordered = [...this.items.values()].sort(
       (a, b) => a.sequence - b.sequence || (a.sequenceIndex ?? 0) - (b.sequenceIndex ?? 0)
     )
+    let replying = false
     for (const item of ordered) {
       if (
         item.body.kind === 'agent-start' &&
@@ -140,6 +141,7 @@ export class FeishuNativeProjection {
         continue
       }
       const body = item.body
+      replying = body.kind === 'message' && body.role === 'assistant'
       if (body.kind === 'message' && body.role === 'user') {
         const stamp = body.connectorDelivery
         if (
@@ -156,11 +158,14 @@ export class FeishuNativeProjection {
         ) {
           // Replace any previously projected summary; the interactive question owns this text.
           native.messages.push({ id: item.itemId, text: '' })
+          replying = false
           continue
         }
         const text = body.blocks.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('\n')
         if (text.trim() && !'NO_REPLY'.startsWith(text.trim()) && text.trim() !== 'NO_REPLY') {
           native.messages.push({ id: item.itemId, text })
+        } else {
+          replying = false
         }
       } else if (body.kind === 'tool-call') {
         const label = TOOL_LABELS.find(([pattern]) => pattern.test(body.name))
@@ -185,6 +190,9 @@ export class FeishuNativeProjection {
           native.tools.push(step)
         }
       }
+    }
+    if (replying) {
+      native.replying = true
     }
     native.tools = native.tools.slice(-60)
     native.messages = native.messages.slice(-20)
