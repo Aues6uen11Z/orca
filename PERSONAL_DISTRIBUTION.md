@@ -18,6 +18,7 @@ Merge instead of rebasing the published branch. Keep `rerere.enabled=true` and `
 ## Personal integrations
 
 - Trae supports native chat and Bots through its dedicated app-server adapter.
+- Workspace code navigation uses upstream PR #53616. **Go Navigation** in **Settings → Plugins** adds definitions, references and implementations through the execution host's `gopls`; enable it once, then use Cmd/Ctrl-click, F12 or Shift+F12 in `.go` files. Install Go and `gopls` on each host where Go projects live. Paired orcad needs this build too. Initial scope is project files; standard-library and module-cache targets outside the workspace are excluded.
 - Feishu owner DMs use the connector from upstream PR #47398. Group topics, streaming cards, choices, approvals and Worker state use the extensions from #49809, reconciled with the current upstream runtime.
 
 For the extended Feishu flow, choose **Local CLI** in **Bots → Connectors → Feishu**. Install and configure the official `lark-cli` on the host running the Bot, select its Feishu profile, then send the pairing code in a DM from your own account. Enable long connections, message reception and card-action events in the Feishu app; publish the necessary app permissions. Add group participants through **Who can ask** and mention the Bot to start a group topic.

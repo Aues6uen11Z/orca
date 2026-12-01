@@ -11,7 +11,10 @@ import {
 } from '../../../shared/language-navigation/language-navigation-contract'
 import type { PluginLanguageServerContribution } from '../../../shared/plugins/contributions/plugin-language-server-contribution'
 import { PluginContentVerifier } from '../../plugins/artifacts/plugin-content-integrity'
-import { resolveContainedPluginArtifact } from '../../plugins/artifacts/plugin-contained-artifact'
+import {
+  resolveLanguageNavigationCommand,
+  languageNavigationUnavailable
+} from '../../language-navigation/language-navigation-command'
 import { verifyDeclarativePluginContent } from '../../plugins/artifacts/plugin-declarative-content-integrity'
 import type { ValidDiscoveredPlugin } from '../../plugins/discovery/plugin-discovery'
 import type { PluginService } from '../../plugins/plugin-service'
@@ -243,7 +246,7 @@ export function registerPluginLanguageNavigationHandlers(
             runtimeEnvironmentId,
             'languageNavigation.query',
             { ...input, clientSession: owner.id, providerVersion: plugin.manifest.version },
-            20_000,
+            90_000,
             expectedEnvironmentPairingRevision,
             undefined,
             { signal: abort.signal, wake: true }
@@ -251,7 +254,7 @@ export function registerPluginLanguageNavigationHandlers(
           const validated = reply.ok && languageNavigationResultSchema.safeParse(reply.result)
           result = validated && validated.success ? validated.data : LANGUAGE_NAVIGATION_UNAVAILABLE
         } else {
-          const command = await resolveContainedPluginArtifact(plugin.rootDir, server.command)
+          const command = await resolveLanguageNavigationCommand(plugin.rootDir, server)
           result = await queryWorkspaceLanguageNavigation(
             service,
             runtime,
@@ -259,7 +262,7 @@ export function registerPluginLanguageNavigationHandlers(
             input,
             {
               id: input.providerId,
-              command,
+              ...command,
               args: server.args ?? [],
               documents: server.documents,
               revision: plugin.consentFingerprint,
@@ -277,8 +280,8 @@ export function registerPluginLanguageNavigationHandlers(
         }
         requireActive()
         return result
-      } catch {
-        return LANGUAGE_NAVIGATION_UNAVAILABLE
+      } catch (error) {
+        return languageNavigationUnavailable(error)
       } finally {
         owner.requests.delete(requestId)
       }

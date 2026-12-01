@@ -18,7 +18,7 @@ const {
 const {
   ORCAD_LANGUAGE_PLUGIN_ROOT,
   ORCAD_LANGUAGE_PLUGIN_INDEX
-} = require('../../../../src/shared/remote-runtime/orcad-distribution/orcad-typescript-plugin-artifacts.ts')
+} = require('../../../../src/shared/remote-runtime/orcad-distribution/orcad-language-plugin-artifacts.ts')
 const {
   resealSignedLanguagePlugins,
   verifyPackagedPluginResources

@@ -7,12 +7,13 @@ import {
   waitForPromiseWithSignal
 } from '../../shared/concurrency/abort-signal-reason'
 import { LanguageServerSession } from './language-server-session'
-import { LanguageServerTimeoutError } from './lsp-stdio-connection'
+import { createHash } from 'node:crypto'
 
 export type LanguageNavigationProvider = {
   id: string
   command: string
   args: readonly string[]
+  env?: Record<string, string>
   documents: Readonly<Record<string, string>>
   revision?: string
   verifyBeforeSpawn?: () => Promise<void>
@@ -59,7 +60,9 @@ export class LanguageNavigationService {
       input.provider.revision,
       input.provider.command,
       input.provider.args,
-      input.provider.documents
+      input.provider.documents,
+      input.provider.env &&
+        createHash('sha256').update(JSON.stringify(input.provider.env)).digest('hex')
     ])
     const session = this.getSession(key, signature, input)
     const combined = signal
@@ -74,10 +77,7 @@ export class LanguageNavigationService {
     })
     session.queue = result.then(
       () => this.markQueryFinished(key, session),
-      (error: unknown) => {
-        if (error instanceof LanguageServerTimeoutError) {
-          void this.closeEntry(key, session, false)
-        }
+      () => {
         this.markQueryFinished(key, session)
       }
     )

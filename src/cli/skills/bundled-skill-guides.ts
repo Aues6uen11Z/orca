@@ -4052,6 +4052,7 @@ const ORCA_PLUGIN_AUTHORING_MANIFEST_REFERENCE_MARKDOWN = [
   "- `id` (string, required, since 1.4.277): Language server id, unique within the plugin.",
   "- `documents` (object, required, since 1.4.277): File extensions and the LSP language id to send for each extension.",
   "- `command` (string, required, since 1.4.277): Executable for the standard I/O language server. Runs with workspace access.",
+  "- `commandSource` (\"plugin\" | \"host\", since 1.4.277): Resolve the executable inside the plugin, or use gopls from the workspace host PATH.",
   "- `args` (string[], since 1.4.277): Literal arguments passed to the executable without a shell.",
   "",
   "## Capability",

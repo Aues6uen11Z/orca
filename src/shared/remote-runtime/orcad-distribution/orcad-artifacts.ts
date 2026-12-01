@@ -1,8 +1,9 @@
 import {
   ORCAD_LANGUAGE_PLUGIN_INDEX,
+  ORCAD_GO_PLUGIN_MANIFEST,
   ORCAD_TYPESCRIPT_PLUGIN_COMMON_ARTIFACTS,
   ORCAD_TYPESCRIPT_PLUGIN_DIRECTORY
-} from './orcad-typescript-plugin-artifacts.ts'
+} from './orcad-language-plugin-artifacts.ts'
 
 /** Build, hash and install probe share this manifest; order determines the hash. Keep erasable-only TypeScript:
  * Node build scripts import via type stripping, which rejects enums, namespaces and parameter properties. */
@@ -305,6 +306,7 @@ export const ORCAD_ARTIFACTS: readonly string[] = [
   ...ORCAD_RIPGREP_LICENSE_ARTIFACTS,
   ...ORCAD_NATIVE_CHAT_VISUALS_ARTIFACTS,
   ...ORCAD_TYPESCRIPT_PLUGIN_COMMON_ARTIFACTS,
+  ORCAD_GO_PLUGIN_MANIFEST,
   // Missing page suppresses mobileWeb.bundle.v1, leaving paired phones without a page.
   ORCAD_MOBILE_WEB_MANIFEST
 ]

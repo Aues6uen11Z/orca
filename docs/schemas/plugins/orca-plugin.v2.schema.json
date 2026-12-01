@@ -1722,6 +1722,15 @@
             "bin/tsc"
           ]
         },
+        "commandSource": {
+          "description": "Resolve the executable inside the plugin, or use gopls from the workspace host PATH.",
+          "x-orca-since": "1.4.277",
+          "type": "string",
+          "enum": [
+            "plugin",
+            "host"
+          ]
+        },
         "args": {
           "description": "Literal arguments passed to the executable without a shell.",
           "x-orca-since": "1.4.277",

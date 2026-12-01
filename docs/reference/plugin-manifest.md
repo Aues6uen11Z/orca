@@ -253,6 +253,7 @@ A stdio language server for workspace code navigation.
 | `id` | string | yes | 1.4.277 | Language server id, unique within the plugin. |
 | `documents` | object | yes | 1.4.277 | File extensions and the LSP language id to send for each extension. Example: `{".ts":"typescript",".tsx":"typescriptreact"}` |
 | `command` | string | yes | 1.4.277 | Executable for the standard I/O language server. Runs with workspace access. Relative to the plugin root; `..` segments and Windows device names such as `CON` are refused. Example: `"bin/tsc"` |
+| `commandSource` | `"plugin"` \| `"host"` | no | 1.4.277 | Resolve the executable inside the plugin, or use gopls from the workspace host PATH. |
 | `args` | string[] | no | 1.4.277 | Literal arguments passed to the executable without a shell. Example: `["--lsp","--stdio"]` |
 
 ## Capability

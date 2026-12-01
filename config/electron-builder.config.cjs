@@ -537,9 +537,9 @@ module.exports = {
     if (!existsSync(resourcesDir)) {
       throw new Error(`Missing packaged resources directory: ${resourcesDir}`)
     }
-    const { stageBundledTypeScriptPlugin } =
+    const { stageBundledLanguagePlugins } =
       await import('./scripts/plugin-build/packaging/stage-bundled-language-plugins.mjs')
-    await stageBundledTypeScriptPlugin(join(resourcesDir, 'plugins', 'launch'), {
+    await stageBundledLanguagePlugins(join(resourcesDir, 'plugins', 'launch'), {
       target: `${context.electronPlatformName}-${normalizeElectronArchitecture(context.arch)}`,
       includeThemes: true,
       signExecutable:

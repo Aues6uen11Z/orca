@@ -1,0 +1,20 @@
+{
+  "manifestVersion": 2,
+  "execution": "trusted-worker",
+  "id": "go-navigation",
+  "publisher": "stablyai",
+  "name": "Go Navigation",
+  "version": "0.1.0",
+  "description": "Go to definitions, references and implementations using gopls on the workspace host.",
+  "engines": { "orca": ">=1.4.277" },
+  "contributes": {
+    "languageServers": [
+      {
+        "id": "go",
+        "documents": { ".go": "go" },
+        "command": "gopls",
+        "commandSource": "host"
+      }
+    ]
+  }
+}

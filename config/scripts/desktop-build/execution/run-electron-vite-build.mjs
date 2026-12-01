@@ -10,7 +10,7 @@ import {
   RENDERER_BUILD_DIR,
   verifyRendererBootGraph
 } from '../output-contracts/renderer-boot-graph.mjs'
-import { stageBundledTypeScriptPlugin } from '../../plugin-build/packaging/stage-bundled-language-plugins.mjs'
+import { stageBundledLanguagePlugins } from '../../plugin-build/packaging/stage-bundled-language-plugins.mjs'
 
 const require = createRequire(import.meta.url)
 const electronVitePackageJson = require.resolve('electron-vite/package.json')
@@ -20,7 +20,7 @@ const electronViteCli = path.join(path.dirname(electronVitePackageJson), 'bin', 
 const nodeOptions = appendBuildOldSpaceOption(process.env.NODE_OPTIONS)
 const target = process.env.ORCA_ELECTRON_VITE_TARGET
 if (!target || target === 'main') {
-  await stageBundledTypeScriptPlugin(
+  await stageBundledLanguagePlugins(
     path.resolve(import.meta.dirname, '../../../../out/plugins/launch'),
     {
       includeThemes: true

@@ -12,6 +12,7 @@ import type {
   LanguageNavigationResult
 } from '../../../../../shared/language-navigation/language-navigation-contract'
 import { installMonacoLanguageNavigationLocations } from './monaco-language-navigation-locations'
+import { createLanguageNavigationNotices } from './monaco-language-navigation-notices'
 import {
   captureMonacoLanguageNavigationDocuments,
   getMonacoLanguageNavigationScope
@@ -54,6 +55,7 @@ export function installMonacoLanguageNavigation(monaco: typeof Monaco): () => vo
   }
   const { languageServersList, languageNavigationQuery, languageNavigationCancel } = plugins
   const locations = installMonacoLanguageNavigationLocations(monaco)
+  const reportAvailability = createLanguageNavigationNotices()
   const selectors: Monaco.IDisposable[] = []
   let providers: LanguageNavigationProviderMetadata[] = []
   const openScopes = new Map<string, { ownerKey: string; workspace: LanguageNavigationRelease }>()
@@ -184,6 +186,7 @@ export function installMonacoLanguageNavigation(monaco: typeof Monaco): () => vo
       } catch {
         return
       }
+      reportAvailability(workspace, result)
       if (result.kind === 'ok') {
         const currentLocations = locations.toLocations(scope, model, result.locations, documents)
         if (kind !== 'definition' || currentLocations.length > 0) {

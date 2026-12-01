@@ -96,7 +96,10 @@ export const languageNavigationResultSchema = lazyZodSchema(() =>
       locations: z.array(location).max(10_000),
       truncated: z.literal(true).optional()
     }),
-    z.strictObject({ kind: z.literal('unavailable') })
+    z.strictObject({
+      kind: z.literal('unavailable'),
+      reason: z.enum(['gopls-missing', 'go-missing', 'server-unavailable']).optional()
+    })
   ])
 )
 
@@ -107,6 +110,9 @@ export type LanguageNavigationPosition = z.infer<typeof languageNavigationPositi
 export type LanguageNavigationLocation = z.infer<typeof location>
 export type LanguageNavigationDocument = z.infer<typeof document>
 export type LanguageNavigationResult = z.infer<typeof languageNavigationResultSchema>
+export type LanguageNavigationUnavailableReason = NonNullable<
+  Extract<LanguageNavigationResult, { kind: 'unavailable' }>['reason']
+>
 
 export type LanguageNavigationProviderMetadata = {
   id: string

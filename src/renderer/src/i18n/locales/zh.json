@@ -24442,6 +24442,11 @@
         "refreshFile": "刷新文件",
         "revertFile": "还原文件"
       }
+    },
+    "languageNavigation": {
+      "goplsMissing": "请在此工作区的主机上安装 gopls，然后重试代码跳转。",
+      "goMissing": "请在此工作区的主机上安装 Go，然后重试代码跳转。",
+      "serverUnavailable": "无法在此工作区的主机上完成代码跳转，请检查语言服务器后重试。"
     }
   },
   "featureTips": {

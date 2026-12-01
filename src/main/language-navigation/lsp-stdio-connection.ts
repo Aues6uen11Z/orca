@@ -48,13 +48,14 @@ export class LanguageServerStdioConnection {
     args: readonly string[],
     cwd: string,
     private readonly handleServerRequest: LanguageServerRequestHandler,
-    private readonly onFailure: (error: Error) => void
+    private readonly onFailure: (error: Error) => void,
+    env?: Record<string, string>
   ) {
     this.child = spawnProcess({
       program,
       args,
       cwd,
-      env: buildPluginWorkerEnv(envWithoutAppImageRuntime(process.env)),
+      env: envWithoutAppImageRuntime(env ?? buildPluginWorkerEnv(process.env)),
       detached: process.platform !== 'win32'
     })
     this.exited = new Promise((resolve) => this.child.once('close', () => resolve(true)))

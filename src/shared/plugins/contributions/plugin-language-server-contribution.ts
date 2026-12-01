@@ -46,6 +46,15 @@ export const pluginLanguageServerContributionSchema = lazyZodSchema(() =>
           ['bin/tsc']
         )
       ),
+      commandSource: z
+        .enum(['plugin', 'host'])
+        .optional()
+        .meta(
+          pluginFieldDoc(
+            'Resolve the executable inside the plugin, or use gopls from the workspace host PATH.',
+            since
+          )
+        ),
       args: z
         .array(
           z
@@ -60,6 +69,10 @@ export const pluginLanguageServerContributionSchema = lazyZodSchema(() =>
             ['--lsp', '--stdio']
           ])
         )
+    })
+    .refine((server) => server.commandSource !== 'host' || server.command === 'gopls', {
+      message: 'Host language servers support only gopls',
+      path: ['command']
     })
     .meta({
       id: 'LanguageServerContribution',

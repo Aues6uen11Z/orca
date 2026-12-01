@@ -14,8 +14,9 @@ import { x as extractTar } from 'tar'
 import { orcadTypescriptServerCommand } from '../../../../src/shared/remote-runtime/orcad-distribution/orcad-artifacts.ts'
 import {
   ORCAD_TYPESCRIPT_NAVIGATION_PLUGIN_KEY,
+  ORCAD_GO_NAVIGATION_PLUGIN_KEY,
   ORCAD_TYPESCRIPT_STANDARD_LIBRARIES
-} from '../../../../src/shared/remote-runtime/orcad-distribution/orcad-typescript-plugin-artifacts.ts'
+} from '../../../../src/shared/remote-runtime/orcad-distribution/orcad-language-plugin-artifacts.ts'
 import {
   lockedNpmArchiveIdentity,
   materializeLockedNpmArchive,
@@ -88,7 +89,7 @@ function standardLibrarySource() {
   return host
 }
 
-export async function stageBundledTypeScriptPlugin(
+export async function stageBundledLanguagePlugins(
   launchRoot,
   { target = `${process.platform}-${process.arch}`, includeThemes = false, signExecutable } = {}
 ) {
@@ -130,9 +131,21 @@ export async function stageBundledTypeScriptPlugin(
     path: ORCAD_TYPESCRIPT_NAVIGATION_PLUGIN_KEY,
     contentHash: hashPackagedPluginTree(pluginRoot)
   })
+  const goRoot = join(launchRoot, ORCAD_GO_NAVIGATION_PLUGIN_KEY)
+  rmSync(goRoot, { force: true, recursive: true })
+  mkdirSync(goRoot, { recursive: true })
+  copyFileSync(
+    join(root, 'resources/plugins/bundled-sources/go-navigation/orca-plugin.json'),
+    join(goRoot, 'orca-plugin.json')
+  )
+  original.plugins.push({
+    pluginKey: ORCAD_GO_NAVIGATION_PLUGIN_KEY,
+    path: ORCAD_GO_NAVIGATION_PLUGIN_KEY,
+    contentHash: hashPackagedPluginTree(goRoot)
+  })
   writeFileSync(join(launchRoot, 'bundled-plugins.json'), `${JSON.stringify(original, null, 2)}\n`)
 }
 
 if (isDirectInvocation(import.meta.url, process.argv[1])) {
-  await stageBundledTypeScriptPlugin(join(root, 'out/plugins/launch'), { includeThemes: true })
+  await stageBundledLanguagePlugins(join(root, 'out/plugins/launch'), { includeThemes: true })
 }

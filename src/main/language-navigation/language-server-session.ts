@@ -15,7 +15,7 @@ import { LanguageServerWorkspaceWatch } from './lsp-workspace-watch'
 import type { LanguageNavigationServiceQuery } from './language-navigation-service'
 
 const INITIALIZE_TIMEOUT_MS = 10_000
-const QUERY_TIMEOUT_MS = 25_000
+const QUERY_TIMEOUT_MS = 60_000
 const SOURCE_READ_LIMIT_BYTES = 2 * 1024 * 1024
 const DOCUMENT_PATH_CONCURRENCY = 16
 
@@ -81,7 +81,8 @@ export class LanguageServerSession {
       provider.args,
       root,
       (method, params) => this.handleServerRequest(method, params),
-      onFailure
+      onFailure,
+      provider.env
     )
   }
 

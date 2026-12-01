@@ -1,5 +1,5 @@
 import { join } from 'node:path'
-import { ORCAD_LANGUAGE_PLUGIN_ROOT } from '../../shared/remote-runtime/orcad-distribution/orcad-typescript-plugin-artifacts'
+import { ORCAD_LANGUAGE_PLUGIN_ROOT } from '../../shared/remote-runtime/orcad-distribution/orcad-language-plugin-artifacts'
 import {
   parsePluginManifest,
   qualifiedPluginKey
@@ -10,7 +10,7 @@ import {
   resolveBundlePath
 } from '../plugins/bootstrap/plugin-bundled-bootstrap'
 import { readPluginManifestText } from '../plugins/artifacts/plugin-manifest-file'
-import { resolveContainedPluginArtifact } from '../plugins/artifacts/plugin-contained-artifact'
+import { resolveLanguageNavigationCommand } from './language-navigation-command'
 import { PluginContentVerifier } from '../plugins/artifacts/plugin-content-integrity'
 import type { LanguageNavigationService } from './language-navigation-service'
 
@@ -48,11 +48,11 @@ export async function resolveBundledLanguageNavigationProvider(
   if (!contribution) {
     return null
   }
-  const command = await resolveContainedPluginArtifact(rootDir, contribution.command)
+  const command = await resolveLanguageNavigationCommand(rootDir, contribution)
   return {
     id,
     revision: entry.contentHash,
-    command,
+    ...command,
     args: contribution.args ?? [],
     documents: contribution.documents,
     verifyBeforeSpawn: () =>

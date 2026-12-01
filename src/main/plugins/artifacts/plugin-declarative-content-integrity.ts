@@ -21,7 +21,9 @@ export function hashDeclarativePluginContent(
   const bound = [
     PLUGIN_MANIFEST_FILENAME,
     ...manifest.contributes.vmRecipes.map(({ path }) => path),
-    ...manifest.contributes.languageServers.map(({ command }) => command)
+    ...manifest.contributes.languageServers
+      .filter((server) => server.commandSource !== 'host')
+      .map(({ command }) => command)
   ]
   return hashPluginTree(rootDir, {
     devFolder: true,
