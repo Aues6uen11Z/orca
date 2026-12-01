@@ -60,7 +60,7 @@ export class FeishuConnection {
         const bot = this.bot()
         return bot ? bot.members : []
       },
-      new FeishuCommands(runtime, inbox)
+      new FeishuCommands(runtime, inbox, api)
     )
     this.interactions = new FeishuInteractions(
       runtime,

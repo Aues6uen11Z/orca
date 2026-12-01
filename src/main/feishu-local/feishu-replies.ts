@@ -6,7 +6,7 @@ export async function replyFeishu(
   original: string,
   chat: string,
   message: FeishuReply,
-  part: 'final' | 'file' | `file:${string}` | `card:${string}`
+  part: 'final' | 'file' | `file:${string}` | `card:${string}` | `command:${string}`
 ): Promise<string> {
   const uuid = createHash('sha256')
     .update(JSON.stringify(part === 'final' ? [account, original] : [account, original, part]))

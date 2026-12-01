@@ -56,7 +56,7 @@ export class FeishuMessageIngress {
         return
       }
     }
-    if (this.commands && (await this.commands.handle(b, m, external, m.chat_id, root))) {
+    if (this.commands && (await this.commands.handle(b, m, external, m.chat_id))) {
       return
     }
     const history = !own

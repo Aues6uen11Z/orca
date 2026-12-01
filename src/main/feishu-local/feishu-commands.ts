@@ -11,6 +11,8 @@ import type { FeishuMessage } from './feishu-message'
 import type { Binding } from './feishu-binding'
 import type { FeishuStore } from './feishu-store-ops'
 import { cardData } from './feishu-card-data'
+import { replyFeishu } from './feishu-replies'
+import type { FeishuTransport } from './feishu-transport'
 
 const COMMAND = /^\/(model|status)(?:\s+([\s\S]*))?$/i
 const QUEUED = /^Queued \(position (\d+)\)$/i
@@ -32,29 +34,24 @@ export function readFeishuCommand(
 export class FeishuCommands {
   constructor(
     private readonly runtime: OrcaRuntimeService,
-    private readonly store: FeishuStore
+    private readonly store: FeishuStore,
+    private readonly api: () => Promise<Pick<FeishuTransport, 'reply'>>
   ) {}
 
-  async handle(
-    b: Binding,
-    m: FeishuMessage,
-    external: string,
-    chat: string,
-    root: string
-  ): Promise<boolean> {
+  async handle(b: Binding, m: FeishuMessage, external: string, chat: string): Promise<boolean> {
     const command = m.message_type === 'text' ? readFeishuCommand(m.content) : null
     if (!command) {
       return false
     }
-    await this.store.putRoute(b.account, m.message_id, {
-      external,
-      chat,
-      root,
-      original: m.message_id,
-      group: m.chat_type === 'group'
-    })
     const reply = await this.execute(b, external, command.name, command.argument)
-    await this.store.queueReply(b.account, m.message_id, `command:${m.message_id}`, reply)
+    await replyFeishu(
+      await this.api(),
+      b.account,
+      m.message_id,
+      chat,
+      { type: 'post', content: { zh_cn: { title: '', content: [[{ tag: 'md', text: reply }]] } } },
+      `command:${m.message_id}`
+    )
     return true
   }
 
