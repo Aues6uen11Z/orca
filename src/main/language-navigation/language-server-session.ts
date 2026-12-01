@@ -9,6 +9,7 @@ import type {
 import { throwIfSignalAborted } from '../../shared/concurrency/abort-signal-reason'
 import { readNodeFileWithinLimit } from '../../shared/file-content/node-bounded-file-reader'
 import { isWslUncPath } from '../../shared/file-access/wsl-paths'
+import { normalizeLanguageServerHover } from './language-server-hover'
 import { normalizeLanguageServerLocations, workspaceDocumentUri } from './language-navigation-paths'
 import { asLanguageServerRecord, LanguageServerStdioConnection } from './lsp-stdio-connection'
 import { LanguageServerWorkspaceWatch } from './lsp-workspace-watch'
@@ -36,6 +37,7 @@ export class LanguageServerSession {
   private supportsReferences = false
   private supportsImplementation = false
   private supportsDefinition = false
+  private supportsHover = false
 
   static async start(
     input: LanguageNavigationServiceQuery,
@@ -93,7 +95,8 @@ export class LanguageServerSession {
     const supported = {
       references: this.supportsReferences,
       implementation: this.supportsImplementation,
-      definition: this.supportsDefinition
+      definition: this.supportsDefinition,
+      hover: this.supportsHover
     }
     if (!supported[input.kind]) {
       throw new Error('Language server does not provide the requested navigation')
@@ -105,6 +108,12 @@ export class LanguageServerSession {
     }
     await this.syncDocuments(input, sourceUri, sourceLanguage, signal)
     const params = { textDocument: { uri: sourceUri }, position: input.position }
+    if (input.kind === 'hover') {
+      const hover = normalizeLanguageServerHover(
+        await this.connection.request('textDocument/hover', params, QUERY_TIMEOUT_MS, signal)
+      )
+      return { kind: 'ok', locations: [], hover }
+    }
     const result = await this.connection.request(
       `textDocument/${input.kind}`,
       input.kind === 'references'
@@ -161,6 +170,9 @@ export class LanguageServerSession {
     this.supportsDefinition =
       capabilities.definitionProvider === true ||
       asLanguageServerRecord(capabilities.definitionProvider) !== undefined
+    this.supportsHover =
+      capabilities.hoverProvider === true ||
+      asLanguageServerRecord(capabilities.hoverProvider) !== undefined
     this.connection.notify('initialized', {})
   }
 

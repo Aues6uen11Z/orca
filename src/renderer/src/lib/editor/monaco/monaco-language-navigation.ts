@@ -6,11 +6,14 @@ import {
 } from '@/components/editor/model-lifetime/identity/editor-model-owner'
 import { createNonSecureContextUuid } from '../../../../../shared/identifiers/non-secure-context-uuid'
 import type {
+  LanguageNavigationDocument,
+  LanguageNavigationPosition,
   LanguageNavigationProviderMetadata,
   LanguageNavigationQuery,
   LanguageNavigationRelease,
   LanguageNavigationResult
 } from '../../../../../shared/language-navigation/language-navigation-contract'
+import { fallbackMonacoNavigation } from './monaco-language-navigation-fallback'
 import { installMonacoLanguageNavigationLocations } from './monaco-language-navigation-locations'
 import { createLanguageNavigationNotices } from './monaco-language-navigation-notices'
 import {
@@ -19,7 +22,8 @@ import {
 } from './monaco-language-navigation-history'
 import {
   captureMonacoLanguageNavigationDocuments,
-  getMonacoLanguageNavigationScope
+  getMonacoLanguageNavigationScope,
+  type MonacoLanguageNavigationScope
 } from './monaco-language-navigation-scope'
 
 function normalizeProviders(
@@ -90,45 +94,19 @@ export function installMonacoLanguageNavigation(monaco: typeof Monaco): () => vo
   let refreshSequence = 0
   let registeredExtensions: string[] = []
   let disposed = false
-  async function fallbackNavigation(
-    kind: LanguageNavigationQuery['kind'],
-    model: Monaco.editor.ITextModel,
-    position: Monaco.Position,
-    token: Monaco.CancellationToken,
-    context?: Monaco.languages.ReferenceContext
-  ): Promise<Monaco.languages.Location[] | undefined> {
-    const language = model.getLanguageId()
-    if (kind === 'implementation' || (language !== 'typescript' && language !== 'javascript')) {
-      return
-    }
-    const { typescript } = monaco
-    const getWorker =
-      language === 'javascript' ? typescript.getJavaScriptWorker : typescript.getTypeScriptWorker
-    const [worker, { LibFiles, ReferenceAdapter, DefinitionAdapter }] = await Promise.all([
-      getWorker(),
-      import('monaco-editor/esm/vs/language/typescript/languageFeatures.js')
-    ])
-    const files = new LibFiles(worker)
-    if (kind === 'definition') {
-      return new DefinitionAdapter(files, worker).provideDefinition(model, position, token)
-    }
-    return context
-      ? ((await new ReferenceAdapter(files, worker).provideReferences(
-          model,
-          position,
-          context,
-          token
-        )) ?? undefined)
-      : undefined
+  type Answer = {
+    result: LanguageNavigationResult
+    scope: MonacoLanguageNavigationScope
+    documents: Map<string, LanguageNavigationDocument>
   }
 
-  async function query(
+  async function request(
     kind: LanguageNavigationQuery['kind'],
     model: Monaco.editor.ITextModel,
     position: Monaco.Position,
     token: Monaco.CancellationToken,
     context?: Monaco.languages.ReferenceContext
-  ): Promise<Monaco.languages.Location[] | undefined> {
+  ): Promise<Answer | undefined> {
     if (token.isCancellationRequested || model.isDisposed()) {
       return
     }
@@ -146,65 +124,107 @@ export function installMonacoLanguageNavigation(monaco: typeof Monaco): () => vo
             languageId
           )
         : undefined
-    if (provider && scope && documents) {
-      const modelVersion = model.getVersionId()
-      const requestId = createNonSecureContextUuid()
-      const workspace = {
-        workspaceId: scope.file.worktreeId,
-        runtimeEnvironmentId: scope.operation.provenance.generation.route.runtimeEnvironmentId,
-        expectedEnvironmentPairingRevision:
-          scope.operation.provenance.generation.runtimePairingRevision
-      }
-      openScopes.set(JSON.stringify(workspace), { ownerKey: scope.ownerKey, workspace })
-      const cancellation = token.onCancellationRequested(() => {
-        void languageNavigationCancel({ requestId }).catch(() => undefined)
+    if (!provider || !scope || !documents) {
+      return
+    }
+    const modelVersion = model.getVersionId()
+    const requestId = createNonSecureContextUuid()
+    const workspace = {
+      workspaceId: scope.file.worktreeId,
+      runtimeEnvironmentId: scope.operation.provenance.generation.route.runtimeEnvironmentId,
+      expectedEnvironmentPairingRevision:
+        scope.operation.provenance.generation.runtimePairingRevision
+    }
+    openScopes.set(JSON.stringify(workspace), { ownerKey: scope.ownerKey, workspace })
+    const cancellation = token.onCancellationRequested(() => {
+      void languageNavigationCancel({ requestId }).catch(() => undefined)
+    })
+    try {
+      result = await languageNavigationQuery({
+        ...workspace,
+        providerId: provider.id,
+        relativePath: scope.relativePath,
+        position: { line: position.lineNumber - 1, character: position.column - 1 },
+        kind,
+        ...(context ? { includeDeclaration: context.includeDeclaration } : {}),
+        documents: [...documents.values()],
+        requestId
       })
-      try {
-        result = await languageNavigationQuery({
-          ...workspace,
-          providerId: provider.id,
-          relativePath: scope.relativePath,
-          position: { line: position.lineNumber - 1, character: position.column - 1 },
-          kind,
-          ...(context ? { includeDeclaration: context.includeDeclaration } : {}),
-          documents: [...documents.values()],
-          requestId
-        })
-      } catch {
-        // A language server can exit while an editor action is running.
-      } finally {
-        cancellation.dispose()
-      }
-      if (
-        disposed ||
-        token.isCancellationRequested ||
-        model.isDisposed() ||
-        model.getVersionId() !== modelVersion ||
-        JSON.stringify(provider) !==
-          JSON.stringify(
-            providers.find((candidate) => navigationLanguage(candidate, model.uri.path))
-          )
-      ) {
-        return
-      }
-      try {
-        scope.operation.assertCurrent()
-      } catch {
-        return
-      }
-      reportAvailability(workspace, result)
-      if (result.kind === 'ok') {
-        const currentLocations = locations.toLocations(scope, model, result.locations, documents)
-        if (kind !== 'definition' || currentLocations.length > 0) {
-          return currentLocations
-        }
+    } catch {
+      // A language server can exit while an editor action is running.
+    } finally {
+      cancellation.dispose()
+    }
+    if (
+      disposed ||
+      token.isCancellationRequested ||
+      model.isDisposed() ||
+      model.getVersionId() !== modelVersion ||
+      JSON.stringify(provider) !==
+        JSON.stringify(providers.find((candidate) => navigationLanguage(candidate, model.uri.path)))
+    ) {
+      return
+    }
+    try {
+      scope.operation.assertCurrent()
+    } catch {
+      return
+    }
+    reportAvailability(workspace, result)
+    return { result, scope, documents }
+  }
+
+  async function query(
+    kind: LanguageNavigationQuery['kind'],
+    model: Monaco.editor.ITextModel,
+    position: Monaco.Position,
+    token: Monaco.CancellationToken,
+    context?: Monaco.languages.ReferenceContext
+  ): Promise<Monaco.languages.Location[] | undefined> {
+    const answer = await request(kind, model, position, token, context)
+    if (answer && answer.result.kind === 'ok') {
+      const currentLocations = locations.toLocations(
+        answer.scope,
+        model,
+        answer.result.locations,
+        answer.documents
+      )
+      if (kind !== 'definition' || currentLocations.length > 0) {
+        return currentLocations
       }
     }
     try {
-      return await fallbackNavigation(kind, model, position, token, context)
+      return await fallbackMonacoNavigation(monaco, kind, model, position, token, context)
     } catch {
       // Monaco's worker may have retired when its last model closed.
       return undefined
+    }
+  }
+
+  async function hover(
+    model: Monaco.editor.ITextModel,
+    position: Monaco.Position,
+    token: Monaco.CancellationToken
+  ): Promise<Monaco.languages.Hover | undefined> {
+    const answer = await request('hover', model, position, token)
+    const value = answer?.result.kind === 'ok' ? answer.result.hover : undefined
+    if (!value?.markdown.trim()) {
+      return
+    }
+    const toPosition = (at: LanguageNavigationPosition): Monaco.Position =>
+      new monaco.Position(at.line + 1, at.character + 1)
+    return {
+      contents: [{ value: value.markdown }],
+      ...(value.range
+        ? {
+            range: new monaco.Range(
+              toPosition(value.range.start).lineNumber,
+              toPosition(value.range.start).column,
+              toPosition(value.range.end).lineNumber,
+              toPosition(value.range.end).column
+            )
+          }
+        : {})
     }
   }
 
@@ -248,6 +268,9 @@ export function installMonacoLanguageNavigation(monaco: typeof Monaco): () => vo
         monaco.languages.registerImplementationProvider(selector, {
           provideImplementation: (model, position, token) =>
             query('implementation', model, position, token)
+        }),
+        monaco.languages.registerHoverProvider(selector, {
+          provideHover: (model, position, token) => hover(model, position, token)
         })
       )
     }

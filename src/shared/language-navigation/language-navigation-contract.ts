@@ -57,7 +57,7 @@ export const languageNavigationServerQuerySchema = lazyZodSchema(() =>
       providerId,
       relativePath,
       position: languageNavigationPositionSchema,
-      kind: z.enum(['references', 'implementation', 'definition']),
+      kind: z.enum(['references', 'implementation', 'definition', 'hover']),
       includeDeclaration: z.boolean().optional(),
       documents: z.array(document).max(LANGUAGE_NAVIGATION_MAX_DOCUMENTS)
     })
@@ -94,7 +94,11 @@ export const languageNavigationResultSchema = lazyZodSchema(() =>
     z.strictObject({
       kind: z.literal('ok'),
       locations: z.array(location).max(10_000),
-      truncated: z.literal(true).optional()
+      truncated: z.literal(true).optional(),
+      hover: z
+        .strictObject({ markdown: z.string().max(64 * 1024), range: range.optional() })
+        .nullable()
+        .optional()
     }),
     z.strictObject({
       kind: z.literal('unavailable'),
