@@ -16,6 +16,21 @@ import type { FeishuTransport } from './feishu-transport'
 
 const COMMAND = /^\/(model|status)(?:\s+([\s\S]*))?$/i
 const QUEUED = /^Queued \(position (\d+)\)$/i
+const LOAD = /Model load: (\d+)%/
+const QUOTA = /(Daily|Weekly) quota: \d+% left \((\d+)% used\)/g
+
+/** The provider's load line as the TUI shows it: used percentages only, in one bracket. */
+function loadSummary(description: string | undefined): string {
+  if (!description) {
+    return ''
+  }
+  const load = LOAD.exec(description)
+  const parts = [
+    ...(load ? [`Model load: ${load[1]}%`] : []),
+    ...[...description.matchAll(QUOTA)].map((match) => `${match[1]} quota: ${match[2]}%`)
+  ]
+  return parts.length ? `（${parts.join('. ')}）` : ''
+}
 
 export function readFeishuCommand(
   text: string
@@ -94,9 +109,7 @@ export class FeishuCommands {
     if (!argument) {
       const lines = models.map(
         (model, index) =>
-          `${index + 1}. ${model.label}${model.id === current ? '（当前）' : ''}${
-            model.description ? `\n   ${model.description}` : ''
-          }`
+          `${index + 1}. ${model.label}${model.id === current ? '（当前）' : ''}${loadSummary(model.description)}`
       )
       return [
         `当前模型：${label(current)}`,
