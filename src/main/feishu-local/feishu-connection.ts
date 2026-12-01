@@ -4,6 +4,7 @@ import { FeishuPeopleDirectory } from './feishu-people'
 import { FeishuMessageIngress } from './feishu-message-ingress'
 import { FeishuInteractions } from './feishu-interactions'
 import { FeishuPairing } from './feishu-pairing'
+import { FeishuCommands } from './feishu-commands'
 import { setTimeout as delay } from 'node:timers/promises'
 import type { FeishuLocalState } from '../../shared/bots/feishu-local'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
@@ -51,10 +52,16 @@ export class FeishuConnection {
       }
       return this.transport
     }
-    this.ingress = new FeishuMessageIngress(this.inbox, api, this.signal, () => {
-      const bot = this.bot()
-      return bot ? bot.members : []
-    })
+    this.ingress = new FeishuMessageIngress(
+      this.inbox,
+      api,
+      this.signal,
+      () => {
+        const bot = this.bot()
+        return bot ? bot.members : []
+      },
+      new FeishuCommands(runtime, inbox)
+    )
     this.interactions = new FeishuInteractions(
       runtime,
       inbox,

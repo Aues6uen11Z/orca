@@ -7,6 +7,7 @@ import type { FeishuStore } from './feishu-store-ops'
 import type { FeishuTransport } from './feishu-transport'
 import { threadKey } from './feishu-route-key'
 import { feishuThreadContext } from './feishu-thread-history'
+import type { FeishuCommands } from './feishu-commands'
 
 export class FeishuMessageIngress {
   private botOpenId?: string
@@ -15,7 +16,8 @@ export class FeishuMessageIngress {
     private readonly store: Pick<FeishuStore, 'messageRoute' | 'laneRoute' | 'putRoute' | 'accept'>,
     private readonly api: () => Promise<Pick<FeishuTransport, 'request'>>,
     private readonly signal: AbortSignal,
-    private readonly members: () => readonly BotMember[] = () => []
+    private readonly members: () => readonly BotMember[] = () => [],
+    private readonly commands?: FeishuCommands
   ) {}
   async displayName(): Promise<string> {
     if (!this.botName) {
@@ -49,6 +51,9 @@ export class FeishuMessageIngress {
       if (!own && !m.mentions?.some((mention) => mention.id === this.botOpenId)) {
         return
       }
+    }
+    if (this.commands && (await this.commands.handle(b, m, external, m.chat_id, root))) {
+      return
     }
     const history = !own
       ? await feishuThreadContext(await this.api(), b, m, this.signal, this.members)
