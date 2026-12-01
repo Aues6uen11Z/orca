@@ -8,7 +8,10 @@ import {
 } from '../../../../language-navigation/workspace-language-navigation'
 import { resolveBundledLanguageNavigationProvider } from '../../../../language-navigation/bundled-language-navigation-provider'
 import { LanguageNavigationService } from '../../../../language-navigation/language-navigation-service'
-import { languageNavigationUnavailable } from '../../../../language-navigation/language-navigation-command'
+import {
+  LanguageNavigationUnavailableError,
+  languageNavigationUnavailable
+} from '../../../../language-navigation/language-navigation-command'
 import { defineMethod, type RpcContext } from '../../core'
 
 const service = new LanguageNavigationService()
@@ -69,6 +72,14 @@ export const LANGUAGE_NAVIGATION_METHODS = [
             )
           : report(LANGUAGE_NAVIGATION_UNAVAILABLE)
       } catch (error) {
+        if (!(error instanceof LanguageNavigationUnavailableError)) {
+          console.warn(
+            '[language-navigation]',
+            input.kind,
+            input.relativePath,
+            error instanceof Error ? error.message : String(error)
+          )
+        }
         return report(languageNavigationUnavailable(error))
       }
     }
