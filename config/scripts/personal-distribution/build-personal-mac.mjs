@@ -34,13 +34,22 @@ if (process.argv[1] && resolve(process.argv[1]) === resolve(import.meta.filename
     encoding: 'utf8'
   }).trim()
   assertPersonalOrcadTemplate(currentCommit)
-  execFileSync(process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm', ['run', 'build:mac'], {
-    cwd: root,
-    env: {
-      ...process.env,
-      ORCA_PERSONAL_BUILD: '1',
-      ORCA_REQUIRE_ORCAD_TEMPLATE: '1'
-    },
-    stdio: 'inherit'
-  })
+  const packageManager = process.env.npm_execpath
+  if (!packageManager) {
+    throw new Error('Run personal macOS packaging through pnpm build:personal:mac.')
+  }
+  const packageManagerIsScript = /\.[cm]?js$/i.test(packageManager)
+  execFileSync(
+    packageManagerIsScript ? process.execPath : packageManager,
+    [...(packageManagerIsScript ? [packageManager] : []), 'run', 'build:mac'],
+    {
+      cwd: root,
+      env: {
+        ...process.env,
+        ORCA_PERSONAL_BUILD: '1',
+        ORCA_REQUIRE_ORCAD_TEMPLATE: '1'
+      },
+      stdio: 'inherit'
+    }
+  )
 }
