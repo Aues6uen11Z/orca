@@ -4,6 +4,7 @@ import {
   getReleaseRepoForChannel,
   getVersionChannel,
   hasDedicatedReleaseRepo,
+  isPersonalBuildVersion,
   isReleaseChannel,
   parseDevBuildStamp
 } from './release-channel'
@@ -28,5 +29,11 @@ describe('retired daily release channel', () => {
   it('still classifies the remaining dev channels', () => {
     expect(getVersionChannel('1.4.178-hourly.202611281200')).toBe('hourly')
     expect(getVersionChannel('v1.4.178-adhoc.20261128120000')).toBe('adhoc')
+  })
+
+  it('recognizes self-managed personal build identities', () => {
+    expect(isPersonalBuildVersion('1.4.178-personal.1796112812000.a1b2c3d4e5f6')).toBe(true)
+    expect(isPersonalBuildVersion('1.4.178-rc.1.personal.1796112812000.a1b2c3d4e5f6')).toBe(true)
+    expect(isPersonalBuildVersion('1.4.178-local.1796112812000.a1b2c3d4e5f6')).toBe(false)
   })
 })

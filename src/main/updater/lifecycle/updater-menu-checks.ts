@@ -1,7 +1,10 @@
 import { app } from 'electron'
 import { isMacInstallRequested } from '../mac-install/updater-mac-install'
 import type { UpdateCheckOptions } from '../../../shared/updater/update-status-types'
-import type { ReleaseChannel } from '../../../shared/updater/release-channel'
+import {
+  isPersonalBuildVersion,
+  type ReleaseChannel
+} from '../../../shared/updater/release-channel'
 import { updaterCodedMessage } from '../../../shared/updater/updater-failure-copy'
 import { managesUpdates } from '../releases/updater-release-policy'
 import { UpdaterScheduling } from './updater-scheduling'
@@ -20,6 +23,10 @@ export abstract class UpdaterMenuChecks extends UpdaterScheduling {
       return
     }
     if (!app.isPackaged) {
+      this.sendStatus({ state: 'not-available', userInitiated: true })
+      return
+    }
+    if (isPersonalBuildVersion(app.getVersion())) {
       this.sendStatus({ state: 'not-available', userInitiated: true })
       return
     }

@@ -98,6 +98,8 @@ const HOURLY_VERSION = /^\d+\.\d+\.\d+-hourly\.(\d{4})(\d{2})(\d{2})(\d{2})(\d{2
 
 /** Use second-resolution adhoc stamps: concurrent branch dispatches lack hourly serialization and can collide within a minute. */
 const ADHOC_VERSION = /^\d+\.\d+\.\d+-adhoc\.(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})$/
+const PERSONAL_VERSION =
+  /^\d+\.\d+\.\d+(?:-personal|-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*\.personal)\.\d+\.[0-9A-Za-z-]+$/
 
 /** Anchor the whole version so garbage prefixes cannot parse as valid build stamps. */
 function parseStampedVersion(version: string, pattern: RegExp): Date | null {
@@ -127,6 +129,10 @@ export function isHourlyVersion(version: string): boolean {
 
 export function isAdhocVersion(version: string): boolean {
   return ADHOC_VERSION.test(normalizeTagToVersion(version))
+}
+
+export function isPersonalBuildVersion(version: string): boolean {
+  return PERSONAL_VERSION.test(normalizeTagToVersion(version))
 }
 
 export function parseHourlyVersionStamp(version: string): Date | null {
