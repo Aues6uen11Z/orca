@@ -75,6 +75,8 @@ export type AgentSessionAcquisition = {
   /** Which saved account this child launched on, when the home alone can't say (see
    *  `launchAccountKey`). */
   accountKey?: string
+  /** Billing/auth identity recorded on `launchedAccount.accountId` when distinct from `accountKey`. */
+  launchedAccountId?: string
 }
 
 /** Commands may answer in place without echoing provider items. */
