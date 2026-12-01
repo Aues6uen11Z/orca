@@ -1,0 +1,48 @@
+name: Personal Linux orcad template
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [fork/personal]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: personal-orcad-template-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  ORCA_BACKGROUND_LAUNCH: '1'
+
+jobs:
+  build-linux-x64:
+    if: github.repository != 'stablyai/orca'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/install-node-dependencies
+        with:
+          cache-dependency-path: |
+            pnpm-lock.yaml
+            mobile/pnpm-lock.yaml
+          native-runtime: none
+      - name: Install mobile dependencies
+        run: pnpm -C mobile install --frozen-lockfile
+      - name: Build mobile web assets
+        run: pnpm build:mobile-web
+      - name: Build Linux x64 server template
+        run: pnpm build:orcad-template -- --targets linux-x64-glibc
+      - name: Stamp source commit
+        shell: bash
+        run: git rev-parse HEAD > out/orcad-template/.personal-source-commit
+      - uses: actions/upload-artifact@v7
+        with:
+          name: personal-orcad-template-linux-x64
+          path: out/orcad-template/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 30
