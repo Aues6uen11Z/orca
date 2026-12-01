@@ -37,23 +37,39 @@ export const LANGUAGE_NAVIGATION_METHODS = [
       if (!clientId || context.signal?.aborted) {
         return LANGUAGE_NAVIGATION_UNAVAILABLE
       }
+      const startedAt = Date.now()
+      const report = (result: Awaited<ReturnType<typeof queryWorkspaceLanguageNavigation>>) => {
+        if (result.kind !== 'ok') {
+          console.warn(
+            '[language-navigation]',
+            input.kind,
+            input.relativePath,
+            result.kind,
+            'reason' in result ? result.reason : '',
+            `${Date.now() - startedAt}ms`
+          )
+        }
+        return result
+      }
       try {
         const provider = await resolveBundledLanguageNavigationProvider(
           input.providerId,
           providerVersion
         )
         return provider
-          ? await queryWorkspaceLanguageNavigation(
-              service,
-              context.runtime,
-              clientId,
-              input,
-              provider,
-              context.signal
+          ? report(
+              await queryWorkspaceLanguageNavigation(
+                service,
+                context.runtime,
+                clientId,
+                input,
+                provider,
+                context.signal
+              )
             )
-          : LANGUAGE_NAVIGATION_UNAVAILABLE
+          : report(LANGUAGE_NAVIGATION_UNAVAILABLE)
       } catch (error) {
-        return languageNavigationUnavailable(error)
+        return report(languageNavigationUnavailable(error))
       }
     }
   }),
