@@ -21,12 +21,9 @@ export function createLocalBuildVersion(baseVersion, timestamp, commit, kind = '
   return baseVersion.includes('-') ? `${baseVersion}.${suffix}` : `${baseVersion}-${suffix}`
 }
 
-/** Releases are cut from main with a higher patch than main carries; a personal build must still outrank them on its own hosts. */
+/** Personal builds sit one major above main, above every release cut from it, so they can take over a host an official build updated. */
 export function personalBaseVersion(version) {
-  return version.replace(
-    /^(\d+)\.(\d+)\.(\d+)/,
-    (_, major, minor, patch) => `${major}.${minor}.${Number(patch) + 1000}`
-  )
+  return version.replace(/^(\d+)\.(\d+)\.(\d+)/, (_, major) => `${Number(major) + 1}.0.0`)
 }
 
 export function getLocalBuildIdentity(kind = 'local') {
