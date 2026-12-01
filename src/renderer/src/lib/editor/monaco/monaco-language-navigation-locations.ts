@@ -26,6 +26,7 @@ import {
 } from './monaco-language-navigation-scope'
 
 import { installMonacoLanguageNavigationPreview } from './monaco-language-navigation-preview'
+import type { MonacoLanguageNavigationHistory } from './monaco-language-navigation-history'
 
 type Selection = {
   startLineNumber: number
@@ -40,7 +41,10 @@ type CodeEditorOpenHandler = (
   sideBySide?: boolean
 ) => Promise<Monaco.editor.ICodeEditor | null>
 
-export function installMonacoLanguageNavigationLocations(monaco: typeof Monaco): {
+export function installMonacoLanguageNavigationLocations(
+  monaco: typeof Monaco,
+  history: MonacoLanguageNavigationHistory
+): {
   toLocations: (
     scope: MonacoLanguageNavigationScope,
     sourceModel: Monaco.editor.ITextModel,
@@ -105,6 +109,9 @@ export function installMonacoLanguageNavigationLocations(monaco: typeof Monaco):
 
       const language = detectLanguage(filePath)
       const selection = options?.selection
+      if (source) {
+        history.record(sourceFile, source)
+      }
       cancelPendingOpen?.()
       return new Promise((resolve) => {
         const finish = (editor: Monaco.editor.ICodeEditor | null): void => {

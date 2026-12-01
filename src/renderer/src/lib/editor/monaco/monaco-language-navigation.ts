@@ -14,6 +14,10 @@ import type {
 import { installMonacoLanguageNavigationLocations } from './monaco-language-navigation-locations'
 import { createLanguageNavigationNotices } from './monaco-language-navigation-notices'
 import {
+  installMonacoLanguageNavigationHistory,
+  MonacoLanguageNavigationHistory
+} from './monaco-language-navigation-history'
+import {
   captureMonacoLanguageNavigationDocuments,
   getMonacoLanguageNavigationScope
 } from './monaco-language-navigation-scope'
@@ -54,7 +58,9 @@ export function installMonacoLanguageNavigation(monaco: typeof Monaco): () => vo
     return () => {}
   }
   const { languageServersList, languageNavigationQuery, languageNavigationCancel } = plugins
-  const locations = installMonacoLanguageNavigationLocations(monaco)
+  const history = new MonacoLanguageNavigationHistory()
+  const locations = installMonacoLanguageNavigationLocations(monaco, history)
+  const disposeHistory = installMonacoLanguageNavigationHistory(monaco, history)
   const reportAvailability = createLanguageNavigationNotices()
   const selectors: Monaco.IDisposable[] = []
   let providers: LanguageNavigationProviderMetadata[] = []
@@ -260,5 +266,6 @@ export function installMonacoLanguageNavigation(monaco: typeof Monaco): () => vo
       subscription.dispose()
     }
     locations.dispose()
+    disposeHistory()
   }
 }
