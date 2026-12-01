@@ -17,28 +17,28 @@ Merge instead of rebasing the published branch. Keep `rerere.enabled=true` and `
 
 ## Build the remote runtime template
 
-Pushing a verified `fork/personal` commit runs `personal-orcad-template.yml` on Linux. The workflow builds the mobile web bundle and a `linux-x64-glibc` managed-server template, then uploads `personal-orcad-template-linux-x64`.
+Pushing a verified `fork/personal` commit runs `personal-orcad-template.yml`. It reuses Orca's qualified template workflow to build, test, and merge every supported managed-server target, then uploads `personal-orcad-template`.
 
 Download the artifact from the successful run for the exact commit:
 
 ```bash
 gh run list --repo Aues6uen11Z/orca --workflow personal-orcad-template.yml --branch fork/personal --limit 5
-gh run download RUN_ID --repo Aues6uen11Z/orca --name personal-orcad-template-linux-x64 --dir out/orcad-template
+gh run download RUN_ID --repo Aues6uen11Z/orca --name personal-orcad-template --dir out/orcad-template
 ```
 
 The artifact includes `.personal-source-commit`. Packaging refuses a missing or stale template so a desktop build cannot silently ship without its matching remote runtime.
 
 ## Build macOS
 
-Install all target dependencies before the first build or after lockfile changes:
+Install dependencies before the first build or after lockfile changes:
 
 ```bash
-pnpm install:release
+pnpm install --frozen-lockfile
 pnpm -C mobile install --frozen-lockfile
 pnpm build:personal:mac
 ```
 
-The package receives a `personal` version suffix and keeps automatic and manual checks away from the official Orca update feed. Update it by installing a newer personal build.
+The package targets the current Mac architecture, receives a `personal` version suffix, and keeps automatic and manual checks away from the official Orca update feed. Update it by installing a newer personal build. Use the upstream `pnpm build:mac` path when a dual-architecture package is required.
 
 ## Verify and roll back
 

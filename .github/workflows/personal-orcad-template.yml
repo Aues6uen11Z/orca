@@ -1,4 +1,4 @@
-name: Personal Linux orcad template
+name: Personal orcad template
 
 on:
   workflow_dispatch:
@@ -6,42 +6,40 @@ on:
     branches: [fork/personal]
 
 permissions:
+  actions: read
   contents: read
 
 concurrency:
   group: personal-orcad-template-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  ORCA_BACKGROUND_LAUNCH: '1'
-
 jobs:
-  build-linux-x64:
+  qualify:
     if: github.repository != 'stablyai/orca'
+    permissions:
+      actions: read
+      contents: read
+    uses: ./.github/workflows/qualified-orcad-template.yml
+    with:
+      ref: ${{ github.sha }}
+      reuse_windows_prebuild_cache: true
+
+  stamp:
+    needs: qualify
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v8
         with:
-          persist-credentials: false
-      - uses: ./.github/actions/install-node-dependencies
-        with:
-          cache-dependency-path: |
-            pnpm-lock.yaml
-            mobile/pnpm-lock.yaml
-          native-runtime: none
-      - name: Install mobile dependencies
-        run: pnpm -C mobile install --frozen-lockfile
-      - name: Build mobile web assets
-        run: pnpm build:mobile-web
-      - name: Build Linux x64 server template
-        run: pnpm build:orcad-template -- --targets linux-x64-glibc
+          name: orcad-template
+          path: out/orcad-template
       - name: Stamp source commit
-        shell: bash
-        run: git rev-parse HEAD > out/orcad-template/.personal-source-commit
+        env:
+          SOURCE_COMMIT: ${{ github.sha }}
+        run: printf '%s\n' "$SOURCE_COMMIT" > out/orcad-template/.personal-source-commit
       - uses: actions/upload-artifact@v7
         with:
-          name: personal-orcad-template-linux-x64
+          name: personal-orcad-template
           path: out/orcad-template/
           include-hidden-files: true
           if-no-files-found: error

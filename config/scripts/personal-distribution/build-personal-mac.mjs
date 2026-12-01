@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import { resolvePnpmCliInvocation } from '../tool-invocation/pnpm-cli-invocation.mjs'
 
 const root = resolve(import.meta.dirname, '../../..')
 const templateDir = join(root, 'out', 'orcad-template')
@@ -34,22 +35,18 @@ if (process.argv[1] && resolve(process.argv[1]) === resolve(import.meta.filename
     encoding: 'utf8'
   }).trim()
   assertPersonalOrcadTemplate(currentCommit)
-  const packageManager = process.env.npm_execpath
-  if (!packageManager) {
-    throw new Error('Run personal macOS packaging through pnpm build:personal:mac.')
+  if (process.arch !== 'arm64' && process.arch !== 'x64') {
+    throw new Error(`Personal macOS builds do not support ${process.arch}.`)
   }
-  const packageManagerIsScript = /\.[cm]?js$/i.test(packageManager)
-  execFileSync(
-    packageManagerIsScript ? process.execPath : packageManager,
-    [...(packageManagerIsScript ? [packageManager] : []), 'run', 'build:mac'],
-    {
-      cwd: root,
-      env: {
-        ...process.env,
-        ORCA_PERSONAL_BUILD: '1',
-        ORCA_REQUIRE_ORCAD_TEMPLATE: '1'
-      },
-      stdio: 'inherit'
-    }
-  )
+  const pnpm = resolvePnpmCliInvocation()
+  execFileSync(pnpm.command, [...pnpm.prefixArgs, 'run', 'build:mac', `--${process.arch}`], {
+    cwd: root,
+    env: {
+      ...process.env,
+      ORCA_PERSONAL_BUILD: '1',
+      ORCA_REQUIRE_ORCAD_TEMPLATE: '1'
+    },
+    shell: pnpm.shell,
+    stdio: 'inherit'
+  })
 }
