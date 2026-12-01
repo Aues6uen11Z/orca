@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -14,12 +14,17 @@ import { TraexSession } from './traex-session'
 import { cancelTraexTurn } from './traex-turn-cancel'
 import { observeTraexModelQueue } from './traex-model-queue'
 import type { AgentSessionTurnActivity } from '../../shared/agent-session/agent-session-wire'
+import type { TraexLaunch } from './traex-launch-resolution'
 
 let directory: string
 let journal: AgentSessionJournal
 let session: TraexSession
 let drained: () => Promise<void>
-let createSession: (options?: Record<string, string>, previousThreadId?: string) => TraexSession
+let createSession: (
+  options?: Record<string, string>,
+  previousThreadId?: string,
+  launchOverrides?: Partial<TraexLaunch>
+) => TraexSession
 let activity: AgentSessionTurnActivity | null
 
 beforeEach(async () => {
@@ -53,7 +58,7 @@ beforeEach(async () => {
   drained = async () => {
     await sink.drained()
   }
-  createSession = (options = {}, previousThreadId) =>
+  createSession = (options = {}, previousThreadId, launchOverrides = {}) =>
     new TraexSession(
       { identity, fence: 1, spawnToken: 'controls-spawn', events: sink.sink },
       {
@@ -63,7 +68,8 @@ beforeEach(async () => {
         previousThreadId: previousThreadId ?? null,
         mayBeUnsaved: false,
         options,
-        permissionMode: 'ask'
+        permissionMode: 'ask',
+        ...launchOverrides
       },
       { logger, onLifecycle: () => {}, onSettled: () => {} }
     )
@@ -203,6 +209,18 @@ it('stops startup when required sandbox preparation fails', async () => {
   await expect(session.open(new AbortController().signal)).rejects.toThrow(
     'TRAE CLI Windows sandbox setup failed'
   )
+})
+
+it('opens bot threads with instructions, tools, and command environment', async () => {
+  const botDirectory = join(directory, 'bot-contract')
+  await mkdir(botDirectory)
+  session = createSession({}, undefined, {
+    cwd: botDirectory,
+    developerInstructions: 'Bot instructions',
+    threadConfig: { 'mcp_servers.docs.command': 'npx' },
+    commandEnv: { ORCA_BOT_TOOLS_TOKEN: 'bot-token' }
+  })
+  await expect(session.open(new AbortController().signal)).resolves.toBeDefined()
 })
 
 it('keeps compatible efforts and drops an effort after switching to a fixed model', async () => {

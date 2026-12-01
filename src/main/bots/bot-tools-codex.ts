@@ -8,6 +8,7 @@ import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import { botFailure, botFailureEnglish } from '../../shared/bots/bot-failure-copy'
 import type { BotToolProblem, BotToolServer } from '../../shared/bot-tools'
 import { readMcpServerTomlOwnership } from '../codex/configuration/toml/config-toml-mcp-servers'
+import { botToolsThreadConfig } from './bot-tools-thread-config'
 
 /** A bot url server that Codex would merge into the owner's stdio server of the same name. */
 export function isTakenByCodexStdio(
@@ -26,25 +27,8 @@ export function codexBotToolsThreadConfig(
   tools: SessionMcpTools,
   ownerStdioNames: ReadonlySet<string>
 ): Record<string, unknown> {
-  return Object.fromEntries(
-    tools.servers.flatMap((server): [string, unknown][] => {
-      if (isTakenByCodexStdio(server, ownerStdioNames)) {
-        return []
-      }
-      const key = `mcp_servers.${server.name}`
-      if ('url' in server) {
-        const entries: [string, unknown][] = [[`${key}.url`, server.url]]
-        if (server.headers) {
-          entries.push([`${key}.http_headers`, server.headers])
-        }
-        return entries
-      }
-      const entries: [string, unknown][] = [
-        [`${key}.command`, server.command],
-        [`${key}.args`, server.args]
-      ]
-      return server.env ? [...entries, [`${key}.env`, server.env]] : entries
-    })
+  return botToolsThreadConfig(
+    tools.servers.filter((server) => !isTakenByCodexStdio(server, ownerStdioNames))
   )
 }
 

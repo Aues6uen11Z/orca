@@ -44,12 +44,15 @@ export async function openTraexSession(
     session.nativeModels = catalog.native
     session.models = catalog.models
   }
-  const config = Object.fromEntries(
-    Object.entries(session.launch.commandEnv ?? {}).map(([key, value]) => [
-      `shell_environment_policy.set.${key}`,
-      value
-    ])
-  )
+  const config = {
+    ...session.launch.threadConfig,
+    ...Object.fromEntries(
+      Object.entries(session.launch.commandEnv ?? {}).map(([key, value]) => [
+        `shell_environment_policy.set.${key}`,
+        value
+      ])
+    )
+  }
   const settings = {
     cwd: session.launch.cwd,
     ...traexPermissionSettings(session.launch.permissionMode),
@@ -103,6 +106,9 @@ export async function openTraexSession(
       session.connection.request('thread/start', {
         ...settings,
         ...selection,
+        ...(session.launch.developerInstructions
+          ? { developerInstructions: session.launch.developerInstructions }
+          : {}),
         ...(Object.keys(startupConfig).length ? { config: startupConfig } : {})
       })
     )

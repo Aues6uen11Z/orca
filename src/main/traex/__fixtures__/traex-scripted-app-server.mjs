@@ -1,4 +1,5 @@
 import { createInterface } from 'node:readline'
+import { assertTraexBotLaunch } from './traex-scripted-bot-launch.mjs'
 import { models } from './traex-scripted-model-catalog.mjs'
 
 const threadId = 'thread-trae-contract'
@@ -40,6 +41,7 @@ createInterface({ input: process.stdin })
     if (method === 'initialize') {
       reply(id, { userAgent: 'trae-contract' })
     } else if (method === 'thread/start' || method === 'thread/resume') {
+      assertTraexBotLaunch(params)
       const startupVariant =
         params.config && Object.hasOwn(params.config, 'model_backend_variant')
           ? params.config.model_backend_variant || null

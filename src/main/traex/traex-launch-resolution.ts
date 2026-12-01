@@ -19,6 +19,9 @@ import type { StructuredAgentModelCatalogContext } from '../runtime/agent-sessio
 import type { AgentSessionAccountHome } from '../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
 import type { ProviderSavedSessionReads } from '../native-chat/agent-session-timeline/provider-timeline-unused-conversation'
 import { providerConversationHasNoTurns } from '../native-chat/agent-session-timeline/provider-timeline-unused-conversation'
+import { withSessionMcpToolsEnv } from '../mcp-servers/session-mcp-tools'
+import { botToolsThreadConfig } from '../bots/bot-tools-thread-config'
+import { linkedSkillsSection } from '../native-chat/native-chat-skill-roots'
 
 export const TRAEX_MINIMUM_VERSIONS = ['0.214.1'] as const
 export const TRAEX_INHERITED_ENV_TO_DELETE = [
@@ -35,6 +38,10 @@ export type TraexLaunch = ProviderProcessLaunch & {
   options: Readonly<Record<string, string>>
   permissionMode: AgentChatPermissionChoice
   commandEnv?: Record<string, string>
+  /** Given to a new thread only: a resumed one keeps those it started with. */
+  developerInstructions?: string
+  /** A bot's tool servers, added to every thread this launch opens. */
+  threadConfig?: Record<string, unknown>
 }
 
 export function traexPrivateHome(env: NodeJS.ProcessEnv): string {
@@ -192,6 +199,12 @@ export function traexLaunchPart(deps: {
     if (version.status === 'tooOld') {
       throw AgentCliInstallationError.tooOld('trae', version)
     }
+    const linkedSkills = await basis.linkedSkills()
+    const developerInstructions = await basis.instructions(
+      linkedSkillsSection(linkedSkills.projects, linkedSkills.projects)
+    )
+    const tools = await basis.toolServers()
+    const threadConfig = botToolsThreadConfig(tools.servers)
     const previous = agentSessionProviderHandleChainHead(basis.record.providerHandleChain)
     return {
       launch: {
@@ -206,9 +219,12 @@ export function traexLaunchPart(deps: {
             previous.handle.nativeId
           )),
         options: basis.record.options ?? {},
-        permissionMode: basis.permissionMode ?? 'ask'
+        permissionMode: basis.permissionMode ?? 'ask',
+        ...(developerInstructions ? { developerInstructions } : {}),
+        ...(Object.keys(threadConfig).length > 0 ? { threadConfig } : {})
       },
-      env: invocation.env,
+      env: withSessionMcpToolsEnv(invocation.env, tools),
+      commandEnv: tools.commandEnv,
       inheritedEnvToDelete: TRAEX_INHERITED_ENV_TO_DELETE,
       cliRuntimeCommand: invocation.command
     }
