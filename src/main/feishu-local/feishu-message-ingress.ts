@@ -2,7 +2,7 @@ import type { BotMember } from '../../shared/bot-types'
 import { feishuAsker } from '../../shared/bots/feishu-members'
 import { z } from 'zod'
 import type { FeishuMessage } from './feishu-message'
-import type { Binding } from './feishu-binding'
+import { dmKey, type Binding } from './feishu-binding'
 import type { FeishuStore } from './feishu-store-ops'
 import type { FeishuTransport } from './feishu-transport'
 import { threadKey } from './feishu-route-key'
@@ -44,7 +44,11 @@ export class FeishuMessageIngress {
       return
     }
     const root = known?.root ?? parent ?? m.message_id
-    const external = threadKey(b, m.chat_id, root, m.sender_id).externalId
+    // The owner's DM is one continuous conversation; group topics and other members keep per-topic lanes.
+    const external =
+      m.chat_type === 'p2p' && m.sender_id === b.owner
+        ? dmKey(b).externalId
+        : threadKey(b, m.chat_id, root, m.sender_id).externalId
     const own = await this.store.laneRoute(b.account, external)
     if (m.chat_type === 'group') {
       await this.displayName()
