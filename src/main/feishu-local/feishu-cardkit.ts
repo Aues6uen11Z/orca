@@ -27,8 +27,8 @@ export class FeishuCardKit {
   private request: CardKitRequest = async (method, path, data) => {
     await (await this.api()).request(method, path, undefined, data)
   }
-  async write(card: FeishuCardRow, data: FeishuCardData, name: string): Promise<string> {
-    const content = feishuResponseCard(data, name, true)
+  async write(card: FeishuCardRow, data: FeishuCardData): Promise<string> {
+    const content = feishuResponseCard(data, true)
     let entity = card.cardkit
     if (!entity) {
       entity = z.object({ data: z.object({ card_id: z.string().regex(/^\d+$/) }) }).parse(

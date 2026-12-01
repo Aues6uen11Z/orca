@@ -65,7 +65,7 @@ export function feishuResponseSettled(data: FeishuCardData): boolean {
       response.question?.pending)
   )
 }
-export function feishuResponseCard(data: FeishuCardData, botName: string, streaming = false) {
+export function feishuResponseCard(data: FeishuCardData, streaming = false) {
   const response = data.response!
   const cancelled = response.phase === 'stopped'
   const complete = cancelled || (response.final !== undefined && !response.workersRunning)
@@ -127,7 +127,15 @@ export function feishuResponseCard(data: FeishuCardData, botName: string, stream
     elements.push(
       prose(
         text ||
-          (superseded ? '后续内容见最新提问下的回复' : waiting ? '请在选项卡片中回答' : '已处理')
+          (superseded
+            ? '后续内容见最新提问下的回复'
+            : waiting
+              ? '请在选项卡片中回答'
+              : cancelled
+                ? '已停止'
+                : response.phase === 'failed'
+                  ? '处理失败'
+                  : '已处理')
       )
     )
   } else {
@@ -165,21 +173,6 @@ export function feishuResponseCard(data: FeishuCardData, botName: string, stream
       elements.push(...questionElements)
     }
   }
-  const status = superseded
-    ? '已转至最新提问'
-    : waiting
-      ? response.question?.resume
-        ? '等待恢复'
-        : '等待你的选择'
-      : response.workersRunning && !cancelled
-        ? '等待子任务完成'
-        : complete
-          ? `${cancelled ? '已停止' : data.text}${elapsed === undefined ? '' : ` · ${formatElapsed(elapsed)}`}`
-          : tools.some((t) => t.status === 'running')
-            ? '正在执行工具'
-            : text
-              ? '正在生成回复'
-              : '正在准备回复'
   return {
     schema: '2.0',
     config: {
@@ -196,20 +189,6 @@ export function feishuResponseCard(data: FeishuCardData, botName: string, stream
           }
         : {}),
       summary: { content: (response.final || text || data.text).slice(0, 160) }
-    },
-    header: {
-      title: { tag: 'plain_text', content: `${botName} · ${status}` },
-      template:
-        superseded || cancelled
-          ? 'grey'
-          : waiting
-            ? 'blue'
-            : response.phase === 'failed'
-              ? 'red'
-              : complete
-                ? 'green'
-                : 'blue',
-      icon: { tag: 'standard_icon', token: 'ai-common_colorful' }
     },
     body: { direction: 'vertical', padding: '12px', vertical_spacing: '8px', elements }
   }

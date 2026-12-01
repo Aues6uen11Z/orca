@@ -73,15 +73,12 @@ it('leaves external image references in plain text without activating card resou
     '![photo](https://example.org/test.png)',
     '<IMG src="https://example.org/test.png">'
   ]) {
-    const card = feishuResponseCard(
-      {
-        kind: 'response',
-        text: 'Done',
-        options: [],
-        response: { phase: 'done', final: text, progress: [], trace: [] }
-      },
-      'Example'
-    )
+    const card = feishuResponseCard({
+      kind: 'response',
+      text: 'Done',
+      options: [],
+      response: { phase: 'done', final: text, progress: [], trace: [] }
+    })
     expect(card.body.elements).toEqual([{ tag: 'div', text: { tag: 'plain_text', content: text } }])
   }
 })

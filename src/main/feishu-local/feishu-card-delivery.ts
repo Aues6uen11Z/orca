@@ -73,11 +73,11 @@ export class FeishuCardDelivery {
     }
     const content =
       data.kind === 'response'
-        ? feishuResponseCard(data, this.name)
+        ? feishuResponseCard(data)
         : feishuControlCard(data, this.name, card.state === 'open')
     let message = card.message
     if (data.kind === 'response' && (card.cardkit || !message)) {
-      message = await this.cardkit.write(card, data, this.name)
+      message = await this.cardkit.write(card, data)
     } else if (message) {
       await (
         await this.api()
