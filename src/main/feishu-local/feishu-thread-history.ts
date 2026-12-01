@@ -7,6 +7,7 @@ import type { ConnectorContextItem } from '../../shared/connector-asker-contract
 import type { FeishuTransport } from './feishu-transport'
 import { feishuHistoryContext, feishuHistoryMessage } from './feishu-history-context'
 
+const envelope = lazyZodSchema(() => z.object({ data: z.unknown() }))
 const messages = lazyZodSchema(() =>
   z.object({
     items: z
@@ -64,7 +65,7 @@ export async function feishuThreadContext(
       )
     }
     const results = await Promise.allSettled(
-      requests.map(async (request) => messages.parse(await request))
+      requests.map(async (request) => messages.parse(envelope.parse(await request).data))
     )
     if (results.every((result) => result.status === 'rejected')) {
       return [{ kind: 'unreadable' }]

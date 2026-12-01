@@ -12,7 +12,7 @@ export type FeishuTransport = {
   download(mid: string, key: string, kind: 'image' | 'file', limit: number): Promise<Buffer>
   upload(name: string, bytes: Uint8Array): Promise<string>
   reply(mid: string, chat: string, message: FeishuReply, uuid: string): Promise<string>
-  /** Resolves to the API's `data` object; any other code rejects with FeishuApiError. */
+  /** Resolves to the API's response body; any other code rejects with FeishuApiError. */
   request(
     method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
     path: string,

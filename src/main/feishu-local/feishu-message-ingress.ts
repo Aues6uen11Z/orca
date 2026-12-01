@@ -19,11 +19,13 @@ export class FeishuMessageIngress {
   ) {}
   async displayName(): Promise<string> {
     if (!this.botName) {
-      const data = z
-        .object({ open_id: z.string(), app_name: z.string().trim().min(1) })
-        .parse(await (await this.api()).request('GET', '/open-apis/bot/v3/info'))
-      this.botOpenId = data.open_id
-      this.botName = data.app_name
+      const { open_id, app_name } = z
+        .object({
+          bot: z.object({ open_id: z.string(), app_name: z.string().trim().min(1) })
+        })
+        .parse(await (await this.api()).request('GET', '/open-apis/bot/v3/info')).bot
+      this.botOpenId = open_id
+      this.botName = app_name
     }
     return this.botName
   }

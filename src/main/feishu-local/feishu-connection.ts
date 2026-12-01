@@ -9,11 +9,19 @@ import type { FeishuLocalState } from '../../shared/bots/feishu-local'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { runtimeConversationHost } from '../external-conversations/external-conversation-runtime-host'
 import type { FeishuMessage } from './feishu-message'
-import { FeishuUploadPermissionError } from './feishu-transport'
+import { FeishuApiError, FeishuUploadPermissionError } from './feishu-transport'
 import { openFeishuSdk } from './feishu-sdk'
 import type { FeishuTransport } from './feishu-transport'
 import type { Binding } from './feishu-binding'
 import type { FeishuStore } from './feishu-store-ops'
+
+/** API bodies can carry message content; only the category and code reach the log. */
+function describeFeishuFailure(error: unknown): string {
+  if (error instanceof FeishuApiError) {
+    return `api ${error.operation} code ${error.code ?? 'none'}`
+  }
+  return error instanceof Error ? error.message : String(error)
+}
 
 /** One grant lifetime. Replacing or revoking a grant aborts its pending process and admission. */
 export class FeishuConnection {
@@ -237,6 +245,7 @@ export class FeishuConnection {
           this.deliveryRetry = reason
           this.changed()
         }
+        console.warn('[feishu] delivery retrying', describeFeishuFailure(error))
         this.retryWork()
       })
       .finally(() => {

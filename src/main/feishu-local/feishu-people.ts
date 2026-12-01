@@ -2,6 +2,7 @@ import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import { z } from 'zod'
 import type { FeishuTransport } from './feishu-transport'
 
+const envelope = lazyZodSchema(() => z.object({ data: z.unknown() }))
 const page = lazyZodSchema(() =>
   z.object({
     items: z.array(z.unknown()).default([]),
@@ -31,11 +32,13 @@ export async function feishuPeople(
     let token: string | undefined
     for (let i = 0; i < 10; i++) {
       const data = page.parse(
-        await api.request('GET', path, {
-          ...params,
-          page_size: 100,
-          ...(token ? { page_token: token } : {})
-        })
+        envelope.parse(
+          await api.request('GET', path, {
+            ...params,
+            page_size: 100,
+            ...(token ? { page_token: token } : {})
+          })
+        ).data
       )
       items.push(...data.items)
       if (data.trigger_security_conf_limit) {

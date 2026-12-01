@@ -29,7 +29,7 @@ it('isolates recalled replies across pages and restart, and does not mark failed
       if (path.includes('om_retry') && transient) {
         throw new FeishuApiError(230020, method)
       }
-      return { card_id: '12345' }
+      return { data: { card_id: '12345' } }
     },
     reply: async (original) => {
       const target = `/open-apis/im/v1/messages/${original}/reply`

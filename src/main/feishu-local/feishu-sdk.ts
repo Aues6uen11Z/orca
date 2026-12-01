@@ -35,7 +35,14 @@ import {
 } from './feishu-message'
 
 const quiet = () => {}
-const logger = { error: quiet, warn: quiet, info: quiet, debug: quiet, trace: quiet }
+// Close codes and handshake failures are the only signal for a listener that never receives; keep them.
+const logger = {
+  error: (...parts: unknown[]) => console.warn('[feishu]', ...parts),
+  warn: quiet,
+  info: quiet,
+  debug: quiet,
+  trace: quiet
+}
 const REQUEST_TIMEOUT = 20_000
 
 import {
@@ -138,7 +145,7 @@ export async function openFeishuSdk(
     params?: Record<string, unknown>,
     data?: unknown
   ): Promise<unknown> {
-    let result: { code?: number; data?: unknown }
+    let result: { code?: number }
     try {
       result = await client.request({ url: path, method, params, data })
     } catch (error) {
@@ -147,7 +154,7 @@ export async function openFeishuSdk(
     if (result.code !== 0) {
       throw new FeishuApiError(result.code ?? null, method)
     }
-    return result.data
+    return result
   }
 
   return {

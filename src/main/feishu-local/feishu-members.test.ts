@@ -165,7 +165,7 @@ it('requires each group asker’s first mention, preserves their own lane, and r
     const [b] = store.bindings('scope')
     let members: BotMember[] = [grant]
     const api: Pick<FeishuTransport, 'request'> = {
-      request: async () => ({ open_id: 'ou_bot', app_name: 'Test' })
+      request: async () => ({ bot: { open_id: 'ou_bot', app_name: 'Test' } })
     }
     const transport = async () => api
     const ingress = new FeishuMessageIngress(

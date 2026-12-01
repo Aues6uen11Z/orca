@@ -27,14 +27,14 @@ export class FeishuCardKit {
     const content = feishuResponseCard(data, name, true)
     let entity = card.cardkit
     if (!entity) {
-      entity = z.object({ card_id: z.string().regex(/^\d+$/) }).parse(
+      entity = z.object({ data: z.object({ card_id: z.string().regex(/^\d+$/) }) }).parse(
         await (
           await this.api()
         ).request('POST', '/open-apis/cardkit/v1/cards', undefined, {
           type: 'card_json',
           data: JSON.stringify(content)
         })
-      ).card_id
+      ).data.card_id
       await this.store.cardkit(this.b.account, card.id, entity)
     }
     const sequence = () => this.store.cardSequence(this.b.account, card.id)
