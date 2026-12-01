@@ -46,8 +46,6 @@ export class FeishuCardKit {
     const text = feishuResponseText(data)
     // Layout changes replace the card; ordinary token updates touch only the answer element.
     const layout = JSON.stringify({
-      tools: data.response?.native?.tools,
-      trace: data.response?.native ? undefined : data.response?.trace,
       complete,
       workersRunning: data.response?.workersRunning,
       question: data.response?.question,

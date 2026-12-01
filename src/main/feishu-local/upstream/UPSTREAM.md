@@ -9,8 +9,7 @@ Imported components:
 
 - src/card/flush-controller.ts: scheduling primitive, local constants import and repository formatting.
 - src/card/reply-dispatcher-types.ts: throttle constants.
-- src/card/builder.ts: tool-step and active panel builders, extracted into small modules.
 
-Orca adaptations: Chinese default labels, typed injected transport, no OpenClaw runtime imports, no raw tool output or reasoning content. Rendering and event projection remain separate. CardKit requests follow src/card/cardkit.ts over Orca's authenticated SDK transport.
+Orca adaptations: typed injected transport, no OpenClaw runtime imports. Rendering and event projection remain separate; tool steps are no longer rendered. CardKit requests follow src/card/cardkit.ts over Orca's authenticated SDK transport.
 
 Keep this pin when merging upstream updates; compare the named functions and rerun persistence, event-scope and streaming acceptance checks.

@@ -1,24 +1,11 @@
 import type { FeishuCardData } from './feishu-card-data'
-import { buildStreamingToolUseActivePanel, formatElapsed } from './upstream/tool-panel'
-import type { CardElement } from './upstream/tool-steps'
+
+type CardElement = Record<string, unknown>
 
 function prose(content: string): CardElement {
   return content.includes('![') || /<img\b/i.test(content)
     ? { tag: 'div', text: { tag: 'plain_text', content } }
     : { tag: 'markdown', content }
-}
-function folded(title: string, elements: CardElement[]): CardElement {
-  return {
-    tag: 'collapsible_panel',
-    expanded: false,
-    header: {
-      title: { tag: 'plain_text', content: title },
-      icon: { tag: 'standard_icon', token: 'down-small-ccm_outlined', size: '16px 16px' },
-      icon_position: 'right',
-      icon_expanded_angle: -180
-    },
-    elements
-  }
 }
 export function feishuResponseText(data: FeishuCardData): string {
   const response = data.response!
@@ -72,24 +59,7 @@ export function feishuResponseCard(data: FeishuCardData, streaming = false) {
   const superseded = Boolean(response.supersededBy)
   const waiting = Boolean(response.question?.pending) && !superseded
   const stopped = complete || superseded || waiting
-  const native = response.native
   const text = feishuResponseText(data)
-  const tools = [
-    ...new Map(
-      [...(response.history ?? []).flatMap((turn) => turn.tools), ...(native?.tools ?? [])].map(
-        (tool) => [tool.id, tool]
-      )
-    ).values()
-  ].filter(
-    (tool) =>
-      response.baseline?.turnItemId !== native?.turnItemId ||
-      !response.baseline?.tools.some(
-        (previous) => previous.id === tool.id && previous.status !== 'running'
-      )
-  )
-  const elapsed = native
-    ? Math.max(0, (response.stoppedAt ?? native.completedAt ?? Date.now()) - native.startedAt)
-    : undefined
   const elements: CardElement[] = []
   const history = [
     ...new Set(
@@ -100,28 +70,6 @@ export function feishuResponseCard(data: FeishuCardData, streaming = false) {
   ].join('\n\n')
   if (history) {
     elements.push(prose(history))
-  }
-  if (tools.length) {
-    const visible = stopped ? tools : tools.slice(-3)
-    const panel = buildStreamingToolUseActivePanel({
-      steps: visible.map((tool) => ({
-        ...tool,
-        title:
-          tool.durationMs === undefined
-            ? tool.title
-            : `${tool.title} · ${formatElapsed(tool.durationMs)}`
-      })),
-      elapsedMs: elapsed,
-      totalSteps: tools.length
-    })
-    panel.expanded = !stopped
-    elements.push(panel)
-  } else if (response.trace.length) {
-    const trace = (stopped ? response.trace : response.trace.slice(-3)).map((content) => ({
-      tag: 'div',
-      text: { tag: 'plain_text', content }
-    }))
-    elements.push({ ...folded('执行记录', trace), expanded: !stopped })
   }
   if (stopped) {
     elements.push(
@@ -140,7 +88,7 @@ export function feishuResponseCard(data: FeishuCardData, streaming = false) {
     )
   } else {
     elements.push({
-      ...prose(text || (tools.length ? '正在执行上述步骤…' : '等待 Agent 生成回复…')),
+      ...prose(text || '等待 Agent 生成回复…'),
       element_id: 'answer'
     })
   }
