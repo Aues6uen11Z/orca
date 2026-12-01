@@ -109,7 +109,9 @@ export class FeishuCommands {
     if (!argument) {
       const lines = models.map(
         (model, index) =>
-          `${index + 1}. ${model.label}${model.id === current ? '（当前）' : ''}${loadSummary(model.description)}`
+          `${index + 1}. ${model.label}${model.id === current ? '（当前）' : ''}${
+            loadSummary(model.description) ? `\n    ${loadSummary(model.description)}` : ''
+          }`
       )
       return [
         `当前模型：${label(current)}`,
