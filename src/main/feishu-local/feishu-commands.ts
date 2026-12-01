@@ -93,7 +93,10 @@ export class FeishuCommands {
       models.find((model) => model.id === id)?.label ?? id ?? '未报告'
     if (!argument) {
       const lines = models.map(
-        (model, index) => `${index + 1}. ${model.label}${model.id === current ? '（当前）' : ''}`
+        (model, index) =>
+          `${index + 1}. ${model.label}${model.id === current ? '（当前）' : ''}${
+            model.description ? `\n   ${model.description}` : ''
+          }`
       )
       return [
         `当前模型：${label(current)}`,
