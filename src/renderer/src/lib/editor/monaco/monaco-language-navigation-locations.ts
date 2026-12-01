@@ -83,6 +83,14 @@ export function installMonacoLanguageNavigationLocations(
     async ({ resource, options }, source, sideBySide) => {
       const target = targets.get(resource)
       const sourceView = getMonacoLanguageNavigationView(source)
+      const state = useAppStore.getState()
+      const sourceFile = sourceView
+        ? state.openFiles.find((file) => file.id === sourceView.fileId())
+        : undefined
+      // A same-file jump is left to Monaco's opener, so record before any early return.
+      if (target && source && sourceFile) {
+        history.record(sourceFile, source)
+      }
       if (
         !target ||
         !sourceView ||
@@ -93,8 +101,6 @@ export function installMonacoLanguageNavigationLocations(
       }
       const { scope, filePath, relativePath } = target
       const { worktreeId } = scope.file
-      const state = useAppStore.getState()
-      const sourceFile = state.openFiles.find((file) => file.id === sourceView.fileId())
       const intent = captureLinkOpenIntent(state, worktreeId, sourceView.viewStateId, {
         explicitSourceGroup: !sideBySide
       })
@@ -109,9 +115,6 @@ export function installMonacoLanguageNavigationLocations(
 
       const language = detectLanguage(filePath)
       const selection = options?.selection
-      if (source) {
-        history.record(sourceFile, source)
-      }
       cancelPendingOpen?.()
       return new Promise((resolve) => {
         const finish = (editor: Monaco.editor.ICodeEditor | null): void => {
