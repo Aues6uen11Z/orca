@@ -21,14 +21,23 @@ export function createLocalBuildVersion(baseVersion, timestamp, commit, kind = '
   return baseVersion.includes('-') ? `${baseVersion}.${suffix}` : `${baseVersion}-${suffix}`
 }
 
+/** Releases are cut from main with a higher patch than main carries; a personal build must still outrank them on its own hosts. */
+export function personalBaseVersion(version) {
+  return version.replace(
+    /^(\d+)\.(\d+)\.(\d+)/,
+    (_, major, minor, patch) => `${major}.${minor}.${Number(patch) + 1000}`
+  )
+}
+
 export function getLocalBuildIdentity(kind = 'local') {
   const packageJson = JSON.parse(readFileSync(resolve('package.json'), 'utf8'))
   const commit = execFileSync('git', ['rev-parse', '--short=12', 'HEAD'], {
     encoding: 'utf8'
   }).trim()
+  const base = kind === 'personal' ? personalBaseVersion(packageJson.version) : packageJson.version
   return {
     commit,
-    version: createLocalBuildVersion(packageJson.version, Date.now(), commit, kind)
+    version: createLocalBuildVersion(base, Date.now(), commit, kind)
   }
 }
 
