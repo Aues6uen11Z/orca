@@ -1,5 +1,5 @@
-import { z } from 'zod'
 import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
+import { z } from 'zod'
 
 export const FEISHU_MESSAGE_EVENT = 'im.message.receive_v1'
 const messageKind = lazyZodSchema(() => z.enum(['text', 'image', 'file', 'post']))
@@ -17,7 +17,7 @@ const event = lazyZodSchema(() =>
     message: z.object({
       message_id: z.string().regex(/^om_[a-zA-Z0-9_-]{1,120}$/),
       chat_id: z.string().regex(/^oc_[a-zA-Z0-9_-]{1,120}$/),
-      chat_type: z.literal('p2p'),
+      chat_type: z.enum(['p2p', 'group']),
       message_type: messageKind,
       create_time: z.string().regex(/^\d{13}$/),
       content: z
@@ -29,7 +29,16 @@ const event = lazyZodSchema(() =>
 )
 
 type Message = z.infer<typeof event>['message']
-export type FeishuMessage = Message & { sender_id: string; event_id: string }
+export type FeishuMessage = Message & {
+  type?: typeof FEISHU_MESSAGE_EVENT
+  sender_id: string
+  event_id: string
+  sender_type?: 'user' | 'bot'
+  root_id?: string
+  reply_to?: string
+  thread_id?: string
+  mentions?: { id: string; key: string; name?: string }[]
+}
 
 export function messageText(raw: string): string | undefined {
   try {

@@ -118,6 +118,8 @@ type RelationArgs = {
   recipient: string
   runId: string
   reportedDispatchId?: string
+  /** The sending worker recorded when the mail was filed. */
+  recordedDispatchId?: string
   recipientDispatchId: string | null
   /** The mail's type: a local dispatch's own mail is lineage only for its results. */
   messageType?: string
@@ -155,6 +157,13 @@ export function agentMessageLineage(args: RelationArgs): Lineage {
     // A paired server's worker has no Dispatch here: only Orca's own report of its start counts.
     if (args.startOutcomeDispatchId && !db.getDispatchContextById(args.startOutcomeDispatchId)) {
       return remoteWorkerLineage(db, args.startOutcomeDispatchId, runId, recipient)
+    }
+    if (
+      args.messageType === 'worker_done' &&
+      args.recordedDispatchId &&
+      !db.getDispatchContextById(args.recordedDispatchId)
+    ) {
+      return remoteWorkerLineage(db, args.recordedDispatchId, runId, recipient)
     }
     if (sender.address.startsWith('dispatch:')) {
       return dispatchWorkerLineage(db, sender.address.slice('dispatch:'.length), args, recipient)

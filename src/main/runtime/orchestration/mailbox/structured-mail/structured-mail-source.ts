@@ -1,3 +1,4 @@
+import { recordedWorker, workerMailAddress } from './structured-mail-worker-record'
 import type { ChatMailPlace } from '../../../../../shared/connectors/external-conversation-link'
 import { BOT_ITEM_MAIL_SENDER } from '../../../../../shared/bots/bot-item-mail-sender'
 import { AGENT_STATUS_RULE } from '../../../../../shared/orchestration/mailbox/agent-status-rule'
@@ -19,7 +20,6 @@ import {
 } from '../senders/agent-message-relation'
 import { agentMessageSender, type SenderSnapshotResolver } from '../senders/agent-message-sender'
 import { answersConversationAsk } from '../senders/conversation-ask-answer'
-import { readMessageSenderDispatch } from '../../db/messages/message-sender-dispatch'
 import { startOutcomeReportId } from '../../workers/turn-stops/start-outcome-report'
 import type { WorkerIdentity } from '../../workers/identity/worker-identity'
 import type { OrchestrationCliCommand } from '../../workers/launch/orchestration-cli-command'
@@ -55,7 +55,7 @@ export function structuredMailSource(input: {
   >()
   for (const message of input.batch) {
     // A reused terminal can send for several Dispatches; each is its own sender.
-    const recorded = recordedWorker(input.db, message)
+    const recorded = recordedWorker(input.db, message.id)
     const key = JSON.stringify([
       message.from_handle,
       message.answer_sender_snapshot ?? null,
@@ -70,7 +70,7 @@ export function structuredMailSource(input: {
   }
   const senders: AgentMessageSender[] = []
   for (const group of groups.values()) {
-    const address = group[0]!.message.from_handle
+    const address = workerMailAddress(input.db, group[0]!.recorded, group[0]!.message)
     const saved = readAnswerSenderSnapshot(group[0]!.message.answer_sender_snapshot)
     const accepted = saved?.party.address === address ? saved : undefined
     const reported = group.find(({ report }) => report.kind === 'valid')?.report
@@ -116,6 +116,7 @@ export function structuredMailSource(input: {
                 reportedDispatchId:
                   recordedDispatchId ?? (report.kind === 'valid' ? report.dispatchId : undefined),
                 recipientDispatchId: input.dispatchId,
+                ...(recordedDispatchId ? { recordedDispatchId } : {}),
                 messageType: message.type,
                 ...(startOutcome ? { startOutcomeDispatchId: startOutcome } : {})
               })
@@ -274,19 +275,6 @@ function orcaStartOutcome(
     message.id === startOutcomeReportId(recorded.dispatchId)
     ? recorded.dispatchId
     : undefined
-}
-
-/** The worker this mail was recorded from when it was written. */
-function recordedWorker(
-  db: OrchestrationDb | null,
-  message: MailSourceMessage
-): WorkerIdentity | null {
-  try {
-    return db ? readMessageSenderDispatch(db, message.id) : null
-  } catch {
-    // Failure to resolve a label must not block delivery.
-    return null
-  }
 }
 
 type ReportFact = { kind: 'mail' } | { kind: 'invalid' } | { kind: 'valid'; dispatchId: string }

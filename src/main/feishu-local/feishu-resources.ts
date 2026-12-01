@@ -70,7 +70,10 @@ function postInput(value: unknown): { prompt: string; keys: string[] } {
       .join('')
   )
   const text = [body.title ?? '', ...lines].filter((line) => line.trim()).join('\n')
-  return { prompt: text || 'The owner sent a rich-text message in the DM.', keys: [...keys] }
+  return {
+    prompt: text || 'The requester sent a rich-text message in this conversation.',
+    keys: [...keys]
+  }
 }
 
 async function fetchInput(
@@ -158,8 +161,10 @@ async function fetchInput(
 
 function singleAttachmentInput(kind: ResourceKind, path: string) {
   return kind === 'image'
-    ? { prompt: 'The owner sent this image in the DM.', storedImages: [path] }
-    : { prompt: `The owner sent a file in the DM: ${formatNativeChatFileReference(path)}` }
+    ? { prompt: 'The requester sent this image in this conversation.', storedImages: [path] }
+    : {
+        prompt: `The requester sent a file in this conversation: ${formatNativeChatFileReference(path)}`
+      }
 }
 
 /** Unclaimed uploads may have been swept between inbox attempts. Only reuse a regular store file. */
@@ -185,7 +190,10 @@ export async function feishuInput(
   api: Pick<FeishuTransport, 'original' | 'download'>,
   inbox: Pick<FeishuStore, 'stored'>,
   binding: Binding,
-  row: NonNullable<Awaited<ReturnType<FeishuStore['next']>>>,
+  row: Pick<
+    NonNullable<Awaited<ReturnType<FeishuStore['next']>>>,
+    'mid' | 'kind' | 'body' | 'path'
+  > & { sender?: string | null },
   agent: string,
   signal: AbortSignal
 ): Promise<{ prompt: string; storedImages?: string[] }> {
@@ -196,7 +204,7 @@ export async function feishuInput(
   const withImages = getAgentImageHandling(agent) !== 'unsupported'
   if (row.kind === 'image' && !withImages) {
     return {
-      prompt: 'The owner sent an image, but this bot’s agent does not accept image attachments.'
+      prompt: 'The requester sent an image, but this bot’s agent does not accept image attachments.'
     }
   }
   if (row.path) {
@@ -216,7 +224,14 @@ export async function feishuInput(
   }
   let input: Awaited<ReturnType<typeof fetchInput>>
   try {
-    input = await fetchInput(api, binding, row.mid, row.kind, withImages, signal)
+    input = await fetchInput(
+      api,
+      { ...binding, owner: row.sender ?? binding.owner },
+      row.mid,
+      row.kind,
+      withImages,
+      signal
+    )
   } catch {
     signal.throwIfAborted()
     return {

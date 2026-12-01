@@ -1,12 +1,17 @@
+import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
+import type { FeishuMessage } from './feishu-message'
 import { feishuCliProcess } from './feishu-cli-process'
 import { runProcess, spawnProcess } from '@orca/process-host'
 import { signalProcessTree } from '@orca/process-host/process-tree-termination'
 import type { Readable } from 'node:stream'
 import { z } from 'zod'
-import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 
-import { FeishuReplyTargetGone, FeishuPermissionError } from './feishu-transport'
-import { feishuDiagnostic, feishuProblem, FeishuHostError } from './feishu-cli-status'
+import {
+  feishuDiagnostic,
+  feishuProblem,
+  FeishuHostError,
+  feishuCommandError
+} from './feishu-cli-status'
 
 const EVENT = 'im.message.receive_v1'
 const appId = lazyZodSchema(() => z.string().regex(/^cli_[a-zA-Z0-9]+$/))
@@ -20,7 +25,17 @@ export type FeishuProfile = z.infer<typeof profile>
 const message = lazyZodSchema(() =>
   z.object({
     type: z.literal(EVENT),
-    chat_type: z.literal('p2p'),
+    chat_type: z.enum(['p2p', 'group']),
+    sender_type: z.enum(['user', 'bot']).optional(),
+    root_id: z.union([messageId, z.literal('')]).optional(),
+    reply_to: z.union([messageId, z.literal('')]).optional(),
+    thread_id: z
+      .string()
+      .regex(/^(?:om[t]?_[a-zA-Z0-9_-]+)?$/)
+      .optional(),
+    mentions: z
+      .array(z.object({ id: z.string(), key: z.string(), name: z.string().optional() }))
+      .optional(),
     message_type: z.enum(['text', 'image', 'file']),
     create_time: z.string().regex(/^\d{13}$/),
     event_id: z.string().min(1).max(256),
@@ -34,7 +49,7 @@ const message = lazyZodSchema(() =>
       .refine((s) => s.trim().length > 0 && !s.includes('\0'))
   })
 )
-export type FeishuMessage = z.infer<typeof message>
+export type { FeishuMessage } from './feishu-message'
 export function readFeishuMessage(line: string): FeishuMessage | null {
   try {
     return message.safeParse(JSON.parse(line)).data ?? null
@@ -58,24 +73,7 @@ export async function feishuCommand(
     timeoutMs: 20_000
   })
   if (result.code !== 0 || result.outputTruncated || signal?.aborted) {
-    if (!signal?.aborted && !result.outputTruncated && result.code !== 0) {
-      let diagnostic: unknown
-      try {
-        diagnostic = JSON.parse(result.stderr)
-      } catch {
-        // Unstructured CLI failures stay retryable.
-      }
-      const code = z
-        .object({ ok: z.literal(false), error: z.object({ code: z.number() }) })
-        .safeParse(diagnostic).data?.error.code
-      if (code === 99991672) {
-        throw new FeishuPermissionError()
-      }
-      if (code === 230011 || code === 230019 || code === 230110) {
-        throw new FeishuReplyTargetGone('The Feishu reply target is unavailable')
-      }
-    }
-    throw new Error('Feishu CLI command failed')
+    throw feishuCommandError(result.outputTruncated || signal?.aborted ? '' : result.stderr)
   }
   try {
     return JSON.parse(result.stdout)
@@ -147,10 +145,25 @@ export async function consumeFeishu(
   ready: () => void,
   receive: (m: FeishuMessage) => Promise<void>
 ): Promise<void> {
+  return consumeFeishuEvent(app, EVENT, signal, ready, async (line) => {
+    const parsed = readFeishuMessage(line)
+    if (parsed) {
+      await receive(parsed)
+    }
+  })
+}
+
+export async function consumeFeishuEvent(
+  app: string,
+  event: string,
+  signal: AbortSignal,
+  ready: () => void,
+  receive: (line: string) => Promise<void>
+): Promise<void> {
   signal.throwIfAborted()
   const child = spawnProcess({
     ...(await feishuCliProcess()),
-    args: ['--profile', app, 'event', 'consume', EVENT, '--as', 'bot'],
+    args: ['--profile', app, 'event', 'consume', event, '--as', 'bot'],
     stdio: 'pipe',
     detached: process.platform !== 'win32'
   })
@@ -178,7 +191,7 @@ export async function consumeFeishu(
     await Promise.all([
       closed,
       readLines(child.stderr, (line) => {
-        if (line === `[event] ready event_key=${EVENT}` && !signal.aborted) {
+        if (line === `[event] ready event_key=${event}` && !signal.aborted) {
           clearTimeout(startup)
           ready()
         } else if (line.startsWith('{')) {
@@ -188,9 +201,8 @@ export async function consumeFeishu(
         }
       }),
       readLines(child.stdout, async (line) => {
-        const parsed = readFeishuMessage(line)
-        if (parsed && !signal.aborted) {
-          await receive(parsed)
+        if (!signal.aborted) {
+          await receive(line)
         }
       })
     ])

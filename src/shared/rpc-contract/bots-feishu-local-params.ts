@@ -1,10 +1,13 @@
+import { lazyZodSchema } from '../schema/lazy-zod-schema'
 import {
   AGENT_SESSION_ATTACHMENT_CHUNK_BASE64_CHARS,
   sanitizeAgentSessionAttachmentName
 } from '../agent-session/agent-session-attachments'
 import { z } from 'zod'
-import { lazyZodSchema } from '../schema/lazy-zod-schema'
 export const FeishuLocalBot = lazyZodSchema(() => z.strictObject({ botId: z.string().min(1) }))
+export const FeishuLocalMembers = lazyZodSchema(() =>
+  FeishuLocalBot.extend({ query: z.string().max(200) })
+)
 export const FeishuLocalConnect = lazyZodSchema(() =>
   z.union([
     FeishuLocalBot.extend({ profile: z.string().min(1).max(128) }),

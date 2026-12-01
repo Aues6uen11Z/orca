@@ -1,6 +1,6 @@
+import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import { createHash } from 'node:crypto'
 import { z } from 'zod'
-import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 export const binding = lazyZodSchema(() =>
   z.object({
     account: z.string(),

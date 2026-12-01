@@ -4,6 +4,7 @@ import type {
 } from '../../../shared/agent-session/journal/agent-session-journal-types'
 import {
   isStructuredAgentSessionAsyncQuestionRow,
+  isStructuredAgentSessionQuestionSteer,
   newestOpenStructuredAgentSessionAsyncQuestion
 } from '../../../shared/agent-session/view/structured-agent-session-async-questions'
 import { projectStructuredAgentSessionMessages } from '../../../shared/agent-session/view/structured-agent-session-message-projection'
@@ -39,7 +40,11 @@ export function readJournalSqlOpenAsyncQuestion(
       before
     })) {
       const displayed = state.displayed(item.itemId)
-      if (!displayed || !isStructuredAgentSessionAsyncQuestionRow(displayed)) {
+      if (
+        !displayed ||
+        !isStructuredAgentSessionAsyncQuestionRow(displayed) ||
+        (question && isStructuredAgentSessionQuestionSteer(displayed, question))
+      ) {
         continue
       }
       const submission = state.inputForItem(displayed.itemId)

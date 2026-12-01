@@ -67,6 +67,8 @@ export function createTables(this: OrchestrationDb): void {
   }
   // After the columns exist: a chat's tree finds its remote Dispatches as it finds its local ones.
   this.db.exec(`
+    CREATE INDEX IF NOT EXISTS idx_remote_placements_creator_session
+      ON remote_placements(creator_orca_session_id);
     CREATE INDEX IF NOT EXISTS idx_remote_dispatches_creator_session
       ON remote_dispatches(creator_orca_session_id);
     CREATE INDEX IF NOT EXISTS idx_remote_dispatches_creator_pane

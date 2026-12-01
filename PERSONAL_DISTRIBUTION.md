@@ -1,4 +1,4 @@
-+# Personal Distribution
+# Personal Distribution
 
 `fork/personal` is a self-managed Orca distribution. `origin/main` remains an upstream mirror, and feature branches remain suitable for focused pull requests.
 
@@ -14,6 +14,15 @@ ORCA_CODE_QUALITY_BASE=upstream/main pnpm check:changed --base=upstream/main --m
 ```
 
 Merge instead of rebasing the published branch. Keep `rerere.enabled=true` and `merge.conflictStyle=zdiff3` in this checkout so recurring conflict resolutions remain reusable.
+
+## Personal integrations
+
+- Trae supports native chat and Bots through its dedicated app-server adapter.
+- Feishu owner DMs use the connector from upstream PR #47398. Group topics, streaming cards, choices, approvals and Worker state use the extensions from #49809, reconciled with the current upstream runtime.
+
+For the extended Feishu flow, choose **Local CLI** in **Bots → Connectors → Feishu**. Install and configure the official `lark-cli` on the host running the Bot, select its Feishu profile, then send the pairing code in a DM from your own account. Enable long connections, message reception and card-action events in the Feishu app; publish the necessary app permissions. Add group participants through **Who can ask** and mention the Bot to start a group topic.
+
+**App credentials** is the owner-DM baseline: it does not include the CLI transport's group, interactive card or Worker-state extensions. The host running the Bot must remain online. Local and paired-server Workers use native runtime records and waiting-state bounds. Lost contact retains the waiting state under the native timeout; completion reports require a verified start receipt. International Lark and a live Feishu account have not been verified in this personal integration.
 
 ## Build the remote runtime template
 
@@ -38,7 +47,7 @@ pnpm -C mobile install --frozen-lockfile
 pnpm build:personal:mac
 ```
 
-The package targets the current Mac architecture, receives a `personal` version suffix, and keeps automatic and manual checks away from the official Orca update feed. Update it by installing a newer personal build. Use the upstream `pnpm build:mac` path when a dual-architecture package is required.
+The package builds the architectures configured by the upstream macOS distribution, receives a `personal` version suffix, and keeps automatic and manual checks away from the official Orca update feed. Update it by installing a newer personal build.
 
 ## Verify and roll back
 

@@ -26479,6 +26479,9 @@
       }
     }
   },
+  "tabStrip": {
+    "overflow": {}
+  },
   "updates": {
     "installOnQuit": {
       "title": "Update ready to install",
@@ -28120,7 +28123,6 @@
   },
   "bots": {
     "feishu": {
-      "who": "Only the owner can ask, from the direct message verified in connection settings.",
       "verificationFailed": "Could not verify the original DM. Check the app’s permission to read private messages, then send the code again.",
       "name": "Feishu",
       "chat": "Feishu DM",
@@ -28162,7 +28164,14 @@
       "sdkHelp": "Use the credentials from your Feishu app’s developer console. Orca stores the secret on the bot’s host.",
       "credentialsRequired": "The host could not open the stored app secret. Disconnect and enter the credentials again.",
       "uploadPermission": "Enable IM file upload under App identity (tenant), then publish the permission. A user-only grant cannot authorize bot uploads.",
-      "disconnectFailed": "The listener has stopped. Disconnect again to release this app."
+      "disconnectFailed": "The listener has stopped. Disconnect again to release this app.",
+      "peopleError": "Couldn’t read Feishu group members. Check the connection and the bot’s group-member permission.",
+      "peopleSearch": "Search by name or Feishu ID",
+      "peopleHeading": "People in the bot’s Feishu groups",
+      "peopleNoMatch": "No matching person: {{query}}",
+      "peopleHint": "Add the person and the bot to a group, then reopen this picker. Only people the bot can read are listed.",
+      "peopleOthers": "Only you and the people listed here can ask in Feishu private chats and group threads. Others’ messages do not start work. Each person answers their own conversation’s buttons.",
+      "peoplePairFirst": "Connect and pair this Feishu app before adding people."
     },
     "row": {
       "deleteTitle": "Delete {{name}}?",
@@ -29031,7 +29040,8 @@
       "thisServer": "this server",
       "there": "there",
       "executionComputer": "the computer this agent runs on",
-      "yourComputer": "your computer"
+      "yourComputer": "your computer",
+      "reachFeishu": "Post in Feishu as {{name}}"
     },
     "accessRequest": {
       "toast": "{{person}} asked for access to {{name}}",

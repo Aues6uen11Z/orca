@@ -1,53 +1,78 @@
 import { createHash } from 'node:crypto'
-import type { Binding } from './feishu-binding'
-import type { FeishuStore } from './feishu-store-ops'
-import type { FeishuReply, FeishuTransport } from './feishu-transport'
+import { z } from 'zod'
+import { feishuCommand } from './feishu-cli'
 export async function replyFeishu(
-  api: Pick<FeishuTransport, 'reply'>,
+  app: string,
   account: string,
   original: string,
   chat: string,
-  message: FeishuReply,
-  part: 'final' | 'progress' | 'file'
-): Promise<void> {
+  message: { type: 'text' | 'post' | 'interactive' | 'file'; content: unknown },
+  part: 'final' | 'file' | `file:${string}` | `reply:${string}` | `card:${string}`,
+  signal: AbortSignal
+): Promise<string> {
   const uuid = createHash('sha256')
     .update(JSON.stringify(part === 'final' ? [account, original] : [account, original, part]))
     .digest('hex')
     .slice(0, 48)
-  await api.reply(original, chat, message, uuid)
+  // Body on stdin also keeps long replies within Windows' command-line limit.
+  const response = await feishuCommand(
+    [
+      '--profile',
+      app,
+      'api',
+      'POST',
+      `/open-apis/im/v1/messages/${original}/reply`,
+      '--as',
+      'bot',
+      '--data',
+      '-'
+    ],
+    signal,
+    JSON.stringify({ msg_type: message.type, content: JSON.stringify(message.content), uuid })
+  )
+  return z
+    .object({
+      ok: z.literal(true),
+      identity: z.literal('bot'),
+      data: z.object({
+        chat_id: z.literal(chat),
+        message_id: z.string().regex(/^om_[a-zA-Z0-9_-]+$/)
+      })
+    })
+    .parse(response).data.message_id
 }
 
-/** Raw post content keeps external image references from being fetched. */
-export function finalFeishuMessage(text: string): { type: 'post' | 'text'; content: unknown } {
-  if (!text.trim() || text.includes('![') || /<img\b/i.test(text)) {
-    return { type: 'text', content: { text } }
+export async function uploadFeishuFile(
+  app: string,
+  name: string,
+  bytes: Uint8Array | null,
+  signal: AbortSignal
+): Promise<string> {
+  if (!bytes) {
+    throw new Error('File content is unavailable')
   }
-  return { type: 'post', content: { zh_cn: { title: '', content: [[{ tag: 'md', text }]] } } }
-}
-/** Progress is best effort: reserve once before posting so a lost receipt cannot repeat the notice. */
-export async function acknowledgeFeishuMessage(
-  api: Pick<FeishuTransport, 'reply'>,
-  inbox: FeishuStore,
-  b: Binding,
-  mid: string,
-  signal: AbortSignal,
-  active: () => boolean
-): Promise<void> {
-  if (
-    !b.chat ||
-    signal.aborted ||
-    !active() ||
-    !(await inbox.takeProgress(b.account, mid)) ||
-    !active()
-  ) {
-    return
-  }
-  await replyFeishu(
-    api,
-    b.account,
-    mid,
-    b.chat,
-    { type: 'text', content: { text: 'Received in Orca. I’m working on this.' } },
-    'progress'
-  ).catch(() => {})
+  const reply = await feishuCommand(
+    [
+      '--profile',
+      app,
+      'api',
+      'POST',
+      '/open-apis/im/v1/files',
+      '--as',
+      'bot',
+      '--file',
+      'file=-',
+      '--data',
+      JSON.stringify({ file_type: 'stream', file_name: name })
+    ],
+    signal,
+    bytes
+  )
+  return z
+    .object({
+      ok: z.literal(true),
+      identity: z.literal('bot'),
+      data: z.object({ file_key: z.string().regex(/^file_[a-zA-Z0-9_-]+$/) })
+    })
+    .parse(reply).data.file_key
 }

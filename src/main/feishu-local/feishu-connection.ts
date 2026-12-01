@@ -1,18 +1,20 @@
-import { acknowledgeFeishuMessage } from './feishu-replies'
+import { feishuConnectionState } from './feishu-connection-state'
+import { drainFeishuConnection } from './feishu-connection-delivery'
+import { FeishuPeopleDirectory } from './feishu-people'
+import { FeishuMessageIngress } from './feishu-message-ingress'
+import { FeishuInteractions } from './feishu-interactions'
+import { listProfiles } from './feishu-cli'
 import { FeishuPairing } from './feishu-pairing'
 import { setTimeout as delay } from 'node:timers/promises'
 import type { FeishuLocalState } from '../../shared/bots/feishu-local'
-import { getStructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { runtimeConversationHost } from '../external-conversations/external-conversation-runtime-host'
-import { drainFeishuOutbox } from './feishu-outbox'
 import type { FeishuMessage } from './feishu-message'
 import { feishuCliTransport } from './feishu-cli-transport'
-import { feishuProblem } from './feishu-cli-status'
+import { feishuProblem, FeishuHostError } from './feishu-cli-status'
 import { FeishuUploadPermissionError } from './feishu-transport'
 import { openFeishuSdk } from './feishu-sdk'
 import type { FeishuTransport } from './feishu-transport'
-import { startFeishuDm } from './feishu-dm-delivery'
 import type { Binding } from './feishu-binding'
 import type { FeishuStore } from './feishu-store-ops'
 
@@ -29,12 +31,29 @@ export class FeishuConnection {
   private retry?: NodeJS.Timeout
   private again = false
   private deliveryRetry: 'retrying' | 'upload-permission' | null = null
+  private cardConsumer?: Promise<void>
+  private readonly directory = new FeishuPeopleDirectory()
+  private readonly ingress: FeishuMessageIngress
+  private readonly interactions: FeishuInteractions
   constructor(
     private readonly runtime: OrcaRuntimeService,
     private readonly inbox: FeishuStore,
     private readonly scope: string,
     readonly binding: Binding
-  ) {}
+  ) {
+    this.ingress = new FeishuMessageIngress(inbox, this.signal, () => {
+      const bot = this.bot()
+      return bot ? bot.members : []
+    })
+    this.interactions = new FeishuInteractions(
+      runtime,
+      inbox,
+      binding,
+      this.signal,
+      () => !this.signal.aborted && Boolean(this.bot()),
+      () => this.wake()
+    )
+  }
 
   private changed(): void {
     this.runtime.notifyBotsChanged({ botIds: [this.binding.bot], kinds: ['settings'] })
@@ -67,6 +86,9 @@ export class FeishuConnection {
         ? Promise.resolve(feishuCliTransport(this.binding.app, this.binding.profile, this.signal))
         : openFeishuSdk(this.binding.app, secret!, this.signal)
     this.consumer = this.listen(this.transport)
+    if (this.binding.profile !== null) {
+      this.cardConsumer = this.interactions.listen(() => this.checkProfile())
+    }
     this.wake()
   }
   watch(): void {
@@ -75,32 +97,36 @@ export class FeishuConnection {
       this.release = this.runtime
         .getExternalConversationSeam()
         ?.watch(runtimeConversationHost(this.runtime), (event) => {
+          if (this.binding.profile !== null) {
+            this.interactions.event(event)
+          }
           if (event.kind === 'turn-ended' && event.conversation.source === 'feishu-local') {
             this.wake()
           }
         })
     }
   }
-  async state(): Promise<FeishuLocalState> {
-    const { account } = this.binding
-    const status =
-      this.phase === 'credentials-required'
-        ? this.phase
-        : (await this.inbox.needsReview(account))
-          ? 'review'
-          : !this.bot()
-            ? 'paused'
-            : this.deliveryRetry && this.phase === 'listening'
-              ? this.deliveryRetry
-              : this.phase
-    return {
-      method: this.binding.profile === null ? 'sdk' : 'cli',
-      ...(this.binding.profile === null ? {} : { profile: this.binding.profile }),
-      appId: this.binding.app,
-      status,
-      ...((status === 'pairing' || status === 'verification-failed') && this.pairing
-        ? { pairingText: this.pairing.text }
-        : {})
+  state(): Promise<FeishuLocalState> {
+    return feishuConnectionState(
+      this.binding,
+      this.inbox,
+      this.phase,
+      this.deliveryRetry,
+      Boolean(this.bot()),
+      this.pairing
+    )
+  }
+  async people(query: string) {
+    if (this.binding.profile === null || !this.binding.owner) {
+      throw new Error('Pair a local CLI connection before looking up members')
+    }
+    await this.checkProfile()
+    return this.directory.search(this.binding.app, query, this.signal)
+  }
+  private async checkProfile(): Promise<void> {
+    const profiles = await listProfiles(this.signal)
+    if (!profiles.some((p) => p.appId === this.binding.app && p.name === this.binding.profile)) {
+      throw new FeishuHostError('profile-changed')
     }
   }
   private bot() {
@@ -115,7 +141,7 @@ export class FeishuConnection {
     this.pairing = undefined
     this.release?.()
     clearTimeout(this.retry)
-    await Promise.allSettled([this.consumer, this.work])
+    await Promise.allSettled([this.consumer, this.cardConsumer, this.work])
   }
   private async listen(transport: Promise<FeishuTransport>): Promise<void> {
     let backoff = 1000
@@ -159,10 +185,13 @@ export class FeishuConnection {
     }
     const b = this.binding
     if (b.owner) {
-      if (b.owner !== m.sender_id || b.chat !== m.chat_id) {
+      if (b.profile !== null) {
+        await this.ingress.receive(b, m)
+      } else if (b.owner === m.sender_id && b.chat === m.chat_id && m.chat_type === 'p2p') {
+        await this.inbox.accept(b, m)
+      } else {
         return
       }
-      await this.inbox.accept(b, m)
       this.wake()
     } else if (m.message_type === 'text' && this.pairing?.matches(m.content)) {
       await this.confirm(api, m, this.pairing)
@@ -211,7 +240,15 @@ export class FeishuConnection {
     }
     this.work = this.transport
       .then((api) => this.drain(api))
-      .then(() => {
+      .then(async () => {
+        if (
+          this.binding.profile !== null &&
+          (await this.inbox.deliveryRetrying(this.binding.account))
+        ) {
+          this.deliveryRetry = 'retrying'
+          this.retryWork()
+          this.changed()
+        }
         if (this.deliveryRetry && !this.retry) {
           this.deliveryRetry = null
           this.changed()
@@ -243,59 +280,24 @@ export class FeishuConnection {
       this.wake()
     }, 15_000).unref()
   }
-  private async drain(api: FeishuTransport): Promise<void> {
-    const b = this.binding
-    let row = await this.inbox.next(b.account)
-    for (let count = 0; row && !this.signal.aborted && count < 32; count++) {
-      const bot = this.bot()
-      if (!bot) {
-        return
-      }
-      const initial = await startFeishuDm(
-        this.runtime,
-        api,
-        this.inbox,
-        b,
-        row,
-        bot.agent,
-        this.signal,
-        () => Boolean(this.bot())
-      )
-      if (!initial || this.signal.aborted) {
-        return
-      }
-      if (initial.outcome === 'refused' && initial.reason === 'delivery_backlog_full') {
-        this.retryWork()
-        break
-      }
-      if (initial.outcome === 'accepted') {
-        await acknowledgeFeishuMessage(api, this.inbox, b, row.mid, this.signal, () =>
-          Boolean(this.bot())
-        )
-      } else {
-        await this.inbox.review(b.account, row.mid)
-        this.changed()
-      }
-      await this.inbox.admitted(b.account, row.mid)
-      row = await this.inbox.next(b.account)
-    }
-    if (row && !this.retry && !this.signal.aborted) {
-      this.again = true
-    }
-    const journal = getStructuredAgentSessionHost()?.deps.store.connectorReplies()
-    if (!journal) {
-      await this.runtime.ensureStructuredAgentSessionHost()
-      this.retryWork()
-      return
-    }
-    await drainFeishuOutbox(
-      api,
-      journal,
-      this.inbox,
-      this.binding,
-      this.signal,
-      () => !this.signal.aborted && Boolean(this.bot()),
-      () => this.changed()
+  private drain(api: FeishuTransport): Promise<void> {
+    return drainFeishuConnection(
+      {
+        runtime: this.runtime,
+        inbox: this.inbox,
+        binding: this.binding,
+        signal: this.signal,
+        bot: () => this.bot(),
+        checkProfile: () => this.checkProfile(),
+        retryWork: () => this.retryWork(),
+        changed: () => this.changed(),
+        repeat: () => {
+          this.again = true
+        },
+        ingress: this.ingress,
+        interactions: this.interactions
+      },
+      api
     )
   }
 }

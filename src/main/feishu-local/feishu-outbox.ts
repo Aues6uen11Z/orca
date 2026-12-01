@@ -1,107 +1,45 @@
+import type { OrcaRuntimeService } from '../runtime/orca-runtime'
+import { readThreadMute } from '../external-conversations/external-conversation-link-writes'
 import type { ConnectorReplyJournal } from '../connector-cloud/connector-reply-outbox'
 import { outcomeSentence } from '../connector-cloud/connector-reply-outcome-sentence'
-import type { JournalConnectorReplyRow } from '../../shared/agent-session/journal/journal-connector-reply'
 import { dmKey, type Binding } from './feishu-binding'
-import type { FeishuTransport } from './feishu-transport'
-import { FeishuReplyTargetGone, FeishuUploadPermissionError } from './feishu-transport'
-import { replyFeishu, finalFeishuMessage } from './feishu-replies'
+import { replyFeishu, uploadFeishuFile } from './feishu-replies'
 import type { FeishuStore } from './feishu-store-ops'
+import type { FeishuCardDelivery } from './feishu-card-delivery'
+import { drainFeishuTextOutbox } from './feishu-text-outbox'
 
-class PostWindowClosed extends Error {}
-class DeliveryPaused extends Error {}
-type Reply = NonNullable<JournalConnectorReplyRow['fill']>
-
-/** Only the delivery named by the native turn's stamps owns the answer. */
+/** The journal owns one answer; the response store follows its latest accepted continuation. */
 export async function drainFeishuOutbox(
-  api: Pick<FeishuTransport, 'reply' | 'upload'>,
-  journal: Pick<ConnectorReplyJournal, 'readOwed' | 'sent'>,
+  journal: ConnectorReplyJournal,
   inbox: FeishuStore,
   b: Binding,
   signal: AbortSignal,
   active: () => boolean,
-  changed: () => void
+  checkProfile: () => Promise<void>,
+  changed: () => void,
+  botName: string,
+  cards: FeishuCardDelivery,
+  runtime?: OrcaRuntimeService
 ): Promise<void> {
-  const chat = b.chat
-  if (!chat) {
+  if (!b.chat) {
     return
   }
-  const conversation = dmKey(b)
-  const post = async (mid: string, fill: Reply, firstPost: number | null) => {
-    let start = firstPost
-    const requireSendWindow = () => {
-      if (!active()) {
-        throw new DeliveryPaused()
-      }
-      const now = Date.now()
-      if (start !== null && (now < start || now - start >= 55 * 60_000)) {
-        throw new PostWindowClosed()
-      }
-    }
-    const reply = async (message: Parameters<typeof replyFeishu>[4], part: 'file' | 'final') => {
-      requireSendWindow()
-      if (start === null) {
-        start = await inbox.postWindowStart(b.account, mid, Date.now())
-        if (start === null) {
-          throw new PostWindowClosed()
-        }
-      }
-      requireSendWindow()
-      await replyFeishu(api, b.account, mid, chat, message, part)
-    }
-    const artifact =
-      fill.outcome === 'answered' || fill.outcome === 'no_answer'
-        ? await inbox.artifact(b.account, mid)
-        : undefined
-    if (artifact?.posted && fill.outcome === 'no_answer') {
-      return
-    }
-    requireSendWindow()
-    if (artifact) {
-      if (!artifact.posted) {
-        let key = artifact.key
-        if (!key) {
-          requireSendWindow()
-          if (!artifact.bytes) {
-            throw new Error('File content is unavailable')
-          }
-          key = await api.upload(artifact.name, artifact.bytes)
-          await inbox.uploaded(b.account, mid, key)
-        }
-        await reply({ type: 'file', content: { file_key: key } }, 'file')
-        await inbox.filePosted(b.account, mid)
-      }
-      if (fill.outcome === 'no_answer') {
-        return
-      }
-    }
-    await reply(
-      finalFeishuMessage(fill.prose || outcomeSentence(fill.outcome, 'Orca', fill.toolsRan)),
-      'final'
+  const threadLeft = (externalId: string, turn: number | undefined) => {
+    const thread =
+      runtime && readThreadMute(runtime.requireStore(), { source: 'feishu-local', externalId })
+    return (
+      typeof thread === 'object' &&
+      thread !== null &&
+      thread.muted &&
+      turn !== undefined &&
+      thread.leaveLine === turn
     )
   }
-  const settle = async (mid: string, fill: Reply) => {
-    const state = await inbox.replyState(b.account, mid)
-    if (state && !state.done) {
-      let review = state.review
-      if (!review && fill.answerDeliveryId === mid && fill.outcome !== 'quiet') {
-        try {
-          await post(mid, fill, state.firstPost)
-        } catch (error) {
-          if (!(error instanceof PostWindowClosed || error instanceof FeishuReplyTargetGone)) {
-            throw error
-          }
-          review = true
-        }
-      }
-      if (await inbox.finishReply(b.account, mid, review)) {
-        changed()
-      }
-    }
-    await journal.sent([{ account: b.account, deliveryId: mid }])
-  }
+  const defaultChat = b.chat
+  cards.name = botName
+  await drainFeishuTextOutbox(inbox, b, active, checkProfile, changed, cards)
+  const handedOff = new Set<string>()
   let after: string | null = null
-  let retry = false
-  let uploadDenied = false
   do {
     const rows = await journal.readOwed(b.account, after, 32)
     for (const row of rows) {
@@ -109,32 +47,123 @@ export async function drainFeishuOutbox(
       if (!active()) {
         return
       }
-      if (
-        !row.fill ||
-        row.account !== b.account ||
-        row.conversation.source !== conversation.source ||
-        row.conversation.externalId !== conversation.externalId
-      ) {
-        continue
-      }
-      try {
-        await settle(row.deliveryId, row.fill)
-      } catch (error) {
-        if (error instanceof DeliveryPaused || !active()) {
+      await cards.attempts.run(`final:${row.deliveryId}`, async () => {
+        const route = await inbox.messageRoute(b.account, row.deliveryId)
+        const chat = route?.chat ?? defaultChat
+        const fill = row.fill
+        if (
+          !fill ||
+          row.account !== b.account ||
+          row.conversation.source !== 'feishu-local' ||
+          (row.conversation.externalId !== dmKey(b).externalId &&
+            !(await inbox.laneRoute(b.account, row.conversation.externalId)))
+        ) {
           return
         }
-        uploadDenied ||= error instanceof FeishuUploadPermissionError
-        retry = true
-      }
+        if (await inbox.pendingChoice(b.account, row.deliveryId)) {
+          return
+        }
+        if (fill.turnItemId && !handedOff.has(fill.answerDeliveryId)) {
+          const siblings = await journal.read(row.sessionId)
+          for (const sibling of siblings) {
+            if (
+              sibling.account === b.account &&
+              sibling.conversation.source === 'feishu-local' &&
+              sibling.conversation.externalId === row.conversation.externalId &&
+              sibling.fill?.answerDeliveryId === fill.answerDeliveryId &&
+              sibling.fill.turnItemId === fill.turnItemId &&
+              sibling.deliveryId !== fill.answerDeliveryId
+            ) {
+              await inbox.updateResponse(
+                b.account,
+                row.conversation.externalId,
+                sibling.deliveryId,
+                chat,
+                {
+                  kind: 'handoff',
+                  from: fill.answerDeliveryId,
+                  turnItemId: fill.turnItemId,
+                  at: Date.now()
+                }
+              )
+            }
+          }
+          handedOff.add(fill.answerDeliveryId)
+        }
+        if (fill.answerDeliveryId !== row.deliveryId) {
+          await journal.sent([{ account: b.account, deliveryId: row.deliveryId }])
+          return
+        }
+        if (fill.answerDeliveryId === row.deliveryId) {
+          await checkProfile()
+          if (!active()) {
+            return
+          }
+          const artifacts = await inbox.artifacts(b.account, row.deliveryId)
+          if (!active()) {
+            return
+          }
+          for (const artifact of artifacts) {
+            if (!['answered', 'quiet'].includes(fill.outcome) || artifact.posted) {
+              continue
+            }
+            const key =
+              artifact.key ?? (await uploadFeishuFile(b.app, artifact.name, artifact.bytes, signal))
+            if (!active()) {
+              return
+            }
+            if (!artifact.key) {
+              await inbox.uploaded(b.account, row.deliveryId, artifact.name, key)
+            }
+            if (!active()) {
+              return
+            }
+            await replyFeishu(
+              b.app,
+              b.account,
+              await inbox.replyMessage(b.account, row.deliveryId),
+              chat,
+              { type: 'file', content: { file_key: key } },
+              artifact.part,
+              signal
+            )
+            await inbox.filePosted(b.account, row.deliveryId, artifact.name)
+          }
+          if (!active()) {
+            return
+          }
+        }
+        const id = await inbox.updateResponse(
+          b.account,
+          row.conversation.externalId,
+          row.deliveryId,
+          chat,
+          {
+            kind: 'final',
+            turnItemId: fill.turnItemId ?? undefined,
+            text: [
+              fill.answerDeliveryId === row.deliveryId && fill.outcome !== 'quiet'
+                ? fill.prose || outcomeSentence(fill.outcome, 'Orca')
+                : '',
+              ...(threadLeft(row.conversation.externalId, fill.turnStartedAt)
+                ? ['已停止跟进本话题；再次 @ 我即可继续。']
+                : [])
+            ]
+              .filter(Boolean)
+              .join('\n\n'),
+            failed: fill.outcome === 'failed',
+            cancelled: fill.outcome === 'cancelled'
+          }
+        )
+        if (!id || !(await cards.publish(id))) {
+          changed()
+          return
+        }
+        await journal.sent([{ account: b.account, deliveryId: row.deliveryId }])
+      })
     }
     if (rows.length < 32) {
       break
     }
   } while (!signal.aborted)
-  if (uploadDenied) {
-    throw new FeishuUploadPermissionError()
-  }
-  if (retry) {
-    throw new Error('Some Feishu replies need another attempt')
-  }
 }

@@ -6,7 +6,7 @@ import { inProcessWorker } from '../worker-threads/in-process-worker.test-fixtur
 import { dmKey, type Binding } from './feishu-binding'
 import type { FeishuTransport } from './feishu-transport'
 import { FeishuReplyTargetGone, FeishuUploadPermissionError } from './feishu-transport'
-import { drainFeishuOutbox } from './feishu-outbox'
+import { drainFeishuDmOutbox } from './feishu-dm-outbox'
 import { feishuStore, type FeishuStore } from './feishu-store-ops'
 
 let client: BotsDbWorkerClient, inbox: FeishuStore, binding: Binding
@@ -61,7 +61,7 @@ async function admit(mid: string, outcome: 'answered' | 'no_answer' | 'failed' =
   })
 }
 const drain = (beforeSettle: (mid: string) => void = () => {}) =>
-  drainFeishuOutbox(
+  drainFeishuDmOutbox(
     api,
     {
       readOwed: async (_, after, limit) =>
@@ -106,7 +106,7 @@ it.each(['upload', 'file reply'])(
     expect(owed).toEqual([])
     expect(changed).toHaveBeenCalledTimes(1)
     expect(await inbox.needsReview(binding.account)).toBe(true)
-    expect(await inbox.artifact(binding.account, 'om_target')).toMatchObject({
+    expect((await inbox.artifacts(binding.account, 'om_target'))[0]).toMatchObject({
       key: 'file_fixture',
       posted: phase === 'upload' ? 0 : 1
     })
@@ -166,9 +166,9 @@ it('opens the first POST window only after the upload succeeds', async () => {
 it('settles an already-confirmed file-only reply after restart even if its window has closed', async () => {
   await admit('om_a', 'no_answer')
   await inbox.stageFile(binding.account, 'om_a', 'one.txt', Buffer.from('a'))
-  await inbox.uploaded(binding.account, 'om_a', 'file_one')
+  await inbox.uploaded(binding.account, 'om_a', 'one.txt', 'file_one')
   await inbox.postWindowStart(binding.account, 'om_a', 1)
-  await inbox.filePosted(binding.account, 'om_a')
+  await inbox.filePosted(binding.account, 'om_a', 'one.txt')
   const send = api.reply
   await drain()
   expect(send).not.toHaveBeenCalled()
@@ -182,10 +182,10 @@ it('retains a failed turn’s file across a transient reply error and clears the
     .mockRejectedValueOnce(new Error('offline'))
     .mockResolvedValueOnce(undefined)
   await expect(drain()).rejects.toThrow('another attempt')
-  expect((await inbox.artifact(binding.account, 'om_a'))?.bytes).toBeInstanceOf(Uint8Array)
+  expect((await inbox.artifacts(binding.account, 'om_a'))[0]?.bytes).toBeInstanceOf(Uint8Array)
   await drain()
   expect(send).toHaveBeenCalledTimes(2)
-  expect(await inbox.artifact(binding.account, 'om_a')).toBeUndefined()
+  expect((await inbox.artifacts(binding.account, 'om_a'))[0]).toBeUndefined()
   await expect(
     inbox.stageFile(binding.account, 'om_a', 'two.txt', Buffer.from('b'))
   ).rejects.toThrow()

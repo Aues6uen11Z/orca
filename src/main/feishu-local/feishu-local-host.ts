@@ -1,3 +1,5 @@
+import { unsealFeishuCredential } from './feishu-credential'
+import { feishuAsker } from '../../shared/bots/feishu-members'
 import { access, open } from 'node:fs/promises'
 import { join, relative, sep } from 'node:path'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
@@ -60,17 +62,8 @@ export class FeishuLocalHost {
       if (this.stopping) {
         return
       }
-      let secret: string | null = null
-      if (b.profile === null) {
-        const sealed = await this.inbox.credential(b.account)
-        try {
-          if (sealed) {
-            secret = getSecretStore().decryptString(Buffer.from(sealed, 'base64'))
-          }
-        } catch {
-          /* Leave an unreadable credential disconnected. */
-        }
-      }
+      const secret =
+        b.profile === null ? unsealFeishuCredential(await this.inbox.credential(b.account)) : null
       if (this.stopping) {
         return
       }
@@ -95,6 +88,14 @@ export class FeishuLocalHost {
       return { status: 'disconnect-failed' }
     }
     return this.active.get(bot)?.state() ?? { status: 'off' }
+  }
+  async members(botId: string, query: string) {
+    await this.opening
+    const connection = this.active.get(botId)
+    if (!connection || this.stopping || this.retiring.has(botId)) {
+      throw new Error('Feishu is not connected')
+    }
+    return connection.people(query)
   }
   async profiles(): Promise<string[]> {
     return (await listProfiles()).map((p) => p.name)
@@ -180,6 +181,19 @@ export class FeishuLocalHost {
     this.retiring.set(bot, removal)
     return removal
   }
+  async isGroupThread(botId: string, external: string): Promise<boolean> {
+    const c = this.active.get(botId)
+    return Boolean(c && (await this.inbox.laneRoute(c.binding.account, external))?.group)
+  }
+  private async mayReply(b: Binding, external: string, mid: string): Promise<boolean> {
+    const route = await this.inbox.messageRoute(b.account, mid)
+    if (route ? route.external !== external : dmKey(b).externalId !== external) {
+      return false
+    }
+    const sender = await this.inbox.sender(b.account, mid)
+    const bot = this.runtime.bots.list().find((entry) => entry.id === b.bot && !entry.paused)
+    return Boolean(bot && feishuAsker(b, bot.members, sender))
+  }
   async stageFile(
     botId: string,
     externalId: string,
@@ -194,13 +208,63 @@ export class FeishuLocalHost {
       this.failedRemovals.has(botId) ||
       !c ||
       !c.binding.owner ||
-      dmKey(c.binding).externalId !== externalId ||
+      (dmKey(c.binding).externalId !== externalId &&
+        !(await this.inbox.laneRoute(c.binding.account, externalId))) ||
       !this.runtime.bots.enabled() ||
       !this.runtime.bots.list().some((b) => b.id === botId && !b.paused)
     ) {
       throw new Error('This Feishu conversation cannot receive files')
     }
+    if (!(await this.mayReply(c.binding, externalId, mid))) {
+      throw new Error('not_this_bots_conversation')
+    }
     await this.inbox.stageFile(c.binding.account, mid, name, bytes)
+  }
+  async reply(
+    botId: string,
+    externalId: string,
+    mid: string,
+    replyId: string,
+    text: string,
+    choices?: string[]
+  ) {
+    const c = this.active.get(botId)
+    if (
+      this.stopping ||
+      this.retiring.has(botId) ||
+      !c?.binding.owner ||
+      c.binding.profile === null ||
+      (dmKey(c.binding).externalId !== externalId &&
+        !(await this.inbox.laneRoute(c.binding.account, externalId))) ||
+      !this.runtime.bots.enabled() ||
+      !this.runtime.bots.list().some((b) => b.id === botId && !b.paused)
+    ) {
+      throw new Error('not_this_bots_conversation')
+    }
+    if (!(await this.mayReply(c.binding, externalId, mid))) {
+      throw new Error('not_this_bots_conversation')
+    }
+    if (choices?.length) {
+      const route = await this.inbox.messageRoute(c.binding.account, mid)
+      await this.inbox.putCard(
+        c.binding.account,
+        `choices:${replyId}`,
+        externalId,
+        mid,
+        route?.chat ?? c.binding.chat!,
+        {
+          kind: 'choices',
+          inline: true,
+          text,
+          options: choices.map((label, i) => ({ id: String(i), label }))
+        }
+      )
+      c.wake()
+      return { status: 'queued' as const }
+    }
+    const result = await this.inbox.queueReply(c.binding.account, mid, replyId, text)
+    c.wake()
+    return result
   }
   repliesFilled(): void {
     for (const c of this.active.values()) {
