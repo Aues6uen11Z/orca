@@ -35,10 +35,11 @@ export function feishuResponseText(data: FeishuCardData): string {
       )
       .map((entry) => entry.text),
     ...(response.native?.messages ?? []).flatMap((entry) => {
+      const trimmed = entry.text.trim()
+      // The journal's final prose concatenates the turn's assistant messages, preamble included.
       if (
-        response.final?.trim() === entry.text.trim() ||
-        (entry === response.native?.messages.at(-1) &&
-          response.final?.startsWith(`${entry.text.trim()}\n\n`))
+        (response.final !== undefined && response.final.trim().includes(trimmed)) ||
+        (entry === response.native?.messages.at(-1) && response.final?.startsWith(`${trimmed}\n\n`))
       ) {
         return []
       }
