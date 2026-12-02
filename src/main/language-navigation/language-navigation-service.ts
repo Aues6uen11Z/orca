@@ -15,6 +15,8 @@ export type LanguageNavigationProvider = {
   args: readonly string[]
   env?: Record<string, string>
   documents: Readonly<Record<string, string>>
+  /** Answers to the server's workspace/configuration requests, by section. */
+  settings?: Readonly<Record<string, Record<string, unknown>>>
   revision?: string
   verifyBeforeSpawn?: () => Promise<void>
 }
@@ -62,7 +64,8 @@ export class LanguageNavigationService {
       input.provider.args,
       input.provider.documents,
       input.provider.env &&
-        createHash('sha256').update(JSON.stringify(input.provider.env)).digest('hex')
+        createHash('sha256').update(JSON.stringify(input.provider.env)).digest('hex'),
+      input.provider.settings
     ])
     const session = this.getSession(key, signature, input)
     const combined = signal

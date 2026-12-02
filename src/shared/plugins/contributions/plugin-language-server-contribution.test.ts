@@ -1,10 +1,17 @@
 import { expect, it } from 'vitest'
 import { pluginLanguageServerContributionSchema } from './plugin-language-server-contribution'
 
-it('admits gopls from the host without allowing another executable or a path override', () => {
+it('admits gopls and pyright-langserver from the host without allowing another executable or a path override', () => {
   const server = { id: 'go', documents: { '.go': 'go' }, commandSource: 'host' }
   expect(
     pluginLanguageServerContributionSchema.safeParse({ ...server, command: 'gopls' }).success
+  ).toBe(true)
+  expect(
+    pluginLanguageServerContributionSchema.safeParse({
+      ...server,
+      command: 'pyright-langserver',
+      args: ['--stdio']
+    }).success
   ).toBe(true)
   expect(
     pluginLanguageServerContributionSchema.safeParse({ ...server, command: 'bash' }).success

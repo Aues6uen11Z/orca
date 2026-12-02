@@ -38,6 +38,13 @@ export const ORCAD_LANGUAGE_PLUGIN_INDEX = `${ORCAD_LANGUAGE_PLUGIN_ROOT}/bundle
 export const ORCAD_TYPESCRIPT_NAVIGATION_PLUGIN_KEY = 'stablyai.typescript-navigation'
 export const ORCAD_GO_NAVIGATION_PLUGIN_KEY = 'stablyai.go-navigation'
 export const ORCAD_GO_PLUGIN_MANIFEST = `${ORCAD_LANGUAGE_PLUGIN_ROOT}/${ORCAD_GO_NAVIGATION_PLUGIN_KEY}/orca-plugin.json`
+export const ORCAD_PYTHON_NAVIGATION_PLUGIN_KEY = 'stablyai.python-navigation'
+export const ORCAD_PYTHON_PLUGIN_MANIFEST = `${ORCAD_LANGUAGE_PLUGIN_ROOT}/${ORCAD_PYTHON_NAVIGATION_PLUGIN_KEY}/orca-plugin.json`
+/** Host language servers ship only a manifest; the executable comes from the workspace host. */
+export const ORCAD_HOST_LANGUAGE_PLUGIN_MANIFESTS = [
+  ORCAD_GO_PLUGIN_MANIFEST,
+  ORCAD_PYTHON_PLUGIN_MANIFEST
+]
 export const ORCAD_TYPESCRIPT_PLUGIN_DIRECTORY = `${ORCAD_LANGUAGE_PLUGIN_ROOT}/${ORCAD_TYPESCRIPT_NAVIGATION_PLUGIN_KEY}`
 
 export const ORCAD_TYPESCRIPT_PLUGIN_COMMON_ARTIFACTS = [

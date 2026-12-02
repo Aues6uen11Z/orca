@@ -7,6 +7,8 @@ export const PLUGIN_LANGUAGE_SERVERS_SINCE = '1.4.277'
 export const PLUGIN_LANGUAGE_SERVER_LIMIT = 8
 
 const since = PLUGIN_LANGUAGE_SERVERS_SINCE
+/** Executables a host-sourced server may run: resolved on PATH, never a path of the manifest's choosing. */
+export const HOST_LANGUAGE_SERVER_COMMANDS: readonly string[] = ['gopls', 'pyright-langserver']
 const MAX_DOCUMENT_MAPPINGS = 32
 
 export const pluginLanguageServerContributionSchema = lazyZodSchema(() =>
@@ -51,7 +53,7 @@ export const pluginLanguageServerContributionSchema = lazyZodSchema(() =>
         .optional()
         .meta(
           pluginFieldDoc(
-            'Resolve the executable inside the plugin, or use gopls from the workspace host PATH.',
+            'Resolve the executable inside the plugin, or run a host language server (gopls, pyright-langserver) from the workspace host PATH.',
             since
           )
         ),
@@ -70,10 +72,14 @@ export const pluginLanguageServerContributionSchema = lazyZodSchema(() =>
           ])
         )
     })
-    .refine((server) => server.commandSource !== 'host' || server.command === 'gopls', {
-      message: 'Host language servers support only gopls',
-      path: ['command']
-    })
+    .refine(
+      (server) =>
+        server.commandSource !== 'host' || HOST_LANGUAGE_SERVER_COMMANDS.includes(server.command),
+      {
+        message: 'Host language servers support only gopls and pyright-langserver',
+        path: ['command']
+      }
+    )
     .meta({
       id: 'LanguageServerContribution',
       description: 'A stdio language server for workspace code navigation.'

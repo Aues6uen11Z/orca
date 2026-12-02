@@ -15,6 +15,7 @@ import { orcadTypescriptServerCommand } from '../../../../src/shared/remote-runt
 import {
   ORCAD_TYPESCRIPT_NAVIGATION_PLUGIN_KEY,
   ORCAD_GO_NAVIGATION_PLUGIN_KEY,
+  ORCAD_PYTHON_NAVIGATION_PLUGIN_KEY,
   ORCAD_TYPESCRIPT_STANDARD_LIBRARIES
 } from '../../../../src/shared/remote-runtime/orcad-distribution/orcad-language-plugin-artifacts.ts'
 import {
@@ -131,18 +132,24 @@ export async function stageBundledLanguagePlugins(
     path: ORCAD_TYPESCRIPT_NAVIGATION_PLUGIN_KEY,
     contentHash: hashPackagedPluginTree(pluginRoot)
   })
-  const goRoot = join(launchRoot, ORCAD_GO_NAVIGATION_PLUGIN_KEY)
-  rmSync(goRoot, { force: true, recursive: true })
-  mkdirSync(goRoot, { recursive: true })
-  copyFileSync(
-    join(root, 'resources/plugins/bundled-sources/go-navigation/orca-plugin.json'),
-    join(goRoot, 'orca-plugin.json')
-  )
-  original.plugins.push({
-    pluginKey: ORCAD_GO_NAVIGATION_PLUGIN_KEY,
-    path: ORCAD_GO_NAVIGATION_PLUGIN_KEY,
-    contentHash: hashPackagedPluginTree(goRoot)
-  })
+  // Host language servers ship a manifest only; the executable comes from the workspace host.
+  for (const [pluginKey, source] of [
+    [ORCAD_GO_NAVIGATION_PLUGIN_KEY, 'go-navigation'],
+    [ORCAD_PYTHON_NAVIGATION_PLUGIN_KEY, 'python-navigation']
+  ]) {
+    const pluginRoot = join(launchRoot, pluginKey)
+    rmSync(pluginRoot, { force: true, recursive: true })
+    mkdirSync(pluginRoot, { recursive: true })
+    copyFileSync(
+      join(root, `resources/plugins/bundled-sources/${source}/orca-plugin.json`),
+      join(pluginRoot, 'orca-plugin.json')
+    )
+    original.plugins.push({
+      pluginKey,
+      path: pluginKey,
+      contentHash: hashPackagedPluginTree(pluginRoot)
+    })
+  }
   writeFileSync(join(launchRoot, 'bundled-plugins.json'), `${JSON.stringify(original, null, 2)}\n`)
 }
 

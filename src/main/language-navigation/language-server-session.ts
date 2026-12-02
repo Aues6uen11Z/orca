@@ -67,7 +67,7 @@ export class LanguageServerSession {
 
   private constructor(
     private readonly root: string,
-    provider: LanguageNavigationServiceQuery['provider'],
+    private readonly provider: LanguageNavigationServiceQuery['provider'],
     onFailure: (error: Error) => void,
     onWatchInvalidated: () => void
   ) {
@@ -260,7 +260,12 @@ export class LanguageServerSession {
         return this.folders
       case 'workspace/configuration': {
         const items = asLanguageServerRecord(params)?.items
-        return Array.isArray(items) ? items.map(() => ({})) : []
+        return Array.isArray(items)
+          ? items.map((item) => {
+              const section = asLanguageServerRecord(item)?.section
+              return typeof section === 'string' ? (this.provider.settings?.[section] ?? {}) : {}
+            })
+          : []
       }
       case 'client/registerCapability':
         return this.watch.register(params).then(() => null)

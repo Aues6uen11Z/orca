@@ -772,6 +772,7 @@
     "languageNavigation": {
       "goplsMissing": "Install gopls on this workspace’s host, then retry code navigation.",
       "goMissing": "Install Go on this workspace’s host, then retry code navigation.",
+      "pyrightMissing": "Install pyright on this workspace’s host (npm i -g pyright), then retry code navigation.",
       "serverUnavailable": "Code navigation could not complete on this workspace’s host. Check its language server and retry."
     }
   },

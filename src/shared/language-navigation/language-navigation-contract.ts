@@ -102,7 +102,9 @@ export const languageNavigationResultSchema = lazyZodSchema(() =>
     }),
     z.strictObject({
       kind: z.literal('unavailable'),
-      reason: z.enum(['gopls-missing', 'go-missing', 'server-unavailable']).optional()
+      reason: z
+        .enum(['gopls-missing', 'go-missing', 'pyright-missing', 'server-unavailable'])
+        .optional()
     })
   ])
 )

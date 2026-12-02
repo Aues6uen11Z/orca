@@ -34,10 +34,15 @@ export function createLanguageNavigationNotices() {
               'editor.languageNavigation.goMissing',
               'Install Go on this workspace’s host, then retry code navigation.'
             )
-          : translate(
-              'editor.languageNavigation.serverUnavailable',
-              'Code navigation could not complete on this workspace’s host. Check its language server and retry.'
-            )
+          : result.reason === 'pyright-missing'
+            ? translate(
+                'editor.languageNavigation.pyrightMissing',
+                'Install pyright on this workspace’s host (npm i -g pyright), then retry code navigation.'
+              )
+            : translate(
+                'editor.languageNavigation.serverUnavailable',
+                'Code navigation could not complete on this workspace’s host. Check its language server and retry.'
+              )
     )
   }
 }

@@ -1,0 +1,21 @@
+{
+  "manifestVersion": 2,
+  "execution": "trusted-worker",
+  "id": "python-navigation",
+  "publisher": "stablyai",
+  "name": "Python Navigation",
+  "version": "0.1.0",
+  "description": "Go to definitions, references and implementations using Pyright on the workspace host.",
+  "engines": { "orca": ">=1.4.277" },
+  "contributes": {
+    "languageServers": [
+      {
+        "id": "python",
+        "documents": { ".py": "python", ".pyi": "python" },
+        "command": "pyright-langserver",
+        "args": ["--stdio"],
+        "commandSource": "host"
+      }
+    ]
+  }
+}
