@@ -31,22 +31,50 @@ import {
   type TraexTurn
 } from './traex-protocol'
 
+// A page's cost is its bytes, not its turn count: one command's output can be megabytes, and a
+// page past the request timeout reads as a chat that cannot open.
+const PAGE_TARGET_BYTES = 8 * 1024 * 1024
+const PAGE_TURNS = { first: 20, min: 1, max: 100 } as const
+
+// The TUI opens a long chat from its newest turns and pages older ones on demand. The journal has
+// no lazy path, so older turns are kept as their prompt and final answer.
+const FULL_DETAIL_BYTES = 64 * 1024 * 1024
+
+function turnBytes(turns: readonly unknown[]): number {
+  return turns.reduce<number>((sum, turn) => sum + Buffer.byteLength(JSON.stringify(turn)), 0)
+}
+
+function nextPageTurns(limit: number, turns: readonly unknown[]): number {
+  const bytes = turnBytes(turns)
+  return bytes === 0
+    ? limit
+    : Math.min(
+        PAGE_TURNS.max,
+        Math.max(PAGE_TURNS.min, Math.floor((limit * PAGE_TARGET_BYTES) / bytes))
+      )
+}
+
+export type TraexHistoryTurn = TraexTurn & { summaryOnly?: true }
+
 export async function readTraexTurns(
   connection: Pick<TraexAppServerConnection, 'request'>,
   threadId: string,
-  check: () => void
-): Promise<TraexTurn[]> {
-  const turns: TraexTurn[] = []
+  check: () => void,
+  options: { view?: 'full' | 'summary'; sortDirection?: 'asc' | 'desc'; maxBytes?: number } = {}
+): Promise<TraexHistoryTurn[]> {
+  const turns: TraexHistoryTurn[] = []
   const cursors = new Set<string>()
   let cursor: string | undefined
+  let limit: number = PAGE_TURNS.first
+  let bytes = 0
   do {
     check()
     const page = await connection
       .request('thread/turns/list', {
         threadId,
-        sortDirection: 'asc',
-        itemsView: 'full',
-        limit: 100,
+        sortDirection: options.sortDirection ?? 'asc',
+        itemsView: options.view ?? 'full',
+        limit,
         ...(cursor ? { cursor } : {})
       })
       .then(traexRecord)
@@ -73,6 +101,8 @@ export async function readTraexTurns(
     if (turns.length > 10_000) {
       throw new Error('TRAE CLI history exceeds the import limit')
     }
+    bytes += turnBytes(page.data)
+    limit = nextPageTurns(limit, page.data)
     cursor = traexText(page.nextCursor)
     if (cursor && cursors.has(cursor)) {
       throw new Error('TRAE CLI repeated a history cursor')
@@ -80,8 +110,22 @@ export async function readTraexTurns(
     if (cursor) {
       cursors.add(cursor)
     }
-  } while (cursor)
+  } while (cursor && bytes < (options.maxBytes ?? Infinity))
   return turns
+}
+
+export async function readTraexThreadHistory(
+  connection: Pick<TraexAppServerConnection, 'request'>,
+  threadId: string,
+  check: () => void
+): Promise<TraexHistoryTurn[]> {
+  const turns = await readTraexTurns(connection, threadId, check, { view: 'summary' })
+  const newest = await readTraexTurns(connection, threadId, check, {
+    sortDirection: 'desc',
+    maxBytes: FULL_DETAIL_BYTES
+  })
+  const full = new Map(newest.map((turn) => [turn.id, turn]))
+  return turns.map((turn) => full.get(turn.id) ?? { ...turn, summaryOnly: true })
 }
 
 export async function catchUpTraexHistory(input: {
@@ -174,6 +218,13 @@ export async function catchUpTraexHistory(input: {
           producer: input.producer,
           ...(represented && clientId ? { representedClientId: clientId } : {})
         })
+        // A turn saved in full must not be rewritten down to its summary once newer history pushes it past the full-detail budget.
+        if (
+          turn.summaryOnly &&
+          mutations.some((mutation) => baseline.items.has(agentJournalItemKey(mutation.identity)))
+        ) {
+          continue
+        }
         for (const mutation of mutations) {
           const key = agentJournalItemKey(mutation.identity)
           const saved = baseline.items.get(key)

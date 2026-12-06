@@ -4,11 +4,12 @@ import { createNewestItemWindow } from '../native-chat/agent-session-journal/his
 import { LEGACY_IMPORT_BLOCK_LIMITS } from '../native-chat/agent-session-journal/history-import/journal-legacy-import'
 import { boundLegacyImportBody } from '../native-chat/agent-session-journal/item-lifecycle/journal-payload-bounds'
 import { runAgentModelCatalogSession } from '../native-chat/agent-model-catalog/agent-model-catalog-probe-runner'
+import { STRUCTURED_AGENT_SESSION_START_WAIT_MS } from '../native-chat/agent-session-wire/delivery/structured-agent-session-send-settlement'
 import type { StructuredAgentSessionAdapter } from '../native-chat/agent-session-wire/providers/structured-agent-session-adapter'
 import type { StructuredAgentRuntimeRegistration } from '../runtime/agent-session/installation/structured-agent-runtime-registration-types'
 import { resolveTraexReadLaunch } from './traex-launch-resolution'
 import { TraexAppServerConnection } from './traex-app-server-connection'
-import { readTraexTurns } from './traex-thread-history'
+import { readTraexThreadHistory } from './traex-thread-history'
 import { projectTraexHistoryTurn } from './traex-history-projection'
 import { traexRecord, traexText } from './traex-protocol'
 import { readTraexChildHistories, traexChildHistoryBlock } from './traex-child-history'
@@ -48,7 +49,7 @@ export function createTraexConversationHistoryImporter(
           'trae'
         )
         const check = () => input.signal?.throwIfAborted()
-        const turns = await readTraexTurns(connection, input.providerSessionId, check)
+        const turns = await readTraexThreadHistory(connection, input.providerSessionId, check)
         const retained = createNewestItemWindow(16 * 1024 * 1024)
         for (const turn of turns) {
           check()
@@ -111,7 +112,8 @@ export function createTraexConversationHistoryImporter(
           sourceEmpty: turns.length === 0
         }
       },
-      { label: 'trae', signal: input.signal, timeoutMs: 30_000 }
+      // A resumed start re-reads this history inside the same wait, so more buys a chat that cannot start.
+      { label: 'trae', signal: input.signal, timeoutMs: STRUCTURED_AGENT_SESSION_START_WAIT_MS }
     )
   }
 }

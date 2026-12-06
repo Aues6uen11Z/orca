@@ -6,7 +6,7 @@ import type { StructuredAgentSessionProviderOpenResult } from '../native-chat/ag
 import { traexPermissionSettings } from './traex-launch-resolution'
 import { readTraexModelCatalog } from './traex-model-catalog'
 import { traexRecord, traexThreadResponseSchema, TraexRequestError } from './traex-protocol'
-import { catchUpTraexHistory, readTraexTurns } from './traex-thread-history'
+import { catchUpTraexHistory, readTraexThreadHistory } from './traex-thread-history'
 import { restoreTraexChildWork } from './traex-child-history'
 import type { TraexSession } from './traex-session'
 import type { StructuredAgentSessionLogger } from '../native-chat/agent-session-wire/host/structured-agent-session-logger'
@@ -151,7 +151,7 @@ export async function openTraexSession(
   }
   session.bindThread(session.threadId)
   if (session.launch.previousThreadId && !supersedesKey) {
-    const turns = await run(readTraexTurns(session.connection, session.threadId, check))
+    const turns = await run(readTraexThreadHistory(session.connection, session.threadId, check))
     await run(
       catchUpTraexHistory({
         connection: session.connection,
