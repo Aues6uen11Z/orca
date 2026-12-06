@@ -892,14 +892,15 @@ module.exports = {
         to: 'MacOS/orca-provider-exec'
       }
     ],
+    // A personal build serves its owner's Apple Silicon Mac; the x64 slice's PTY probe needs Rosetta and times out on CI.
     target: [
       {
         target: 'dmg',
-        arch: ['x64', 'arm64']
+        arch: process.env.ORCA_PERSONAL_BUILD === '1' ? ['arm64'] : ['x64', 'arm64']
       },
       {
         target: 'zip',
-        arch: ['x64', 'arm64']
+        arch: process.env.ORCA_PERSONAL_BUILD === '1' ? ['arm64'] : ['x64', 'arm64']
       }
     ]
   },
