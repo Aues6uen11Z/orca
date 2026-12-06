@@ -37,7 +37,7 @@ gh run download RUN_ID --repo Aues6uen11Z/orca --name personal-orcad-template --
 
 The artifact includes `.personal-source-commit`. Packaging refuses a missing or stale template so a desktop build cannot silently ship without its matching remote runtime.
 
-The same run then builds the signed macOS app: a macOS job downloads the stamped template, imports the self-signed `Orca Personal` identity from the `CSC_LINK`, `CSC_KEY_PASSWORD` and `CSC_NAME` secrets into a temporary keychain, runs `build:personal:mac`, and publishes `personal-<commit>` as the fork's latest GitHub Release with both zips, their blockmaps, `latest-mac.yml` and the arm64 dmg. Only the three newest personal releases are kept.
+The same run then builds the signed macOS app: a macOS job downloads the stamped template, imports the self-signed `Orca Personal` identity from the `CSC_LINK`, `CSC_KEY_PASSWORD` and `CSC_NAME` secrets into a temporary keychain, runs `build:personal:mac`, and publishes `personal-<commit>` as the fork's latest GitHub Release with both zips, their blockmaps, `latest-mac.yml` and the arm64 dmg. Only the three newest personal releases are kept. The app is built for Apple Silicon only; the x64 slice's packaged terminal probe needs Rosetta and does not finish on the CI runner.
 
 ## Update in the app
 
