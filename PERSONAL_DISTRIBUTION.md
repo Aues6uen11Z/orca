@@ -37,6 +37,12 @@ gh run download RUN_ID --repo Aues6uen11Z/orca --name personal-orcad-template --
 
 The artifact includes `.personal-source-commit`. Packaging refuses a missing or stale template so a desktop build cannot silently ship without its matching remote runtime.
 
+The same run then builds the signed macOS app: a macOS job downloads the stamped template, imports the self-signed `Orca Personal` identity from the `CSC_LINK`, `CSC_KEY_PASSWORD` and `CSC_NAME` secrets into a temporary keychain, runs `build:personal:mac`, and publishes `personal-<commit>` as the fork's latest GitHub Release with both zips, their blockmaps, `latest-mac.yml` and the arm64 dmg. Only the three newest personal releases are kept.
+
+## Update in the app
+
+A personal build's version (`2.0.0-personal.<timestamp>.<commit>`) never matches an official release tag, so its updater reads `latest-mac.yml` from the fork's latest Release instead of the official repositories. **Check for Updates** offers the newest CI build, and the install keeps working across rebuilds because every build is signed with the same identity; macOS keeps the Accessibility and Screen Recording grants for that identity. The first install still needs Gatekeeper's right-click Open, since the certificate is self-signed and not notarized.
+
 ## Build macOS
 
 Install dependencies before the first build or after lockfile changes:
