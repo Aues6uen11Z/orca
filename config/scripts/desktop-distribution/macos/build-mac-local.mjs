@@ -53,6 +53,8 @@ if (process.argv[1] && resolve(process.argv[1]) === resolve(import.meta.filename
       '--config',
       'config/electron-builder.config.cjs',
       '--mac',
+      // A local build never publishes; on CI electron-builder would otherwise try without a token.
+      ...(process.argv.includes('--publish') ? [] : ['--publish', 'never']),
       ...process.argv.slice(2)
     ],
     {
