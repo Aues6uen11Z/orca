@@ -1,4 +1,8 @@
 import { app } from 'electron'
+import {
+  isPersonalBuildVersion,
+  releaseUpdateFeedUrl
+} from '../../../shared/updater/personal-update-feed'
 import { fetchNewerReleaseTagsWithReadiness } from './updater-prerelease-feed'
 import { fetchLatestStableReleaseTag } from './updater-latest-stable-release'
 import { holdForDaemonProtocol } from './updater-daemon-protocol-hold'
@@ -58,48 +62,6 @@ export abstract class UpdaterReleaseFeed extends UpdaterInstallExecution {
     return result
   }
 
-  protected suppressMissingManifestPrereleaseFallbackPromiseFailure(message: string): void {
-    if (
-      !this.pendingPrereleaseFallback?.retryLaunched ||
-      this.pendingPrereleaseFallback.fallbackResultHandled
-    ) {
-      return
-    }
-    this.pendingPrereleaseFallback.suppressedFallbackPromiseFailureKey = this.getCheckFailureKey(
-      message,
-      this.pendingPrereleaseFallback.userInitiated
-    )
-  }
-
-  protected shouldSuppressMissingManifestPrereleaseFallbackEvent(
-    message: string,
-    error: unknown
-  ): boolean {
-    if (!this.pendingPrereleaseFallback?.retryLaunched) {
-      return false
-    }
-    const failureKey = this.getCheckFailureKey(
-      message,
-      this.pendingPrereleaseFallback.userInitiated
-    )
-    const primaryEventSuppression = this.pendingPrereleaseFallback.suppressedPrimaryEventFailure
-    if (primaryEventSuppression?.failureKey === failureKey) {
-      const isPrimaryPromisePair = primaryEventSuppression.error === error
-      // After fallback starts, identical messages may be its own errors; message matching alone is unsafe.
-      if (isPrimaryPromisePair || !this.pendingPrereleaseFallback.fallbackCheckingForUpdateSeen) {
-        this.pendingPrereleaseFallback.suppressedPrimaryEventFailure = null
-        this.clearPrereleaseFallbackContextIfSettled()
-        return true
-      }
-    }
-    if (this.pendingPrereleaseFallback.suppressedFallbackEventFailureKey === failureKey) {
-      this.pendingPrereleaseFallback.suppressedFallbackEventFailureKey = null
-      this.clearPrereleaseFallbackContextIfSettled()
-      return true
-    }
-    return false
-  }
-
   protected markMissingManifestPrereleaseFallbackPromiseHandled(message: string): void {
     if (
       !this.pendingPrereleaseFallback?.retryLaunched ||
@@ -120,6 +82,14 @@ export abstract class UpdaterReleaseFeed extends UpdaterInstallExecution {
     // Pin the concrete tag because latest/download can move between check and download; stable checks exclude prereleases.
     const currentVersion = app.getVersion()
     const team = this.getTeamUpdatePolicy?.()
+    if (isPersonalBuildVersion(currentVersion)) {
+      const url = releaseUpdateFeedUrl(currentVersion)
+      console.info(`[updater] personal release feed pinned: current=${currentVersion} → ${url}`)
+      this.clearPrereleaseFallbackContext()
+      this.clearPublishingWindowLastGoodCheck()
+      this.pinTeamApprovedReleaseFeed(url, team, [])
+      return 'ready'
+    }
     const { isPerfCheck, includePrerelease, delayDays, minimumVersion } = releaseSelectionPolicy({
       team,
       variant,

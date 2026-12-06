@@ -51,6 +51,9 @@ jobs:
     needs: stamp
     runs-on: macos-15
     timeout-minutes: 60
+    permissions:
+      actions: read
+      contents: write
     env:
       NODE_OPTIONS: --max-old-space-size=4096
       CSC_NAME: ${{ secrets.CSC_NAME }}
@@ -117,6 +120,21 @@ jobs:
         run: |
           codesign --verify --deep --strict dist/mac-arm64/Orca.app
           codesign -d -r- "dist/mac-arm64/Orca.app/Contents/Resources/Orca Computer Use.app" 2>&1 | grep designated
+
+      # The in-app updater of a personal build reads latest-mac.yml from the fork's latest release.
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="personal-${GITHUB_SHA:0:12}"
+          version=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' dist/mac-arm64/Orca.app/Contents/Info.plist)
+          gh release create "$tag" dist/*-arm64-mac.zip dist/*-arm64-mac.zip.blockmap dist/latest-mac.yml dist/orca-macos-arm64.dmg \
+            --title "Orca $version" --notes "Personal build of ${GITHUB_SHA}." --latest
+          for old in $(gh release list --limit 50 --json tagName,createdAt \
+            --jq '[.[] | select(.tagName | startswith("personal-"))] | sort_by(.createdAt) | reverse | .[3:] | .[].tagName'); do
+            gh release delete "$old" --yes --cleanup-tag
+          done
 
       - uses: actions/upload-artifact@v7
         with:

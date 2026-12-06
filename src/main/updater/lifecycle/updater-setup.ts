@@ -1,4 +1,5 @@
 import { app, powerMonitor } from 'electron'
+import { releaseUpdateFeedUrl } from '../../../shared/updater/personal-update-feed'
 import type { BrowserWindow } from 'electron'
 import type { ReleaseBuild, ReleaseChannel } from '../../../shared/updater/release-channel'
 import type { ReleaseBuildListOptions } from '../releases/updater-release-build-cache'
@@ -203,9 +204,7 @@ export class UpdaterSetup extends UpdaterDownloadInstall {
 
     // Security: never re-add a verifyUpdateCodeSignature override — a no-op disables electron-updater's built-in Authenticode check and accepts any installer.
     if (this.activeUpdateSource === 'release') {
-      autoUpdater.setFeedURL(
-        getGenericUpdateFeedOptions('https://github.com/stablyai/orca/releases/latest/download')
-      )
+      autoUpdater.setFeedURL(getGenericUpdateFeedOptions(releaseUpdateFeedUrl(app.getVersion())))
     }
     if (this.autoUpdaterInitialized) {
       return
