@@ -46,6 +46,20 @@ export const ORCAD_HOST_LANGUAGE_PLUGIN_MANIFESTS = [
   ORCAD_PYTHON_PLUGIN_MANIFEST
 ]
 export const ORCAD_TYPESCRIPT_PLUGIN_DIRECTORY = `${ORCAD_LANGUAGE_PLUGIN_ROOT}/${ORCAD_TYPESCRIPT_NAVIGATION_PLUGIN_KEY}`
+export const ORCAD_TYPESCRIPT_PLUGIN_MANIFEST = `${ORCAD_TYPESCRIPT_PLUGIN_DIRECTORY}/orca-plugin.json`
+
+export function orcadTypescriptServerCommand(target: string): string {
+  return target === 'win32' || target.startsWith('win32-') ? 'bin/tsc.exe' : 'bin/tsc'
+}
+
+/** The plugin index, and the TypeScript plugin's manifest and server command, which is named per build target. */
+export function orcadLanguagePluginTargetArtifacts(target: string): string[] {
+  return [
+    ORCAD_LANGUAGE_PLUGIN_INDEX,
+    ORCAD_TYPESCRIPT_PLUGIN_MANIFEST,
+    `${ORCAD_TYPESCRIPT_PLUGIN_DIRECTORY}/${orcadTypescriptServerCommand(target)}`
+  ]
+}
 
 export const ORCAD_TYPESCRIPT_PLUGIN_COMMON_ARTIFACTS = [
   `${ORCAD_TYPESCRIPT_PLUGIN_DIRECTORY}/LICENSE`,

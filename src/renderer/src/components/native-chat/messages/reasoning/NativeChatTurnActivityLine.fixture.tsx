@@ -9,7 +9,7 @@ function QueueActivity({ text, stopping = false }: { text: string; stopping?: bo
       style={nativeChatAppearanceStyle({})}
     >
       <NativeChatTurnActivityLine
-        line={{ thinking: true, stopping, activityText: text, reasoning: null }}
+        line={{ thinking: true, stopping, activityText: text, reasoning: null, waitingFor: null }}
       />
     </div>
   )

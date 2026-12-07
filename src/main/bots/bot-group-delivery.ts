@@ -7,7 +7,7 @@ import {
   type BotGroupTurn
 } from '../../shared/bots/bot-group'
 import { botGroupAudience } from '../../shared/bots/bot-group-mentions'
-import { BOT_GROUP_THREAD_TITLE_MAX_LENGTH } from '../../shared/bots/bot-group-schema'
+import { cutBotGroupThreadTitle } from '../../shared/bots/bot-group-schema'
 import { stripSentImagePromptMarkers } from '../../shared/native-chat/transcript/images/native-chat-sent-image-prompt-markers'
 import { runKeyedSerializedOperation } from '../../shared/concurrency/keyed-serialized-operations'
 import { sendAgentTurn } from '../runtime/orchestration/turn-delivery/send-agent-turn'
@@ -19,7 +19,7 @@ import {
 import { hasAttachmentStoreReference } from './bot-attachment-images'
 import { admitBotGroupMessageAttachments, botGroupMessageSummary } from './bot-group-attachments'
 import { requireStructuredHost } from './bot-chat-session'
-import { assertBotRunWanted, type BotRunFields } from './bot-run-message-body'
+import { assertBotRunWanted, botRunAdmission, type BotRunFields } from './bot-run-message-body'
 import { requireGroupBots } from './bot-group-membership'
 import type { BotGroupRuntime } from './bot-group-runtime'
 import { settleDeadGroupMailTurns } from './bot-group-dead-mail-turns'
@@ -139,7 +139,7 @@ function titleThread(groups: BotGroupRuntime, threadId: string, message: BotGrou
   if (group.threads?.find((thread) => thread.id === threadId)?.title) {
     return
   }
-  const title = botGroupMessageSummary(message).slice(0, BOT_GROUP_THREAD_TITLE_MAX_LENGTH)
+  const title = cutBotGroupThreadTitle(botGroupMessageSummary(message))
   const titled = {
     ...group,
     threads: group.threads?.map((thread) =>
@@ -242,9 +242,8 @@ export async function deliverTurn(
     beforeRun()
     // A hand-off serves the person's post it continues, whose words and images it carries.
     const original =
-      (message.mentioned && message.rootRequestId
-        ? groups.store.message(message.rootRequestId)
-        : null) ?? message
+      (message.mentioned && message.rootRequestId && groups.store.message(message.rootRequestId)) ||
+      message
     const body = botGroupTurnBody({
       message,
       original,
@@ -265,7 +264,8 @@ export async function deliverTurn(
           .runtimeFence,
         delivery: 'queue',
         personsMessage: true,
-        beforeRun
+        beforeRun,
+        ...botRunAdmission(run, beforeRun, turn.sessionId, turn.operationId, body)
       }
     })
     if (outcome.kind === 'refused') {
@@ -309,7 +309,7 @@ export function readBotGroup(
   return {
     group,
     // Saved replies feed later posts' context only; the room renders each turn from its chat.
-    messages: presentPageAnswers(messages).map((message) => ({
+    messages: presentPageAnswers(messages).map(({ mailFollowUp: _mailFollowUp, ...message }) => ({
       ...message,
       turns: message.turns.map(({ reply: _reply, ...turn }) => turn)
     })),

@@ -26,12 +26,14 @@ export const BOT_FEISHU_LOCAL_METHODS = [
   defineMethod({
     name: 'bots.feishuLocal.members',
     permission: 'accounts-admin',
+    share: 'not-shared',
     params: FeishuLocalMembers,
     handler: ({ botId, query }, context) => host(context).members(botId, query)
   }),
   defineMethod({
     name: 'bots.feishuLocal.stageFile',
     permission: 'workspace',
+    share: 'not-shared',
     params: FeishuGeneratedFile,
     handler: async ({ sessionId, name, base64 }, context) => {
       const caller = sessionCallerOf(context.orchestrationCaller)?.sessionId
@@ -63,18 +65,21 @@ export const BOT_FEISHU_LOCAL_METHODS = [
   defineMethod({
     name: 'bots.feishuLocal.state',
     permission: 'accounts-admin',
+    share: 'not-shared',
     params: FeishuLocalBot,
     handler: ({ botId }, context) => ownerHost(context).state(botId)
   }),
   defineMethod({
     name: 'bots.feishuLocal.register',
     permission: 'accounts-admin',
+    share: 'not-shared',
     params: FeishuLocalBot,
     handler: ({ botId }, context) => ownerHost(context).register(botId)
   }),
   defineMethod({
     name: 'bots.feishuLocal.registerWait',
     permission: 'accounts-admin',
+    share: 'not-shared',
     params: FeishuLocalBot,
     handler: async ({ botId }, context) => {
       await ownerHost(context).registerWait(botId)
@@ -84,12 +89,14 @@ export const BOT_FEISHU_LOCAL_METHODS = [
   defineMethod({
     name: 'bots.feishuLocal.registerCancel',
     permission: 'accounts-admin',
+    share: 'not-shared',
     params: FeishuLocalBot,
     handler: async ({ botId }, context) => ownerHost(context).registerCancel(botId)
   }),
   defineMethod({
     name: 'bots.feishuLocal.connect',
     permission: 'accounts-admin',
+    share: 'not-shared',
     params: FeishuLocalConnect,
     handler: async ({ botId, ...setup }, context) => {
       await ownerHost(context).connect(botId, setup)
@@ -99,6 +106,7 @@ export const BOT_FEISHU_LOCAL_METHODS = [
   defineMethod({
     name: 'bots.feishuLocal.remove',
     permission: 'accounts-admin',
+    share: 'not-shared',
     params: FeishuLocalBot,
     handler: async ({ botId }, context) => {
       await ownerHost(context).remove(botId)

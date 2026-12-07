@@ -52,7 +52,8 @@ export const STRUCTURED_AGENT_SESSION_COMPACT_COMMAND = 'compact'
 
 export function structuredAgentSessionCommandBody(
   command: AgentSessionConversationCommand,
-  instructions?: string
+  instructions?: string,
+  idle?: true
 ): AgentJournalMessageItem {
   return {
     kind: 'message',
@@ -68,7 +69,8 @@ export function structuredAgentSessionCommandBody(
     ],
     command: {
       name: command,
-      ...(instructions ? { instructions } : {})
+      ...(instructions ? { instructions } : {}),
+      ...(idle ? { idle } : {})
     }
   }
 }
@@ -130,7 +132,7 @@ export async function structuredAgentSessionCommandWasStopped(
   const { itemId } = structuredAgentSessionCommandTurn(turnId.slice('compact:'.length))
   let stopped = false
   await journal.reads.visitItems(
-    { kinds: ['status'] },
+    { kinds: ['status'], outputs: 'preview' },
     (noteId, _sequence, _body, { turnScope }) => {
       stopped ||=
         turnScope?.kind === 'turn' &&
@@ -188,7 +190,13 @@ export async function handOverStructuredAgentSessionCommand(
   const instructions = body.command?.instructions
   let admission: AgentSessionCommandAdmission
   try {
-    const run = { clientMessageId, ...turn, running, ...(instructions ? { instructions } : {}) }
+    const run = {
+      clientMessageId,
+      ...turn,
+      running,
+      ...(instructions ? { instructions } : {}),
+      ...(body.command?.idle ? { idle: true as const } : {})
+    }
     admission =
       command === 'recap'
         ? await ctx.adapter.recap!({ sessionId: ctx.sessionId, fence: ctx.fence, command: run })

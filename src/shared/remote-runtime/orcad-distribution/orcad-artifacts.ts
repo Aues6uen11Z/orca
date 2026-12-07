@@ -1,16 +1,11 @@
 import {
-  ORCAD_LANGUAGE_PLUGIN_INDEX,
   ORCAD_HOST_LANGUAGE_PLUGIN_MANIFESTS,
   ORCAD_TYPESCRIPT_PLUGIN_COMMON_ARTIFACTS,
-  ORCAD_TYPESCRIPT_PLUGIN_DIRECTORY
+  orcadLanguagePluginTargetArtifacts
 } from './orcad-language-plugin-artifacts.ts'
 
 /** Build, hash and install probe share this manifest; order determines the hash. Keep erasable-only TypeScript:
  * Node build scripts import via type stripping, which rejects enums, namespaces and parameter properties. */
-export function orcadTypescriptServerCommand(target: string): string {
-  return isWindowsTarget(target) ? 'bin/tsc.exe' : 'bin/tsc'
-}
-
 // Bun-era slots only: kept so a client can still launch one for rollback (design D7.1 R5).
 export const ORCAD_BUN_RUNTIME_FILENAME = 'bun-runtime'
 export const ORCAD_WINDOWS_BUN_RUNTIME_FILENAME = 'bun-runtime.exe'
@@ -27,7 +22,9 @@ export const ORCAD_PROVIDER_EXEC_SLOT_FILE = 'provider-exec/orca-provider-exec'
 
 /** Files every install path must mark executable; SFTP and plain copies drop the mode. */
 export function isOrcadExecutableArtifact(filename: string): boolean {
-  return /(?:^|\/)(?:rg|spawn-helper|orca-provider-exec|journal-file-lock|tsc)$/.test(filename)
+  return /(?:^|\/)(?:orcad|rg|spawn-helper|orca-provider-exec|journal-file-lock|orca-terminal-host|orca-sidecar|tsc)$/.test(
+    filename
+  )
 }
 
 export function orcadBunRuntimeFilename(target: string): string {
@@ -176,7 +173,7 @@ export function orcadTemplatePackagedRipgrep(
   if (
     reference !== true ||
     (schemaVersion === 4 && target.startsWith('darwin-')) ||
-    (schemaVersion !== 4 && schemaVersion !== 5)
+    (schemaVersion !== 4 && schemaVersion !== 5 && schemaVersion !== 6)
   ) {
     throw new Error(`Invalid packaged ripgrep reference for ${target}`)
   }
@@ -273,12 +270,14 @@ export const ORCAD_ARTIFACTS: readonly string[] = [
   'bots-db-worker-entry.js',
   // Codex launch trust grants edit configs and the ownership ledger in this worker thread.
   'codex-project-trust-worker-entry.js',
+  'codex-history-disk-usage-worker-entry.js',
+  'codex-account-copies-worker-entry.js',
+  'codex-rollout-history-references-worker-entry.js',
   // Orchestration read queries (connector worker activity) run in this worker thread, off the event loop.
   'orchestration-reader-entry.js',
   ORCAD_PORT_SCAN_COMMAND_WORKER_ENTRY,
-  // Forked so transcript parsing stays off the server's event loop.
+  // Forked so transcript parsing and session search stay off the server's event loop.
   ORCAD_SESSION_SCANNER_SERVICE_ENTRY,
-  // Session search queries run in a worker thread, also off the event loop.
   ORCAD_SESSION_SEARCH_WORKER_ENTRY,
   // Account worker threads keep CLI probes and Claude setup off the event loop.
   'worker-thread-child-process-entry.js',
@@ -287,6 +286,7 @@ export const ORCAD_ARTIFACTS: readonly string[] = [
   'claude-conversation-fork-worker-entry.js',
   // Stats & Usage scans this host's agent transcripts in a worker thread, off the event loop.
   'usage-scan-worker-entry.js',
+  'workspace-space-scan-worker-entry.js',
   // Dictation loads the recognizer named by orca serve (#31174).
   'stt-worker.js',
   // Reads a Drive PDF's text off the event loop for `orca drive read`.
@@ -367,9 +367,7 @@ export function orcadArtifactFilenames(
     ...ORCAD_ARTIFACTS,
     ...orcadNodePtyNativeArtifacts(target),
     orcadRipgrepArtifact(target),
-    ORCAD_LANGUAGE_PLUGIN_INDEX,
-    `${ORCAD_TYPESCRIPT_PLUGIN_DIRECTORY}/orca-plugin.json`,
-    `${ORCAD_TYPESCRIPT_PLUGIN_DIRECTORY}/${orcadTypescriptServerCommand(target)}`,
+    ...orcadLanguagePluginTargetArtifacts(target),
     ...platformFiles,
     ...mobileWebAssets
   ]

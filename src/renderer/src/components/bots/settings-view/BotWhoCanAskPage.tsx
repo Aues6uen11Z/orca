@@ -10,9 +10,6 @@ import { BotWhoCanAskList, type BotWhoCanAskService } from '../BotWhoCanAskList'
 import { useGitHubCard } from '../github/BotGitHubCard'
 import { useLinearCard } from '../linear/BotLinearCard'
 import { useSlackWhoCanAsk } from '../slack/use-slack-who-can-ask'
-import { LOCAL_EXECUTION_HOST_ID } from '../../../../../shared/execution-host/execution-host'
-import { BotPairedServersWhoCanAsk } from './BotPairedServersWhoCanAsk'
-import { pairedServerAsksOn } from '../paired-server-asks-on'
 
 type PeopleEntry = Extract<
   BotConnectorEntry,
@@ -95,18 +92,8 @@ export function BotWhoCanAskPage({ bot }: { bot: Bot }): React.JSX.Element {
     (entry): entry is Exclude<PeopleEntry, { kind: 'feishu-local' }> =>
       entry.kind === 'slack' || entry.kind === 'linear' || entry.kind === 'github'
   )
-  // Paired servers ask agents on this computer once it takes their asks: listed even with no connector.
-  const pairedServers =
-    bot.hostId === LOCAL_EXECUTION_HOST_ID && pairedServerAsksOn() ? (
-      <BotPairedServersWhoCanAsk bot={bot} />
-    ) : null
   if (entries.length === 0 && !feishu) {
-    return (
-      <>
-        <BotNoConnectors bot={bot} />
-        {pairedServers}
-      </>
-    )
+    return <BotNoConnectors bot={bot} />
   }
   return (
     <>
@@ -128,7 +115,6 @@ export function BotWhoCanAskPage({ bot }: { bot: Bot }): React.JSX.Element {
             )
         }
       })}
-      {pairedServers}
     </>
   )
 }

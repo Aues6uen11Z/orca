@@ -143,6 +143,8 @@ export class ExternalConversationSeam {
     )
   }
 
+  linkForSession = (sessionId: string) => findLinkForSession(this.deps.store, sessionId)?.link
+
   private turnFacts(chats: ConversationChatHost | undefined) {
     return chatTurnFacts(chats, this.deps.store, (id) => this.chatDeliveries.pending(id))
   }
@@ -335,7 +337,7 @@ export class ExternalConversationSeam {
     signal: AbortSignal
   ): Promise<Delivery> {
     const chat = link.bot
-      ? await botChatFor(this.deps.store, host.bots, key, link.bot)
+      ? await botChatFor(this.deps.store, host.bots, key, link.bot, message)
       : linkedChat(workspace.worktreeId, link)
     return 'outcome' in chat
       ? chat

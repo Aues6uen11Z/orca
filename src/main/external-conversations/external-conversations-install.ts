@@ -49,6 +49,8 @@ import {
   CONNECTOR_CLOUD_PROMPTS_AUDIENCE_FEATURE,
   type ConnectorCloudFeature
 } from '../../shared/connector-cloud-features'
+import { ownsHostReadMarks } from '../bots/team-share/teammate-rules'
+import type { RpcCallerScope } from '../runtime/rpc/callers/rpc-caller-scope'
 
 type ExternalConversationRuntime = {
   feishuLocal?: { repliesFilled(): void } | null
@@ -86,8 +88,8 @@ export function installExternalConversations(
   current(): ExternalConversationSeam | null
   /** Posts the owner's Orca-typed messages to their bot chats' Slack threads; lives with the seam. */
   slackMirror(): SlackMirror | null
-  /** A bot thread in this chat is no longer new, on every client. */
-  threadSeen(sessionId: string): void
+  /** A bot thread in this chat is no longer new, on every client; a teammate's read leaves it (rule 6). */
+  threadSeen(sessionId: string, reader: RpcCallerScope | undefined): void
 } {
   if (!store) {
     return { current: () => null, slackMirror: () => null, threadSeen: () => {} }
@@ -221,8 +223,8 @@ export function installExternalConversations(
   return {
     current,
     slackMirror: () => (current(), mirror),
-    threadSeen: (sessionId) => {
-      if (markThreadSeen(store, sessionId)) {
+    threadSeen: (sessionId, reader) => {
+      if (ownsHostReadMarks(reader) && markThreadSeen(store, sessionId)) {
         runtime.onConversationLinked?.()
       }
     }
@@ -236,10 +238,8 @@ function connectorReplyOutbox(
   signal: AbortSignal
 ): { fill: ConversationReplyFill; admitted: (sessionId: string) => void } {
   const journal = () => getStructuredAgentSessionHost()?.deps.store.connectorReplies() ?? null
-  const filled = () => {
-    runtime.getConnectorCloud?.()?.repliesFilled()
-    runtime.feishuLocal?.repliesFilled()
-  }
+  const filled = () =>
+    [runtime.getConnectorCloud?.(), runtime.feishuLocal].forEach((cloud) => cloud?.repliesFilled())
   const usageLimitDisposition = async (sessionId: string, turnItemId: string) =>
     getStructuredAgentSessionHost()?.usageLimitContinue.disposition(sessionId, turnItemId)
   const { retry, settleWith } = liveEmptyTurnRetry(journal, getStructuredAgentSessionHost, signal)

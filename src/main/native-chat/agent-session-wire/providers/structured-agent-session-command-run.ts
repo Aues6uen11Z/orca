@@ -10,6 +10,8 @@ export type StructuredAgentSessionCommandRun = {
   running: AgentJournalTurnItem
   /** Only agents declaring `compactInstructions` receive this. */
   instructions?: string
+  /** Orca compacts an idle chat on its own. */
+  idle?: true
 }
 
 export type StructuredAgentSessionCommandInput = {
