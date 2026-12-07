@@ -10,7 +10,6 @@ import {
 } from './updater-state'
 import { UpdaterCheckFailure } from './updater-check-failure'
 import { getDelayedUpdateWakeDelayMs } from '../releases/updater-release-delay'
-import { isPersonalBuildVersion } from '../../../shared/updater/release-channel'
 
 export abstract class UpdaterScheduling extends UpdaterCheckFailure {
   protected getAutomaticRetryInterval(): number {
@@ -84,10 +83,6 @@ export abstract class UpdaterScheduling extends UpdaterCheckFailure {
       return false
     }
     if (!app.isPackaged) {
-      this.sendStatus({ state: 'not-available' })
-      return false
-    }
-    if (isPersonalBuildVersion(app.getVersion())) {
       this.sendStatus({ state: 'not-available' })
       return false
     }
