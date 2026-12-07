@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { botTarget } from '@/lib/bot-hosts'
 import { openOwnedHttpLink } from '@/lib/browser/navigation/http-link-routing'
 import { BotAppBrandLogo } from '../apps/BotAppBrandLogo'
@@ -30,40 +30,78 @@ export function BotFeishuSetup({
   const [error, setError] = useState(false)
   const target = botTarget(bot)
   const off = state?.status === 'off'
+  // A bots list refresh replaces `bot` while the QR waits; only closing the dialog abandons it.
+  const shown = useRef({ bot, qr })
+  useEffect(() => {
+    shown.current = { bot, qr }
+  })
   useEffect(
     () => () => {
-      if (qr) {
-        void feishuCall(bot, 'registerCancel', {}).catch(() => {})
+      if (shown.current.qr) {
+        void feishuCall(shown.current.bot, 'registerCancel', {}).catch(() => {})
       }
     },
-    [bot, qr]
+    []
   )
+  // The app did connect, whatever an earlier try reported.
+  useEffect(() => {
+    if (state?.status === 'listening' || state?.status === 'pairing') {
+      setError(false)
+    }
+  }, [state?.status])
+  // The try in charge: one abandoned for another reports nothing, so its late failure is no error.
+  const attempt = useRef(0)
+  const abandonQr = (): void => {
+    attempt.current += 1
+    if (qr) {
+      setQr(null)
+      void feishuCall(bot, 'registerCancel', { botId: bot.id }).catch(() => {})
+    }
+  }
   const register = async (): Promise<void> => {
+    const mine = ++attempt.current
     setBusy(true)
     setError(false)
     try {
-      setQr(await feishuCall<FeishuAppQr>(bot, 'register', { botId: bot.id }))
+      const code = await feishuCall<FeishuAppQr>(bot, 'register', { botId: bot.id })
+      if (mine !== attempt.current) {
+        void feishuCall(bot, 'registerCancel', { botId: bot.id }).catch(() => {})
+        return
+      }
+      setQr(code)
       setBusy(false)
       await feishuCall(bot, 'registerWait', { botId: bot.id })
-      setQr(null)
     } catch {
+      if (mine === attempt.current) {
+        setError(true)
+      }
+    }
+    if (mine === attempt.current) {
       setQr(null)
-      setError(true)
       setBusy(false)
     }
   }
   const connect = async (): Promise<void> => {
+    const mine = attempt.current + 1
+    abandonQr()
     setBusy(true)
     setError(false)
     try {
       await feishuCall(bot, 'connect', { botId: bot.id, appId: appId.trim(), appSecret: secret })
-      setSecret('')
+      if (mine === attempt.current) {
+        setSecret('')
+      }
     } catch {
-      setError(true)
+      if (mine === attempt.current) {
+        setError(true)
+      }
     }
-    setBusy(false)
+    if (mine === attempt.current) {
+      setBusy(false)
+    }
   }
   const disconnect = async (): Promise<void> => {
+    attempt.current += 1
     setBusy(true)
     setError(false)
     try {
@@ -198,6 +236,7 @@ export function BotFeishuSetup({
               variant="link"
               className="justify-self-start"
               onClick={() => {
+                abandonQr()
                 setManual(true)
                 setError(false)
               }}
