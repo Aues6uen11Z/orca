@@ -11,7 +11,7 @@ import type { FeishuMessage } from './feishu-message'
 import type { Binding } from './feishu-binding'
 import type { FeishuStore } from './feishu-store-ops'
 import { cardData } from './feishu-card-data'
-import { replyFeishu } from './feishu-replies'
+import { feishuMarkdown, replyFeishu } from './feishu-replies'
 import type { FeishuTransport } from './feishu-transport'
 
 const COMMAND = /^\/(model|status)(?:\s+([\s\S]*))?$/i
@@ -64,7 +64,7 @@ export class FeishuCommands {
       b.account,
       m.message_id,
       chat,
-      { type: 'post', content: { zh_cn: { title: '', content: [[{ tag: 'md', text: reply }]] } } },
+      feishuMarkdown(reply),
       `command:${m.message_id}`
     )
     return true

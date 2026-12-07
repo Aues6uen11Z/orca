@@ -1,8 +1,8 @@
 import type { BotMember } from '../../shared/bot-types'
 import { feishuAsker } from '../../shared/bots/feishu-members'
-import { z } from 'zod'
 import type { FeishuMessage } from './feishu-message'
 import { dmKey, type Binding } from './feishu-binding'
+import { feishuBot } from './feishu-people'
 import type { FeishuStore } from './feishu-store-ops'
 import type { FeishuTransport } from './feishu-transport'
 import { threadKey } from './feishu-route-key'
@@ -21,11 +21,7 @@ export class FeishuMessageIngress {
   ) {}
   async displayName(): Promise<string> {
     if (!this.botName) {
-      const { open_id, app_name } = z
-        .object({
-          bot: z.object({ open_id: z.string(), app_name: z.string().trim().min(1) })
-        })
-        .parse(await (await this.api()).request('GET', '/open-apis/bot/v3/info')).bot
+      const { open_id, app_name } = await feishuBot(await this.api())
       this.botOpenId = open_id
       this.botName = app_name
     }

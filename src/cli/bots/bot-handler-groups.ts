@@ -158,5 +158,10 @@ export const BOT_HANDLER_GROUPS: HandlerGroup[] = [
       'slack attach'
     ],
     load: async () => (await import('../slack/slack.js')).SLACK_HANDLERS
+  },
+  {
+    name: 'feishu',
+    keys: ['feishu post', 'feishu chats'],
+    load: async () => (await import('../feishu/feishu.js')).FEISHU_HANDLERS
   }
 ]

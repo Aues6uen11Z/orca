@@ -1,5 +1,12 @@
 /** State exposed to the bot owner's setup dialog. App credentials stay on the bot's host. */
 export type FeishuSetup = { appId: string; appSecret: string }
+/** Where `orca feishu post` sends: `feishu:<chat id or group name>`, or `feishu:me` for the owner's private chat. */
+export const FEISHU_POST_REF = 'feishu:'
+/** What `orca feishu chats` shows: the bot's own Feishu app and the groups it is in. */
+export type FeishuPlaces = {
+  bot: { name: string; appId: string }
+  chats: { chat_id: string; name: string }[]
+}
 export type FeishuLocalState = {
   status:
     | 'off'

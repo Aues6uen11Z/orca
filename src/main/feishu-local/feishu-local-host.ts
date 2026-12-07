@@ -1,5 +1,5 @@
 import { sealFeishuCredential, unsealFeishuCredential } from './feishu-credential'
-import { feishuAsker } from '../../shared/bots/feishu-members'
+import { feishuReplyAllowed } from './feishu-control-access'
 import { access, open } from 'node:fs/promises'
 import { join, relative, sep } from 'node:path'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
@@ -8,6 +8,7 @@ import { dmKey, type Binding } from './feishu-binding'
 import { feishuStore, type FeishuStore } from './feishu-store-ops'
 import { errnoCodeOrUnknown } from '../../shared/errors/errno-code'
 import { FeishuConnection } from './feishu-connection'
+import { FeishuPostRefused } from './feishu-post'
 import { FeishuAppRegistrations, type FeishuAppQr } from './feishu-app-registration'
 
 export class FeishuLocalHost {
@@ -188,14 +189,8 @@ export class FeishuLocalHost {
     const c = this.active.get(botId)
     return Boolean(c && (await this.inbox.laneRoute(c.binding.account, external))?.group)
   }
-  private async mayReply(b: Binding, external: string, mid: string): Promise<boolean> {
-    const route = await this.inbox.messageRoute(b.account, mid)
-    if (route ? route.external !== external : dmKey(b).externalId !== external) {
-      return false
-    }
-    const sender = await this.inbox.sender(b.account, mid)
-    const bot = this.runtime.bots.list().find((entry) => entry.id === b.bot && !entry.paused)
-    return Boolean(bot && feishuAsker(b, bot.members, sender))
+  private mayReply(b: Binding, external: string, mid: string): Promise<boolean> {
+    return feishuReplyAllowed(this.inbox, this.runtime.bots.list(), b, external, mid)
   }
   async stageFile(
     botId: string,
@@ -204,17 +199,12 @@ export class FeishuLocalHost {
     name: string,
     bytes: Buffer
   ): Promise<void> {
-    const c = this.active.get(botId)
+    const c = this.acting(botId)
     if (
-      this.stopping ||
-      this.retiring.has(botId) ||
-      this.failedRemovals.has(botId) ||
       !c ||
-      !c.binding.owner ||
+      this.failedRemovals.has(botId) ||
       (dmKey(c.binding).externalId !== externalId &&
-        !(await this.inbox.laneRoute(c.binding.account, externalId))) ||
-      !this.runtime.bots.enabled() ||
-      !this.runtime.bots.list().some((b) => b.id === botId && !b.paused)
+        !(await this.inbox.laneRoute(c.binding.account, externalId)))
     ) {
       throw new Error('This Feishu conversation cannot receive files')
     }
@@ -222,6 +212,13 @@ export class FeishuLocalHost {
       throw new Error('not_this_bots_conversation')
     }
     await this.inbox.stageFile(c.binding.account, mid, name, bytes)
+  }
+  /** The bot's live connection, when this host may act for its owner as it. */
+  private acting(botId: string) {
+    const c = this.active.get(botId)
+    const unpaused = this.runtime.bots.list().some((b) => b.id === botId && !b.paused)
+    const running = !this.stopping && !this.retiring.has(botId) && this.runtime.bots.enabled()
+    return c?.binding.owner && unpaused && running ? c : undefined
   }
   async reply(
     botId: string,
@@ -231,15 +228,11 @@ export class FeishuLocalHost {
     text: string,
     choices?: string[]
   ) {
-    const c = this.active.get(botId)
+    const c = this.acting(botId)
     if (
-      this.stopping ||
-      this.retiring.has(botId) ||
-      !c?.binding.owner ||
+      !c ||
       (dmKey(c.binding).externalId !== externalId &&
-        !(await this.inbox.laneRoute(c.binding.account, externalId))) ||
-      !this.runtime.bots.enabled() ||
-      !this.runtime.bots.list().some((b) => b.id === botId && !b.paused)
+        !(await this.inbox.laneRoute(c.binding.account, externalId)))
     ) {
       throw new Error('not_this_bots_conversation')
     }
@@ -272,6 +265,14 @@ export class FeishuLocalHost {
     for (const c of this.active.values()) {
       c.wake()
     }
+  }
+  /** An action as the bot in Feishu, on its live connection; refuses when this host may not act as it. */
+  async actAs<T>(botId: string, act: (c: FeishuConnection) => Promise<T>): Promise<T> {
+    const c = this.acting(botId)
+    if (!c) {
+      throw new FeishuPostRefused('not_connected')
+    }
+    return act(c)
   }
   rewatch(): void {
     if (this.stopping) {

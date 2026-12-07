@@ -16,7 +16,7 @@ const ACT_TIMEOUT_MS = 180_000
 // The host words its own refusals; this is the one it can't: no bot chat here.
 const HOST_REFUSALS: Readonly<Record<string, string>> = {
   not_a_bot_session:
-    "This isn't a bot's chat. `orca slack` acts as a bot: run it from a bot's chat or one of its automation runs."
+    "This isn't a bot's chat. `orca slack` and `orca feishu` act as a bot: run them from a bot's chat or one of its automation runs."
 }
 
 // GitHub and Linear are the owner's, through their own tools; only Slack is the bot's.
@@ -60,11 +60,11 @@ function refOf(
   return workspace
 }
 
-type ActResponse =
-  | { ok: true; result: ActionResult }
+type ActResponse<T> =
+  | { ok: true; result: T }
   | { ok: false; refusal: string; message: string; reason?: string; scope?: string }
 
-function sessionOf(): string {
+export function sessionOf(): string {
   const sessionId = readInjectedAgentSessionId()
   if (!sessionId) {
     throw new RuntimeClientError('not_a_bot_session', HOST_REFUSALS.not_a_bot_session)
@@ -73,12 +73,12 @@ function sessionOf(): string {
 }
 
 /** One connector.act call; a refusal, the host's or the cloud's, is thrown in words a bot acts on. */
-export async function callAct(
+export async function callAct<T = ActionResult>(
   client: HandlerContext['client'],
   params: { sessionId: string; verb: string; ref?: string; args: ConnectorActionArgs }
 ) {
   const answer = await client
-    .call<ActResponse>('connector.act', params, { timeoutMs: ACT_TIMEOUT_MS })
+    .call<ActResponse<T>>('connector.act', params, { timeoutMs: ACT_TIMEOUT_MS })
     .catch((error: unknown) => {
       const refusal = error instanceof RuntimeClientError && HOST_REFUSALS[error.code]
       throw refusal && error instanceof RuntimeClientError

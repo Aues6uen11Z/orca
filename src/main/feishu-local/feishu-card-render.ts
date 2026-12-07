@@ -1,5 +1,6 @@
 import type { ConnectorPrompt } from '../../shared/connectors/connector-cloud-contract'
 import type { FeishuCardData } from './feishu-card-data'
+import { prose } from './feishu-response-render'
 
 export function feishuControlCard(data: FeishuCardData, botName: string, open: boolean) {
   const options = open ? data.options : []
@@ -60,5 +61,23 @@ export function feishuPromptData(
       )
     ].join('\n'),
     options: prompt.options.map((o) => ({ id: o.id, label: o.label }))
+  }
+}
+
+/** A message the bot starts itself: the card shape of its answers, without the streaming. */
+export function feishuPostCard(text: string) {
+  return {
+    schema: '2.0',
+    config: {
+      update_multi: true,
+      width_mode: 'default',
+      summary: { content: text.slice(0, 160) }
+    },
+    body: {
+      direction: 'vertical',
+      padding: '12px',
+      vertical_spacing: '8px',
+      elements: [prose(text)]
+    }
   }
 }

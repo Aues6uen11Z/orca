@@ -1,8 +1,9 @@
-import type { Binding } from './feishu-binding'
+import { dmKey, type Binding } from './feishu-binding'
 import type { BotMember } from '../../shared/bot-types'
 import { feishuAsker } from '../../shared/bots/feishu-members'
 import type { FeishuAdmissions } from './feishu-admissions'
 import type { FeishuCardStore } from './feishu-card-store'
+import type { FeishuStore } from './feishu-store-ops'
 import { cardData } from './feishu-card-data'
 
 export function claimFeishuControl(
@@ -33,4 +34,21 @@ export function claimFeishuControl(
     return null
   }
   return cards.claim(b.account, message, chat, option, question)
+}
+
+/** Whether `mid` is a message of this chat from someone the bot answers there. */
+export async function feishuReplyAllowed(
+  inbox: Pick<FeishuStore, 'messageRoute' | 'sender'>,
+  bots: readonly { id: string; paused: boolean; members: readonly BotMember[] }[],
+  b: Binding,
+  external: string,
+  mid: string
+): Promise<boolean> {
+  const route = await inbox.messageRoute(b.account, mid)
+  if (route ? route.external !== external : dmKey(b).externalId !== external) {
+    return false
+  }
+  const sender = await inbox.sender(b.account, mid)
+  const bot = bots.find((entry) => entry.id === b.bot && !entry.paused)
+  return Boolean(bot && feishuAsker(b, bot.members, sender))
 }

@@ -4,9 +4,10 @@ import { FeishuPeopleDirectory } from './feishu-people'
 import { FeishuMessageIngress } from './feishu-message-ingress'
 import { FeishuInteractions } from './feishu-interactions'
 import { FeishuPairing } from './feishu-pairing'
+import { FeishuPostRefused, feishuPlaces, postFeishuMessage } from './feishu-post'
 import { FeishuCommands } from './feishu-commands'
 import { setTimeout as delay } from 'node:timers/promises'
-import type { FeishuLocalState } from '../../shared/bots/feishu-local'
+import type { FeishuLocalState, FeishuPlaces } from '../../shared/bots/feishu-local'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { runtimeConversationHost } from '../external-conversations/external-conversation-runtime-host'
 import type { FeishuMessage } from './feishu-message'
@@ -131,6 +132,22 @@ export class FeishuConnection {
       throw new Error('Pair the Feishu connection before looking up members')
     }
     return this.directory.search(await this.transport, query, this.signal)
+  }
+  /** The bot's Feishu api, once an owner paired this connection. */
+  private async posting() {
+    const { owner } = this.binding
+    if (!owner || !this.transport) {
+      throw new FeishuPostRefused('not_connected')
+    }
+    return { api: await this.transport, owner }
+  }
+  async post(target: string, text: string, postId: string) {
+    const { api, owner } = await this.posting()
+    return postFeishuMessage(api, this.binding.account, owner, target, text, postId)
+  }
+  /** The app this bot is on Feishu, and the groups it is in. */
+  places(): Promise<FeishuPlaces> {
+    return this.posting().then(({ api }) => feishuPlaces(api, this.binding.app))
   }
   private bot() {
     return (

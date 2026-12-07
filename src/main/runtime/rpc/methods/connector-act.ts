@@ -1,11 +1,12 @@
 import { replyToFeishu } from './connectors/connector-reply-feishu'
+import { feishuPlacesOf, postToFeishu } from './connectors/connector-post-feishu'
+import { FEISHU_POST_REF } from '../../../../shared/bots/feishu-local'
 import type { ConnectorCloudFeature } from '../../../../shared/connectors/connector-cloud-contract'
 import {
   CONNECTOR_CLOUD_POST_SCHEDULE_FEATURE,
   CONNECTOR_CLOUD_REPLY_CHOICES_FEATURE,
   CONNECTOR_CLOUD_SLACK_TOOLS_FEATURE
 } from '../../../../shared/connector-cloud-features'
-import type { ConnectorActErrorCode } from '../../../../shared/connector-action-contract'
 import { ConnectorAct } from '../../../../shared/rpc-contract/connectors/connector-params'
 import { botOfSession } from '../../../bots/bot-session-tabs'
 import {
@@ -32,15 +33,9 @@ import {
   type OrcaSignInServer
 } from '../../../../shared/bots/host-orca-sign-in'
 
-/** A refusal whose code the CLI reads and whose message a bot can act on. */
-export class ConnectorActError extends Error {
-  constructor(
-    readonly code: ConnectorActErrorCode,
-    message: string
-  ) {
-    super(message)
-  }
-}
+import { ConnectorActError } from './connectors/connector-act-error'
+
+export { ConnectorActError }
 
 /** `slack find --search` with no place searches the Slack workspace of the conversation the run
  *  answers (its id starts with the workspace); elsewhere the bot names one. */
@@ -159,6 +154,13 @@ export async function actAsBot(
       args.choices
     )
     return { ok: true as const, result }
+  }
+  if (verb === 'post' && ref?.startsWith(FEISHU_POST_REF)) {
+    const group = ref.slice(FEISHU_POST_REF.length)
+    return { ok: true as const, result: await postToFeishu(runtime, bot.id, group, args) }
+  }
+  if (verb === 'places' && ref === FEISHU_POST_REF) {
+    return { ok: true as const, result: await feishuPlacesOf(runtime, bot.id) }
   }
   const cloud = runtime.getConnectorCloud()
   const features = cloud?.cloudFeatures()

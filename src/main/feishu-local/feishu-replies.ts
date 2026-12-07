@@ -15,6 +15,11 @@ export async function replyFeishu(
   return api.reply(original, chat, message, uuid)
 }
 
+export const feishuMarkdown = (text: string): FeishuReply => ({
+  type: 'post',
+  content: { zh_cn: { title: '', content: [[{ tag: 'md', text }]] } }
+})
+
 export async function uploadFeishuFile(
   api: Pick<FeishuTransport, 'upload'>,
   name: string,

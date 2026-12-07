@@ -2,7 +2,7 @@ import type { FeishuCardData } from './feishu-card-data'
 
 type CardElement = Record<string, unknown>
 
-function prose(content: string): CardElement {
+export function prose(content: string): CardElement {
   return content.includes('![') || /<img\b/i.test(content)
     ? { tag: 'div', text: { tag: 'plain_text', content } }
     : { tag: 'markdown', content }

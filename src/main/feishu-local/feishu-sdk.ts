@@ -173,6 +173,30 @@ export async function openFeishuSdk(
     async reply(mid: string, chat: string, message: FeishuReply, uuid: string) {
       return replyToOriginal(client, mid, chat, message, uuid)
     },
+    async create(receive: string, message: FeishuReply, uuid: string) {
+      let result: Awaited<ReturnType<Client['im']['v1']['message']['create']>>
+      try {
+        result = await client.im.v1.message.create({
+          params: { receive_id_type: receive.startsWith('ou_') ? 'open_id' : 'chat_id' },
+          data: {
+            receive_id: receive,
+            msg_type: message.type,
+            content: JSON.stringify(message.content),
+            uuid
+          }
+        })
+      } catch (error) {
+        throw new FeishuApiError(apiErrorCode(error), 'POST')
+      }
+      const messageId = z
+        .string()
+        .regex(/^om_[a-zA-Z0-9_-]+$/)
+        .safeParse(result.data?.message_id)
+      if (result.code !== 0 || !messageId.success) {
+        throw new FeishuApiError(result.code ?? null, 'POST')
+      }
+      return messageId.data
+    },
     async react(mid: string, emoji: string) {
       const result = await client.im.v1.messageReaction.create({
         path: { message_id: mid },
