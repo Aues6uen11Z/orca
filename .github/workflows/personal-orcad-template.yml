@@ -134,10 +134,12 @@ jobs:
           set -euo pipefail
           tag="personal-${GITHUB_SHA:0:12}"
           version=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' dist/mac-arm64/Orca.app/Contents/Info.plist)
-          gh release create "$tag" dist/*-mac.zip dist/*-mac.zip.blockmap dist/latest-mac.yml dist/orca-macos-arm64.dmg \
+          # The tag names the commit built: without a target GitHub tags the default branch's head,
+          # whose old commit date makes this release sort as the oldest below.
+          gh release create "$tag" --target "$GITHUB_SHA" dist/*-mac.zip dist/*-mac.zip.blockmap dist/latest-mac.yml dist/orca-macos-arm64.dmg \
             --title "Orca $version" --notes "Personal build of ${GITHUB_SHA}." --latest
-          for old in $(gh release list --limit 50 --json tagName,createdAt \
-            --jq '[.[] | select(.tagName | startswith("personal-"))] | sort_by(.createdAt) | reverse | .[3:] | .[].tagName'); do
+          for old in $(gh release list --limit 50 --json tagName,createdAt,publishedAt,isDraft \
+            --jq '[.[] | select(.tagName | startswith("personal-")) | select(.isDraft != true) | select(.tagName != "'"$tag"'")] | sort_by(.publishedAt // .createdAt) | reverse | .[2:] | .[].tagName'); do
             gh release delete "$old" --yes --cleanup-tag
           done
 
