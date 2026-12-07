@@ -1,6 +1,6 @@
 import { basename, join } from 'node:path'
 import type { AiVaultAgentSource } from '../ai-vault/discovery/session-scanner-agent-sources'
-import { traexPrivateHome } from './traex-launch-resolution'
+import { traexPrivateHome } from './traex-home'
 
 export const TRAEX_AI_VAULT_SOURCE: AiVaultAgentSource = {
   rootDirs: (options, wslHomeDirs) => [

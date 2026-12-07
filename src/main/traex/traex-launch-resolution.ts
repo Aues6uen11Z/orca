@@ -1,5 +1,3 @@
-import { homedir } from 'node:os'
-import { join } from 'node:path'
 import { requireLegacyAgentSessionAccountHome } from '../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
 import { agentSessionProviderHandleChainHead } from '../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
 import type { AgentChatPermissionChoice } from '../../shared/agent-launch/permissions/agent-chat-permission-mode'
@@ -44,10 +42,7 @@ export type TraexLaunch = ProviderProcessLaunch & {
   threadConfig?: Record<string, unknown>
 }
 
-export function traexPrivateHome(env: NodeJS.ProcessEnv): string {
-  const home = env.HOME ?? env.USERPROFILE ?? homedir()
-  return env.TRAECLI_HOME?.trim() || join(env.TRAE_HOME?.trim() || join(home, '.trae'), 'cli')
-}
+export { traexPrivateHome } from './traex-home'
 
 export function resolveTraexCommand(
   env: NodeJS.ProcessEnv,

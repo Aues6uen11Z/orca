@@ -12,7 +12,7 @@ import {
 } from '../ai-vault/parsing/session-scanner-accumulator'
 import { addSessionContent } from '../ai-vault/parsing/session-scanner-messages'
 import { extractContentText } from '../ai-vault/parsing/session-scanner-text-normalization'
-import { extractGitBranch, extractModel } from '../ai-vault/parsing/session-record-fields'
+import { asRecord, extractGitBranch, extractModel } from '../ai-vault/parsing/session-record-fields'
 import type {
   FileWithMtime,
   ResumableSessionParseState,
@@ -21,7 +21,6 @@ import type {
 import type { TranscriptMessageSink } from '../ai-vault/transcripts/session-transcript-consumers'
 import { openTranscriptReadStream } from '../native-chat/transcript-filesystem/wsl-transcript-fs-access'
 import { readSessionIndexTitles } from '../ai-vault/scanners/codex/session-scanner-codex-title-index'
-import { traexRecord } from './traex-protocol'
 
 type TraexHistoryScanState = {
   accumulator: SessionAccumulator
@@ -39,14 +38,14 @@ function consumeTraexHistoryLine(state: TraexHistoryScanState, line: string): vo
   }
   const accumulator = state.accumulator
   updateTimeline(accumulator, record.timestamp)
-  const payload = traexRecord(record.payload)
+  const payload = object(record.payload)
   if (record.type === 'session_meta' && !state.metadata) {
     state.metadata = true
     const source = payload.source
     state.excluded =
       source === 'internal' ||
       source === 'subagent' ||
-      Object.keys(traexRecord(source)).some((key) => key === 'internal' || key === 'subagent') ||
+      Object.keys(object(source)).some((key) => key === 'internal' || key === 'subagent') ||
       ['subagent', 'guardian_review', 'memory_consolidation'].includes(
         String(payload.thread_source)
       )
@@ -63,24 +62,24 @@ function consumeTraexHistoryLine(state: TraexHistoryScanState, line: string): vo
     return
   }
   if (record.type === 'event_msg' && payload.type === 'token_count') {
-    const usage = traexRecord(traexRecord(payload.info).total_token_usage)
+    const usage = object(object(payload.info).total_token_usage)
     if (typeof usage.total_tokens === 'number') {
       accumulator.totalTokens = usage.total_tokens
     }
     return
   }
   const consumeMessage = (value: unknown) => {
-    const item = traexRecord(value)
+    const item = object(value)
     if (item.type !== 'message' || (item.role !== 'user' && item.role !== 'assistant')) {
       return
     }
-    const metadata = traexRecord(item.internal_chat_message_metadata_passthrough)
+    const metadata = object(item.internal_chat_message_metadata_passthrough)
     const contentMetadata = metadata.content_item_metadata
     if (
       item.role === 'user' &&
       Array.isArray(contentMetadata) &&
       contentMetadata.length > 0 &&
-      !contentMetadata.some((entry) => traexRecord(traexRecord(entry).provenance).type === 'user')
+      !contentMetadata.some((entry) => object(object(entry).provenance).type === 'user')
     ) {
       return
     }
@@ -105,7 +104,7 @@ function consumeTraexHistoryLine(state: TraexHistoryScanState, line: string): vo
   } else if (!state.canonical && !state.paginated && record.type === 'response_item') {
     consumeMessage(payload)
   } else if (state.paginated && record.type === 'event_msg' && payload.type === 'item_completed') {
-    const item = traexRecord(payload.item)
+    const item = object(payload.item)
     const user = item.type === 'UserMessage' || item.type === 'user_message'
     if (user || item.type === 'AgentMessage' || item.type === 'agent_message') {
       consumeMessage({ ...item, type: 'message', role: user ? 'user' : 'assistant' })
@@ -174,6 +173,11 @@ export function createTraexSessionHistoryScan(
     excluded: false,
     seen: new Set()
   })
+}
+
+/** A plain object, or an empty one: this scanner's graph stays free of the Zod traexRecord pulls in. */
+function object(value: unknown): Record<string, unknown> {
+  return asRecord(value) ?? {}
 }
 
 export async function parseTraexSessionHistory(
