@@ -11,6 +11,7 @@ import type {
   SessionOptionsCliUpdate,
   SessionOptionSelectChoice
 } from '../../../../../../../shared/native-chat/input/native-chat-session-options'
+import { nativeChatModelDescription } from './native-chat-model-description'
 import { nativeChatSessionChoiceLabel } from '../../../../../../../shared/native-chat/input/session-options/native-chat-session-option-labels'
 import { nativeChatModelDuplicateNameDetails } from '../../../../../../../shared/native-chat/input/session-options/native-chat-model-duplicate-names'
 import {
@@ -39,6 +40,8 @@ type NativeChatModelComboboxProps = {
   cliUpdate?: SessionOptionsCliUpdate
   /** Override search placeholder, e.g. "Search Claude models…" inside the many-harness switcher. */
   placeholder?: string
+  /** Show each choice's description under its name: Trae's models report their load and quota there. */
+  descriptions?: boolean
 }
 
 export function NativeChatModelCombobox({
@@ -49,7 +52,8 @@ export function NativeChatModelCombobox({
   busy,
   onSelect,
   cliUpdate,
-  placeholder
+  placeholder,
+  descriptions = false
 }: NativeChatModelComboboxProps): React.JSX.Element {
   const t = useTranslate()
   const searchLabel =
@@ -98,6 +102,9 @@ export function NativeChatModelCombobox({
         value={choice.value}
         label={label}
         detail={duplicateDetails.get(choice.value)}
+        description={
+          descriptions ? nativeChatModelDescription(choice.value, choice.description, t) : undefined
+        }
         current={current}
         disabled={readOnly}
         onSelect={() => {

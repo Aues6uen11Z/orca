@@ -9,6 +9,7 @@ export function AgentPickerModelRow({
   value,
   label,
   detail,
+  description,
   current,
   disabled,
   onSelect
@@ -17,6 +18,8 @@ export function AgentPickerModelRow({
   label: string
   /** Tells apart rows that share a name (one model from two providers). */
   detail?: string
+  /** A line under the name: what an agent reports about a model, such as Trae's load and quota. */
+  description?: string
   current: boolean
   disabled?: boolean
   onSelect: () => void
@@ -24,7 +27,7 @@ export function AgentPickerModelRow({
   return (
     <CommandItem
       value={value}
-      keywords={detail ? [label, detail] : [label]}
+      keywords={[label, ...(detail ? [detail] : []), ...(description ? [description] : [])]}
       selection="palette"
       disabled={disabled}
       data-current={current}
@@ -33,15 +36,22 @@ export function AgentPickerModelRow({
       // Keep focus in search; a pick that leaves the picker open keeps typing and Shift+Tab working.
       onMouseDown={(event) => event.preventDefault()}
     >
-      <span
-        className="flex min-w-0 flex-1 items-baseline gap-2"
-        title={detail ? `${label} ${detail}` : undefined}
-      >
-        <span className="min-w-0 truncate">{label}</span>
-        {/* The name gives way first, so long shared names keep their providers apart. */}
-        {detail ? (
-          <span className="min-w-0 shrink-[0.2] truncate text-xs text-muted-foreground">
-            {detail}
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span
+          className="flex min-w-0 items-baseline gap-2"
+          title={detail ? `${label} ${detail}` : undefined}
+        >
+          <span className="min-w-0 truncate">{label}</span>
+          {/* The name gives way first, so long shared names keep their providers apart. */}
+          {detail ? (
+            <span className="min-w-0 shrink-[0.2] truncate text-xs text-muted-foreground">
+              {detail}
+            </span>
+          ) : null}
+        </span>
+        {description ? (
+          <span className="text-xs font-normal text-balance text-muted-foreground">
+            {description}
           </span>
         ) : null}
       </span>

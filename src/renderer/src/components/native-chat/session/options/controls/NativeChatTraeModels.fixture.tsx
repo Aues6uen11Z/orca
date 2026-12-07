@@ -31,6 +31,7 @@ export const models = defineFixture({
       <NativeChatModelCombobox
         choices={choices}
         currentValue="GPT-6.1-Sol"
+        descriptions
         readOnly={false}
         readOnlyReason={null}
         busy={false}
