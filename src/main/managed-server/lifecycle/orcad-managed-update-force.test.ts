@@ -4,6 +4,7 @@ import { emptyOrcadActivationRecord } from '../activation/orcad-activation-recor
 import { CURRENT_ORCAD_DAEMON_PROTOCOL } from '../activation/orcad-daemon-protocol-crossing'
 import { planOrcadUpdate } from '../activation/orcad-update-plan'
 import { managedOrcadUpdateForce } from './orcad-managed-update-decision'
+import { isForceableOrcadDeferral } from './orcad-managed-runtime-context'
 
 // What a released orcad answers when its daemon never started: no session or in-process count.
 const OLDER_SERVER_UNCOUNTED: OrcadTerminalCensus = {
@@ -69,6 +70,8 @@ describe('managedOrcadUpdateForce', () => {
       forceable: true
     })
     expect(plan(force)).toMatchObject({ action: 'proceed', preservesLiveDaemon: true })
+    // The deferral a desktop reports must offer that confirmation, or the row shows none.
+    expect(isForceableOrcadDeferral({ code: 'orcad_update_chats_running' })).toBe(true)
   })
 
   it('keeps the desktop Update anyway levels', () => {
