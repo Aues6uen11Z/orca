@@ -15,6 +15,7 @@ import type { NativeChatStructuredComposerTransport } from '@/components/native-
 import type { NativeChatStructuredViewProps } from '@/components/native-chat/native-chat-view-types'
 import type { useStructuredAgentSession } from '@/components/native-chat/session/structured/use-structured-agent-session'
 import type { AgentSessionThreadGoalOutcome } from '../../../../../../shared/agent-session/failures/agent-session-write-failure'
+import { useNativeChatBtw } from '../btw/use-native-chat-btw'
 import type { NativeChatPaneForks } from '@/components/native-chat/messages/actions/use-native-chat-fork'
 import type { AgentType } from '../../../../../../shared/agent-status/contracts/agent-status-types'
 import type { AgentSessionThreadGoalChange } from '../../../../../../shared/agent-session/thread-goals/agent-session-thread-goal-wire'
@@ -132,6 +133,7 @@ export function useNativeChatStructuredComposerTransport(args: {
     (props.target.kind === 'local' || remoteManagesMcp)
   const mcpTray = useNativeChatMcpTray(props.sessionId, props.isVisible)
   const { fork, sideChat } = forks
+  const btw = useNativeChatBtw(props)
   // Turned off while one shows: the read restarts without asking, and this hides what it held.
   const showsPromptSuggestions = useAppStore((state) =>
     nativeChatShowsPromptSuggestions(state.settings)
@@ -165,6 +167,7 @@ export function useNativeChatStructuredComposerTransport(args: {
       fork: nativeChatForkCommand({ fork, sideChat }, controller.isWorking, props.agent),
       capturePresentation: controller.capturePresentation,
       ...(sideChat ? { sideChat } : {}),
+      ...(btw ? { btw } : {}),
       send: (text, attachments, ...request) => {
         if (sendBlockedReason !== null) {
           return false
@@ -260,6 +263,7 @@ export function useNativeChatStructuredComposerTransport(args: {
     mcpTray,
     fork,
     sideChat,
+    btw,
     worktreeId,
     onError,
     onSubmitted,

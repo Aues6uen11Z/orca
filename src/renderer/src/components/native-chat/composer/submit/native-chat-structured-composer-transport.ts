@@ -18,6 +18,7 @@ import type {
 } from '../../../../../../shared/agent-session/agent-session-wire'
 import type { StructuredAgentContextUsage } from '../../../../../../shared/agent-session/conversation-context/structured-agent-session-context-usage'
 import type { NativeChatComposerErrorDetail } from '../controls/native-chat-composer-error-detail'
+import type { NativeChatBtw } from '../btw/use-native-chat-btw'
 import type { NativeChatSideChat } from '../../messages/actions/use-native-chat-side-chat'
 
 export type NativeChatStructuredComposerTransport = {
@@ -68,6 +69,8 @@ export type NativeChatStructuredComposerTransport = {
   }
   /** `/btw`; absent where Orca can't fork this chat, so the command stays the agent's. */
   sideChat?: NativeChatSideChat
+  /** `/btw` for an agent that answers side questions itself, in a panel rather than a fork. */
+  btw?: NativeChatBtw
   /** Present only where the host can read this chat's Codex account usage. */
   accountUsage?: { open: () => void }
   /** Present only where the host manages this agent's MCP servers; `/mcp` opens Orca's MCP tray. */

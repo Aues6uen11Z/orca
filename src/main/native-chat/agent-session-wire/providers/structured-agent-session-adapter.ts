@@ -36,6 +36,10 @@ import type {
 } from '../../../../shared/agent-session/lifecycle/agent-session-record'
 import type { StructuredAgentSessionAtRestCommands } from '../options/structured-agent-session-at-rest-commands'
 import type { AgentSessionSlashCommand } from '../../../../shared/agent-session/agent-session-wire'
+import type {
+  AgentSessionBtwInput,
+  AgentSessionBtwResult
+} from '../../../../shared/agent-session/conversation-context/agent-session-btw'
 import type { AgentSessionThreadGoalChange } from '../../../../shared/agent-session/thread-goals/agent-session-thread-goal-wire'
 import type { SubmissionRejectionFact } from '../../../../shared/agent-session/failures/agent-session-failure'
 import type { AgentSessionCloseObserver } from './structured-agent-session-adapter-stop'
@@ -261,6 +265,8 @@ export type StructuredAgentSessionAdapter = AdapterControls & {
     executionOptions?: AgentSessionExecutionOptions
     signal?: AbortSignal
   }): Promise<{ ok: true } | { ok: false; rejected: string; goalsDisabled?: true }>
+  /** A side question answered once without tools and kept out of the chat's history; undefined where the agent has none. */
+  btw?(input: AgentSessionBtwInput): Promise<AgentSessionBtwResult>
   /** Derive unanswered retained work from the live child; false without one. */
   holdsDispatch?(sessionId: string): boolean
   /** Fresh answer before an idle stop: provider-declared work keeps the child; undefined has none to ask. */

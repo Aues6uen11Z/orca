@@ -22258,6 +22258,14 @@
         "goneNotAdded": "{{name}} 的备注未添加。",
         "closeAdds": "关闭时会添加到你的消息",
         "closeAndAdd": "关闭并将备注添加到消息"
+      },
+      "btw": {
+        "title": "临时提问",
+        "earlier": "{{count}} earlier",
+        "dismiss": "关闭",
+        "asking": "提问中…",
+        "description": "不打断当前对话，问一个旁路问题",
+        "needQuestion": "请在 /btw 后面写上问题"
       }
     },
     "tab": {

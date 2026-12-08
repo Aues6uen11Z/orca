@@ -149,6 +149,9 @@ export class StructuredAgentSessionAdapterRouter implements Adapter {
   changeThreadGoal: NonNullable<Adapter['changeThreadGoal']> = (input) =>
     this.owner(input.sessionId).changeThreadGoal?.(input) ??
     Promise.resolve({ ok: false, rejected: 'Goals are unavailable for this provider.' })
+  btw: NonNullable<Adapter['btw']> = (input) =>
+    this.liveOwnerOrNull(input.sessionId)?.btw?.(input) ??
+    Promise.resolve({ refused: 'This chat is not connected to its agent. Send a message first.' })
 
   stopBackgroundTasks: NonNullable<Adapter['stopBackgroundTasks']> = (input) =>
     this.owner(input.sessionId).stopBackgroundTasks?.(input) ??

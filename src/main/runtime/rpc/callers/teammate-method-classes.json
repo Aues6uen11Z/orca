@@ -694,6 +694,7 @@
     "agentCliUpdate.run",
     "agentCliUpdate.subscribe",
     "agentHooks.prepareCodexForWslPane",
+    "agentSession.btw",
     "agentSession.restartContinue",
     "agentSession.restartLaunchSettled",
     "agentSession.restartResumable",

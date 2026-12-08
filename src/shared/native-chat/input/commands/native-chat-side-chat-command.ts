@@ -19,11 +19,18 @@ export function parseNativeChatSideChatDraft(draft: string): { question: string 
 /** Orca's rows replace the agent's own `side` and `btw`; while unavailable they say why. */
 export function withNativeChatSideChatCommands(
   commands: readonly SlashCommandSuggestion[],
-  copy: { side: string; btw: string; argumentHint: string; unavailableReason: string | null }
+  copy: {
+    side: string
+    btw: string
+    argumentHint: string
+    unavailableReason: string | null
+    /** The agent answers `/btw` itself, so that row is offered whatever the fork's state. */
+    btwAnswered?: boolean
+  }
 ): SlashCommandSuggestion[] {
   const rows = NATIVE_CHAT_SIDE_CHAT_COMMANDS.map((name): SlashCommandSuggestion => ({
     name,
-    description: copy.unavailableReason ?? copy[name],
+    description: (name === 'btw' && copy.btwAnswered ? null : copy.unavailableReason) ?? copy[name],
     argumentHint: copy.argumentHint,
     orcaOwned: true
   }))

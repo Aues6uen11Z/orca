@@ -22,7 +22,8 @@ import { promptHasAttachmentReferences } from '../editor/native-chat-prompt-docu
 
 export function withNativeChatSideChatRows(
   commands: readonly SlashCommandSuggestion[],
-  notReadyReason: string | null
+  notReadyReason: string | null,
+  btwAnswered = false
 ): SlashCommandSuggestion[] {
   const side = translate(
     'components.native-chat.sideChat.description',
@@ -30,9 +31,15 @@ export function withNativeChatSideChatRows(
   )
   return withNativeChatSideChatCommands(commands, {
     side,
-    btw: side,
+    btw: btwAnswered
+      ? translate(
+          'components.native-chat.btw.description',
+          'Ask a side question without interrupting this chat'
+        )
+      : side,
     argumentHint: translate('components.native-chat.sideChat.argumentHint', '<question>'),
-    unavailableReason: notReadyReason
+    unavailableReason: notReadyReason,
+    ...(btwAnswered ? { btwAnswered: true } : {})
   })
 }
 
@@ -56,7 +63,7 @@ export function useNativeChatSideChatCommand(args: {
   structuredTransport:
     | Pick<
         NativeChatStructuredComposerTransport,
-        'sessionId' | 'onError' | 'capturePresentation' | 'sideChat'
+        'sessionId' | 'onError' | 'capturePresentation' | 'sideChat' | 'btw'
       >
     | undefined
   picker: Pick<NativeChatPickerState, 'isPickedSkill' | 'completeItem'> & {
@@ -68,12 +75,13 @@ export function useNativeChatSideChatCommand(args: {
   const { autocomplete, isPickedSkill, completeItem } = args.picker
   const { setCaret } = args.editor
   const sideChat = structuredTransport?.sideChat
+  const btw = structuredTransport?.btw
   const matchesDraft = useCallback(
     (draft: string) =>
-      sideChat !== undefined &&
+      (sideChat !== undefined || btw !== undefined) &&
       !isPickedSkill(draft) &&
       parseNativeChatSideChatDraft(draft) !== null,
-    [isPickedSkill, sideChat]
+    [btw, isPickedSkill, sideChat]
   )
   const opening = useCallback(
     (draft: string) => sideChat?.opening === true && matchesDraft(draft),
@@ -92,19 +100,44 @@ export function useNativeChatSideChatCommand(args: {
   const consume = useCallback(
     (draft: string): boolean => {
       const command = parseNativeChatSideChatDraft(draft)
-      if (!structuredTransport || !sideChat || !command || isPickedSkill(draft)) {
+      if (!structuredTransport || !command || isPickedSkill(draft)) {
         return false
       }
       const { onError, sessionId } = structuredTransport
       const draftScopeKey = structuredAgentSessionDraftScopeKey(sessionId)
       const submitted = readNativeChatComposerDraft(draftScopeKey)
-      if (
-        submitted.images.length > 0 ||
-        nativeChatPendingAttachmentSnapshot(draftScopeKey).length > 0 ||
-        promptHasAttachmentReferences(submitted.document) ||
-        NATIVE_CHAT_PASTED_TEXT_TOKEN.test(draft) ||
-        mayHoldAgentReferences(draft)
-      ) {
+      const textOnly =
+        submitted.images.length === 0 &&
+        nativeChatPendingAttachmentSnapshot(draftScopeKey).length === 0 &&
+        !promptHasAttachmentReferences(submitted.document) &&
+        !NATIVE_CHAT_PASTED_TEXT_TOKEN.test(draft) &&
+        !mayHoldAgentReferences(draft)
+      if (/^\/btw(?:\s|$)/i.test(draft.trim()) && structuredTransport.btw) {
+        if (!textOnly) {
+          onError(
+            translate(
+              'components.native-chat.sideChat.textOnly',
+              'Side chats take text only. Remove attachments, then send it again.'
+            )
+          )
+        } else if (!command.question) {
+          onError(
+            translate('components.native-chat.btw.needQuestion', 'Add a question after /btw.')
+          )
+        } else {
+          const isCurrent = structuredTransport.capturePresentation()
+          void structuredTransport.btw.ask(command.question)
+          if (clearNativeChatComposerDraftIfUnchanged(draftScopeKey, submitted) && isCurrent()) {
+            onError(null)
+            setCaret(0)
+          }
+        }
+        return true
+      }
+      if (!sideChat) {
+        return false
+      }
+      if (!textOnly) {
         onError(
           translate(
             'components.native-chat.sideChat.textOnly',
@@ -146,16 +179,16 @@ export function useNativeChatSideChatCommand(args: {
       (item: TItem) => {
         const leading = autocomplete.mode === 'slash' && autocomplete.dispatchable === true
         const name = item.kind === 'command' && item.orcaOwned ? item.name : null
-        if (leading && sideChat && isNativeChatSideChatCommand(name)) {
-          // An unavailable row says why; picking it does nothing.
-          if (sideChat.notReadyReason === null) {
-            completeItem(item)
-          }
+        // An unavailable row says why; picking it does nothing.
+        const ready =
+          name === 'btw' && btw ? true : sideChat ? sideChat.notReadyReason === null : false
+        if (leading && ready && isNativeChatSideChatCommand(name)) {
+          completeItem(item)
         } else {
           pick(item)
         }
       },
-    [autocomplete, completeItem, sideChat]
+    [autocomplete, btw, completeItem, sideChat]
   )
   return { matchesDraft, opening, sent, consume, interceptPick }
 }

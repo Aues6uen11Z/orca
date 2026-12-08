@@ -13,6 +13,7 @@ import { isTraexTerminalActivity } from './traex-child-work'
 import { refreshTraexBackgroundTerminals } from './traex-background-task-stops'
 import { isAgentSessionInteractionMode } from '../../shared/agent-session/options/permissions/agent-session-interaction-mode'
 import { clearTraexModelQueue, observeTraexModelQueue } from './traex-model-queue'
+import { traexBtw } from './traex-btw'
 import type { StructuredAgentSessionLogger } from '../native-chat/agent-session-wire/host/structured-agent-session-logger'
 
 export function observeTraexSessionNotification(
@@ -21,6 +22,9 @@ export function observeTraexSessionNotification(
   value: unknown,
   logger?: StructuredAgentSessionLogger
 ): void {
+  if (traexBtw(session).observe(method, value)) {
+    return
+  }
   let params = traexRecord(value)
   if (
     params.threadId == null &&

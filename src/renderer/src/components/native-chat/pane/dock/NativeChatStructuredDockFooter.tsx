@@ -6,6 +6,7 @@ import type { NativeChatComposerHandle } from '../../composer/native-chat-compos
 import { NativeChatInstallSlot } from '../../host-access/NativeChatInstallSlot'
 import type { NativeChatStructuredViewProps } from '../../native-chat-view-types'
 import { NativeChatDockStandaloneJoinedCardSlot } from './native-chat-dock-joined-card'
+import { NativeChatBtwPanel } from '../../composer/btw/NativeChatBtwPanel'
 
 type ComposerProps = Parameters<typeof NativeChatComposer>[0]
 
@@ -57,6 +58,11 @@ export function NativeChatStructuredDockFooter({
           inCard={setupFailedInCard}
         />
       )}
+      {transport?.btw ? (
+        <div className="relative h-0">
+          <NativeChatBtwPanel entries={transport.btw.entries} onDismiss={transport.btw.dismiss} />
+        </div>
+      ) : null}
       {composerShown ? (
         <NativeChatComposer
           ref={composerRef}

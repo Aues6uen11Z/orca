@@ -26,6 +26,7 @@ import { cancelTraexTurn } from './traex-turn-cancel'
 import { stopTraexBackgroundTasks } from './traex-background-task-stops'
 import { captureTraexMessageSteeringInputs } from './traex-session-options'
 import { renameTraexSession, traexGenerateConversationName } from './traex-thread-naming'
+import { askTraexBtw } from './traex-btw-adapter'
 
 export class TraexSessionAdapter implements StructuredAgentSessionAdapter {
   private readonly sessions = new Map<string, TraexSession>()
@@ -163,6 +164,8 @@ export class TraexSessionAdapter implements StructuredAgentSessionAdapter {
     this.sessions.get(id)?.commands
   changeThreadGoal: NonNullable<StructuredAgentSessionAdapter['changeThreadGoal']> = (input) =>
     changeTraexThreadGoal(this.session(input.sessionId, input.fence), input)
+  btw: NonNullable<StructuredAgentSessionAdapter['btw']> = (input) =>
+    askTraexBtw(this.sessions.get(input.sessionId), input)
 
   rewindSupport: NonNullable<StructuredAgentSessionAdapter['rewindSupport']> = (id) => {
     const session = this.sessions.get(id)

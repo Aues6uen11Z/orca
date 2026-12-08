@@ -23054,6 +23054,14 @@
         "goneNotAdded": "{{name}} 的備註未加入。",
         "closeAdds": "關閉時會加入你的訊息",
         "closeAndAdd": "關閉並將備註加入訊息"
+      },
+      "btw": {
+        "title": "臨時提問",
+        "earlier": "{{count}} earlier",
+        "dismiss": "關閉",
+        "asking": "提問中…",
+        "description": "不打斷目前對話，問一個旁路問題",
+        "needQuestion": "請在 /btw 後面寫上問題"
       }
     },
     "tab": {

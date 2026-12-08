@@ -24346,6 +24346,14 @@
         "copyRemoteImageUrl": "Copy image URL",
         "loadRemoteImage": "Load image",
         "openRemoteImageInBrowser": "Open in browser"
+      },
+      "btw": {
+        "title": "Side question",
+        "earlier": "{{count}} earlier",
+        "dismiss": "Close",
+        "asking": "Asking…",
+        "description": "Ask a side question without interrupting this chat",
+        "needQuestion": "Add a question after /btw."
       }
     },
     "tab": {
