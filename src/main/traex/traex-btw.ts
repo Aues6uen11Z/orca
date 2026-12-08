@@ -64,7 +64,6 @@ export class TraexBtw {
     return new Promise<AgentSessionBtwResult>((resolve) => {
       const settle = (result: AgentSessionBtwResult): void => {
         clearTimeout(timer)
-        clearInterval(watch)
         signal?.removeEventListener('abort', onAbort)
         if (this.flight === flight) {
           this.flight = null
@@ -82,18 +81,17 @@ export class TraexBtw {
         () => settle({ refused: 'TRAE CLI did not answer the side question in time.' }),
         10 * 60_000
       ).unref()
-      // The session reports no event for its own end, so the question watches for it.
-      const watch = setInterval(() => {
-        if (session.ended || session.connection.closed) {
-          settle({ refused: 'This chat closed before its side question was answered.' })
-        }
-      }, 1000).unref()
       this.flight = flight
       signal?.addEventListener('abort', onAbort, { once: true })
       if (signal?.aborted) {
         onAbort()
       }
     })
+  }
+
+  /** The session ended under a question in flight. */
+  end(reason: string): void {
+    this.flight?.settle({ refused: reason })
   }
 }
 

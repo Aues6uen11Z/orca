@@ -27,6 +27,7 @@ import { stopTraexBackgroundTasks } from './traex-background-task-stops'
 import { captureTraexMessageSteeringInputs } from './traex-session-options'
 import { renameTraexSession, traexGenerateConversationName } from './traex-thread-naming'
 import { askTraexBtw } from './traex-btw-adapter'
+import { traexBtw } from './traex-btw'
 
 export class TraexSessionAdapter implements StructuredAgentSessionAdapter {
   private readonly sessions = new Map<string, TraexSession>()
@@ -275,6 +276,7 @@ export class TraexSessionAdapter implements StructuredAgentSessionAdapter {
     const session = this.sessions.get(id)
     if (session?.connection.exited || session?.connection.closeResult?.killDelivered) {
       this.sessions.delete(id)
+      traexBtw(session).end('This chat closed before its side question was answered.')
       const retirement = session.retire()
       this.retiring.add(retirement)
       void retirement.then(() => this.retiring.delete(retirement))

@@ -2,13 +2,13 @@ import { defineFixture } from '../../../../component-fixtures/component-fixture'
 import { NativeChatBtwPanel } from './NativeChatBtwPanel'
 
 const answered = {
-  id: 1,
+  id: '1',
   question: 'Why does the collapsing trigger twice?',
   answer:
     'The listener is attached on every render, so **two** handlers run.\n\nAttach it in an effect with an empty dependency list.',
   refused: null
 }
-const pending = { id: 2, question: 'And the queue position?', answer: null, refused: null }
+const pending = { id: '2', question: 'And the queue position?', answer: null, refused: null }
 
 export const asking = defineFixture({
   width: 520,
@@ -31,7 +31,7 @@ export const refused = defineFixture({
         <NativeChatBtwPanel
           entries={[
             {
-              id: 3,
+              id: '3',
               question: 'What next?',
               answer: null,
               refused: 'A side question is already being answered.'

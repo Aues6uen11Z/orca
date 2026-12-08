@@ -11,7 +11,7 @@ export function NativeChatBtwPanel({
   onDismiss
 }: {
   entries: readonly NativeChatBtwEntry[]
-  onDismiss: (id: number) => void
+  onDismiss: (id: string) => void
 }): React.JSX.Element | null {
   const t = useTranslate()
   const [showEarlier, setShowEarlier] = useState(false)
