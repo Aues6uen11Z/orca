@@ -167,8 +167,10 @@ export async function drainFeishuOutbox(
             cancelled: fill.outcome === 'cancelled'
           }
         )
-        // The /stop command already said so in a plain message; a card with nothing else repeats it.
-        const stoppedByCommand = fill.outcome === 'cancelled' && takeFeishuStop(row.sessionId)
+        // A turn /stop ended reads as cancelled, or as interrupted when the stop caught it early.
+        const stoppedByCommand =
+          (fill.outcome === 'cancelled' || fill.outcome === 'interrupted') &&
+          takeFeishuStop(row.sessionId)
         const held =
           stoppedByCommand && !fill.prose && text === outcomeSentence(fill.outcome, 'Orca')
         if (!held && (!id || !(await cards.publish(id)))) {
