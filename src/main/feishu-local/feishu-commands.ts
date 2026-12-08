@@ -155,6 +155,11 @@ export class FeishuCommands {
     if (external === dmKey(b).externalId) {
       await this.stop(b, external)
       await runtimeBotChats(this.runtime).reset(b.bot, 'owner')
+      // The DM stays linked to the chat it first wrote to; dropped, its next message opens the new Chat.
+      removeLink(this.runtime.requireStore(), {
+        source: 'feishu-local',
+        externalId: external
+      })
       return '已开始新的对话，之前的对话保留在历史记录中。'
     }
     await this.stop(b, external)
