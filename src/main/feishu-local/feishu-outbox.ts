@@ -3,7 +3,12 @@ import { readThreadMute } from '../external-conversations/external-conversation-
 import type { ConnectorReplyJournal } from '../connector-cloud/connector-reply-outbox'
 import { outcomeSentence } from '../connector-cloud/connector-reply-outcome-sentence'
 import { dmKey, type Binding } from './feishu-binding'
-import { replyFeishu, uploadFeishuFile } from './feishu-replies'
+import {
+  isFeishuImageName,
+  replyFeishu,
+  uploadFeishuFile,
+  uploadFeishuImage
+} from './feishu-replies'
 import type { FeishuStore } from './feishu-store-ops'
 import type { FeishuCardDelivery } from './feishu-card-delivery'
 import type { FeishuTransport } from './feishu-transport'
@@ -11,7 +16,7 @@ import { drainFeishuTextOutbox } from './feishu-text-outbox'
 
 /** The journal owns one answer; the response store follows its latest accepted continuation. */
 export async function drainFeishuOutbox(
-  api: Pick<FeishuTransport, 'reply' | 'upload' | 'unreact'>,
+  api: Pick<FeishuTransport, 'reply' | 'upload' | 'uploadImage' | 'unreact'>,
   journal: ConnectorReplyJournal,
   inbox: FeishuStore,
   b: Binding,
@@ -107,7 +112,12 @@ export async function drainFeishuOutbox(
             if (!['answered', 'quiet'].includes(fill.outcome) || artifact.posted) {
               continue
             }
-            const key = artifact.key ?? (await uploadFeishuFile(api, artifact.name, artifact.bytes))
+            const image = isFeishuImageName(artifact.name)
+            const key =
+              artifact.key ??
+              (image
+                ? await uploadFeishuImage(api, artifact.name, artifact.bytes)
+                : await uploadFeishuFile(api, artifact.name, artifact.bytes))
             if (!active()) {
               return
             }
@@ -122,7 +132,9 @@ export async function drainFeishuOutbox(
               b.account,
               await inbox.replyMessage(b.account, row.deliveryId),
               chat,
-              { type: 'file', content: { file_key: key } },
+              image
+                ? { type: 'image' as const, content: { image_key: key } }
+                : { type: 'file' as const, content: { file_key: key } },
               artifact.part
             )
             await inbox.filePosted(b.account, row.deliveryId, artifact.name)

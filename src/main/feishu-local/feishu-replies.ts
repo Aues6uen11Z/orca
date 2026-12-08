@@ -30,3 +30,19 @@ export async function uploadFeishuFile(
   }
   return api.upload(name, bytes)
 }
+
+const IMAGE_NAME = /\.(?:png|jpe?g|gif|webp|bmp)$/i
+
+/** A file Feishu shows as a picture rather than a download. */
+export const isFeishuImageName = (name: string): boolean => IMAGE_NAME.test(name)
+
+export async function uploadFeishuImage(
+  api: Pick<FeishuTransport, 'uploadImage'>,
+  name: string,
+  bytes: Uint8Array | null
+): Promise<string> {
+  if (!bytes) {
+    throw new Error('Image content is unavailable')
+  }
+  return api.uploadImage(name, bytes)
+}

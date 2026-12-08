@@ -1,20 +1,25 @@
 import { randomUUID } from 'node:crypto'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { getStructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-registry'
-import { findLink } from '../external-conversations/external-conversation-links'
+import { findLink, removeLink } from '../external-conversations/external-conversation-links'
 import {
   createStructuredAgentSessionOperationId,
   structuredAgentSessionPayloadFingerprint
 } from '../../shared/agent-session/lifecycle/operations/structured-agent-session-mutation'
 import type { AgentSessionOptionsResult } from '../../shared/agent-session/options/protocol/agent-session-options-result'
 import type { FeishuMessage } from './feishu-message'
-import type { Binding } from './feishu-binding'
+import { runtimeBotChats } from '../bots/bot-chat-session'
+import { mintAgentSessionOperationId } from '../runtime/orchestration/mailbox/structured-pointer/structured-pointer-operation-id'
+import { dmKey, type Binding } from './feishu-binding'
 import type { FeishuStore } from './feishu-store-ops'
 import { cardData } from './feishu-card-data'
 import { feishuMarkdown, replyFeishu } from './feishu-replies'
 import type { FeishuTransport } from './feishu-transport'
 
-const COMMAND = /^\/(model|status)(?:\s+([\s\S]*))?$/i
+const COMMAND = /^\/(model|status|stop|new)(?:\s+([\s\S]*))?$/i
+
+type CommandName = 'model' | 'status' | 'stop' | 'new'
+const COMMAND_NAMES: readonly CommandName[] = ['model', 'status', 'stop', 'new']
 const QUEUED = /^Queued \(position (\d+)\)$/i
 const LOAD = /Model load: (\d+)%/
 const QUOTA = /(Daily|Weekly) quota: \d+% left \((\d+)% used\)/g
@@ -32,17 +37,13 @@ function loadSummary(description: string | undefined): string {
   return parts.length ? `（${parts.join('. ')}）` : ''
 }
 
-export function readFeishuCommand(
-  text: string
-): { name: 'model' | 'status'; argument: string } | null {
+export function readFeishuCommand(text: string): { name: CommandName; argument: string } | null {
   const match = COMMAND.exec(text.trim())
   if (!match) {
     return null
   }
-  return {
-    name: match[1]!.toLowerCase() === 'model' ? 'model' : 'status',
-    argument: (match[2] ?? '').trim()
-  }
+  const name = COMMAND_NAMES.find((candidate) => candidate === match[1]!.toLowerCase())
+  return name ? { name, argument: (match[2] ?? '').trim() } : null
 }
 
 /** Owner-facing slash commands answered in place; the message never reaches the agent. */
@@ -73,19 +74,25 @@ export class FeishuCommands {
   private async execute(
     b: Binding,
     external: string,
-    name: 'model' | 'status',
+    name: CommandName,
     argument: string
   ): Promise<string> {
-    const linked = findLink(this.runtime.requireStore(), {
-      source: 'feishu-local',
-      externalId: external
-    })
-    const host = getStructuredAgentSessionHost()
-    if (!linked || !host) {
-      return '这个话题还没有开始过对话，先发一条消息再使用命令。'
-    }
-    const sessionId = linked.link.sessionId
     try {
+      if (name === 'stop') {
+        return await this.stop(b, external)
+      }
+      if (name === 'new') {
+        return await this.newChat(b, external)
+      }
+      const linked = findLink(this.runtime.requireStore(), {
+        source: 'feishu-local',
+        externalId: external
+      })
+      const host = getStructuredAgentSessionHost()
+      if (!linked || !host) {
+        return '这个话题还没有开始过对话，先发一条消息再使用命令。'
+      }
+      const sessionId = linked.link.sessionId
       const options = await host.readOptions(sessionId, { readsWithoutModel: false })
       return name === 'model'
         ? await this.model(b, sessionId, options, argument)
@@ -93,6 +100,62 @@ export class FeishuCommands {
     } catch (error) {
       return `命令执行失败：${error instanceof Error ? error.message : String(error)}`
     }
+  }
+
+  /** The conversation a Feishu message belongs to: the bot's Chat for a DM, else the topic's own. */
+  private async conversation(b: Binding, external: string): Promise<string | null> {
+    if (external === dmKey(b).externalId) {
+      return runtimeBotChats(this.runtime).ensure(b.bot, 'owner')
+    }
+    return (
+      findLink(this.runtime.requireStore(), { source: 'feishu-local', externalId: external })?.link
+        .sessionId ?? null
+    )
+  }
+
+  /** Ends the conversation's running turn; a turn already finished is left as it is. */
+  private async stop(b: Binding, external: string): Promise<string> {
+    const sessionId = await this.conversation(b, external)
+    const host = getStructuredAgentSessionHost()
+    if (!sessionId || !host) {
+      return '这个对话还没有开始过，没有可以停止的任务。'
+    }
+    if (host.readStatusSummary(sessionId)?.status !== 'working') {
+      return '当前没有正在进行的任务。'
+    }
+    await host.cancel(
+      { callerKey: `feishu-local:${b.account}` },
+      {
+        envelope: {
+          sessionId,
+          clientOperationId: mintAgentSessionOperationId(Date.now()),
+          expectedRuntimeFence: host.deps.store.getConversation(sessionId)?.currentFence ?? 0,
+          payloadFingerprint: structuredAgentSessionPayloadFingerprint({
+            method: 'agentSession.cancel',
+            sessionId,
+            fields: {}
+          })
+        }
+      }
+    )
+    return '已停止当前任务。'
+  }
+
+  /** A DM starts the bot's new Chat; a group topic's next message opens a new conversation. */
+  private async newChat(b: Binding, external: string): Promise<string> {
+    if (external === dmKey(b).externalId) {
+      await this.stop(b, external)
+      await runtimeBotChats(this.runtime).reset(b.bot, 'owner')
+      return '已开始新的对话，之前的对话保留在历史记录中。'
+    }
+    await this.stop(b, external)
+    const linked = removeLink(this.runtime.requireStore(), {
+      source: 'feishu-local',
+      externalId: external
+    })
+    return linked
+      ? '这个话题已开始新的对话，下一条消息会开启新的对话。'
+      : '这个话题还没有开始过对话。'
   }
 
   private async model(

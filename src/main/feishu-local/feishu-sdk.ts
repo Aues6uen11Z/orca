@@ -19,14 +19,10 @@
  * OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
  * DEALINGS IN THE SOFTWARE.
  */
-import { createReadStream } from 'node:fs'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { uploadFeishuAttachment } from './feishu-upload'
 import { addAbortSignal, type Readable } from 'node:stream'
 import type { Cache, Client, HttpInstance } from '@larksuiteoapi/node-sdk'
 import { z } from 'zod'
-import { sanitizeAgentSessionAttachmentName } from '../../shared/agent-session/agent-session-attachments'
 import {
   FEISHU_CARD_ACTION_EVENT,
   FEISHU_MESSAGE_EVENT,
@@ -48,7 +44,6 @@ const REQUEST_TIMEOUT = 20_000
 import {
   FeishuApiError,
   FeishuReplyTargetGone,
-  FeishuUploadPermissionError,
   type FeishuReply,
   type FeishuTransport
 } from './feishu-transport'
@@ -216,34 +211,9 @@ export async function openFeishuSdk(
         throw new FeishuApiError(result.code ?? null, 'DELETE')
       }
     },
-    async upload(name: string, bytes: Uint8Array) {
-      const dir = await mkdtemp(join(tmpdir(), 'orca-feishu-'))
-      try {
-        const path = join(dir, sanitizeAgentSessionAttachmentName(name))
-        await writeFile(path, bytes, { mode: 0o600, signal })
-        const file = createReadStream(path, { signal })
-        const closed = new Promise<void>((resolve) => file.once('close', resolve))
-        file.on('error', quiet)
-        try {
-          // The SDK's multipart encoder gets the file part's filename from the stream path.
-          const result = await client.im.v1.file.create({
-            data: { file_type: 'stream', file_name: name, file }
-          })
-          return z.object({ file_key: z.string().regex(/^file_[a-zA-Z0-9_-]+$/) }).parse(result)
-            .file_key
-        } catch (error) {
-          if (apiErrorCode(error) === 99991672) {
-            throw new FeishuUploadPermissionError()
-          }
-          throw new FeishuApiError(apiErrorCode(error), 'POST')
-        } finally {
-          file.destroy()
-          await closed
-        }
-      } finally {
-        await rm(dir, { recursive: true, force: true })
-      }
-    },
+    upload: (name, bytes) => uploadFeishuAttachment(client, signal, quiet, 'file', name, bytes),
+    uploadImage: (name, bytes) =>
+      uploadFeishuAttachment(client, signal, quiet, 'image', name, bytes),
     async download(mid: string, key: string, kind: 'image' | 'file', limit: number) {
       const result = await client.im.v1.messageResource.get({
         path: { message_id: mid, file_key: key },

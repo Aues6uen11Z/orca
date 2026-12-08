@@ -21,7 +21,7 @@ it('isolates recalled replies across pages and restart, and does not mark failed
   const posted: string[] = []
   const attempts: string[] = []
   let transient = true
-  const api: Pick<FeishuTransport, 'request' | 'reply' | 'upload' | 'unreact'> = {
+  const api: Pick<FeishuTransport, 'request' | 'reply' | 'upload' | 'uploadImage' | 'unreact'> = {
     request: async (method, path) => {
       if (path.includes('om_bad')) {
         throw new FeishuApiError(230011, method)
@@ -44,6 +44,7 @@ it('isolates recalled replies across pages and restart, and does not mark failed
       return `${original}_sent`
     },
     upload: async () => 'file_fixture',
+    uploadImage: async () => 'img_fixture',
     unreact: async () => {}
   }
   const store: FeishuStore = {
