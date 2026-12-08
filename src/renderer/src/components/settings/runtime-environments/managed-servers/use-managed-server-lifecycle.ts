@@ -144,7 +144,8 @@ export function useManagedServerLifecycle({
         if (forceable) {
           setConfirmingForceUpdate({
             incumbentVersion,
-            ...(forceable === 'uncounted' ? { uncounted: true as const } : {})
+            ...(forceable === 'uncounted' ? { uncounted: true as const } : {}),
+            ...(forceable === 'chats' ? { chats: true as const } : {})
           })
         } else if (action === 'update' || action === 'forceUpdate') {
           setConfirmingForceUpdate(null)

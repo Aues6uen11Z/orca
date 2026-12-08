@@ -49,7 +49,7 @@ export function recountLostInProcessCount(
 }
 
 /** `live-terminals` passes only a counted live-terminal deferral, never an uncounted census. */
-export type OrcadUpdateForce = boolean | 'live-terminals'
+export type OrcadUpdateForce = boolean | 'live-terminals' | 'live-chats'
 
 export type OrcadUpdateDeferCode =
   | 'orcad_update_terminals_running'
@@ -187,10 +187,17 @@ export function planOrcadUpdate(input: {
   // A chat's provider runs inside orcad, so the restart ends its turn though terminals survive;
   // passing live terminals never covers that. Only full force (which accepts losses) goes on.
   const chats = input.census.chatSessions
-  if (liveSessions > 0 && typeof chats === 'number' && chats > 0 && input.force !== true) {
+  if (
+    liveSessions > 0 &&
+    typeof chats === 'number' &&
+    chats > 0 &&
+    input.force !== true &&
+    input.force !== 'live-chats'
+  ) {
     return {
       action: 'defer',
       code: ORCAD_UPDATE_CHATS_RUNNING_CODE,
+      forceable: true,
       reason:
         `${chats} chat${chats === 1 ? ' runs' : 's run'} on this host, and restarting its server ` +
         'would end their current turns. Update when they finish.'

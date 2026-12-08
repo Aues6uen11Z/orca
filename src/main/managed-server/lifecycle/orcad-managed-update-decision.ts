@@ -74,7 +74,11 @@ export function managedOrcadUpdateForce(input: {
   endInProcessTerminals?: boolean
 }): OrcadUpdateForce | undefined {
   if (input.pastLiveTerminals) {
-    return input.pastLiveTerminals.uncounted ? true : 'live-terminals'
+    return input.pastLiveTerminals.uncounted
+      ? true
+      : input.pastLiveTerminals.chats
+        ? 'live-chats'
+        : 'live-terminals'
   }
   if (!input.force) {
     return input.force

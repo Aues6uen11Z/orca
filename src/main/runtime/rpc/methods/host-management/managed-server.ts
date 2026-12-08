@@ -45,7 +45,8 @@ export const MANAGED_SERVER_METHODS = [
         pastLiveTerminals
           ? {
               incumbentVersion: pastLiveTerminals.incumbentVersion,
-              ...(pastLiveTerminals.uncounted ? { uncounted: true as const } : {})
+              ...(pastLiveTerminals.uncounted ? { uncounted: true as const } : {}),
+              ...(pastLiveTerminals.chats ? { chats: true as const } : {})
             }
           : undefined,
         endInProcessTerminals === true

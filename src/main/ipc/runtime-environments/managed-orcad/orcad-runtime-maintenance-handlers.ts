@@ -23,7 +23,7 @@ export function registerOrcadRuntimeMaintenanceHandlers(
       args: {
         selector: string
         force?: boolean
-        pastLiveTerminals?: { incumbentVersion?: unknown; uncounted?: unknown }
+        pastLiveTerminals?: { incumbentVersion?: unknown; uncounted?: unknown; chats?: unknown }
       }
     ) => {
       const incumbentVersion = args?.pastLiveTerminals?.incumbentVersion
@@ -32,7 +32,8 @@ export function registerOrcadRuntimeMaintenanceHandlers(
         (typeof incumbentVersion === 'string' || incumbentVersion === null)
           ? {
               incumbentVersion,
-              ...(args.pastLiveTerminals.uncounted === true ? { uncounted: true as const } : {})
+              ...(args.pastLiveTerminals.uncounted === true ? { uncounted: true as const } : {}),
+              ...(args.pastLiveTerminals.chats === true ? { chats: true as const } : {})
             }
           : undefined
       return actions.update(

@@ -13533,7 +13533,8 @@
             "updateAnyway": "仍然更新",
             "notNow": "暂不",
             "forceUpdate": "此主机上有终端正在运行。更新期间它们会继续运行，Orca 服务器重启后其窗格会重新连接",
-            "forceUpdateUncounted": "Orca 无法统计此主机上的终端数量。只有在该主机上没有终端守护进程运行时才会继续更新，且由 Orca 服务器自身运行的终端都会结束"
+            "forceUpdateUncounted": "Orca 无法统计此主机上的终端数量。只有在该主机上没有终端守护进程运行时才会继续更新，且由 Orca 服务器自身运行的终端都会结束",
+            "forceUpdateChats": "此主机上有打开的聊天。更新会结束它们当前正在进行的回合；终端会保持运行，Orca 的服务器重启后终端面板会自动重连。"
           },
           "description": "Orca 会将自身安装到空的 SSH 主机上，并自动保持最新",
           "deploy": {

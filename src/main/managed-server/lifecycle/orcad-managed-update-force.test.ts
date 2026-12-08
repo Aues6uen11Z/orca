@@ -43,6 +43,34 @@ describe('managedOrcadUpdateForce', () => {
     expect(managedOrcadUpdateForce({ endInProcessTerminals: true })).toBeUndefined()
   })
 
+  it('passes chats only once Update anyway accepted ending their turns, on the live daemon', () => {
+    const force = managedOrcadUpdateForce({
+      pastLiveTerminals: { incumbentVersion: 'v1', chats: true }
+    })
+    const census: OrcadTerminalCensus = {
+      liveSessions: 2,
+      startedSinceActivation: 0,
+      daemonProtocolVersion: CURRENT_ORCAD_DAEMON_PROTOCOL.protocolVersion,
+      inProcessSessions: 0,
+      chatSessions: 2
+    }
+    const plan = (withForce: typeof force) =>
+      planOrcadUpdate({
+        record: { ...emptyOrcadActivationRecord(), active: 'v1' },
+        candidateVersion: 'v2',
+        census,
+        candidateDaemonProtocol: CURRENT_ORCAD_DAEMON_PROTOCOL,
+        ...(withForce === undefined ? {} : { force: withForce })
+      })
+    expect(force).toBe('live-chats')
+    expect(plan(undefined)).toMatchObject({
+      action: 'defer',
+      code: 'orcad_update_chats_running',
+      forceable: true
+    })
+    expect(plan(force)).toMatchObject({ action: 'proceed', preservesLiveDaemon: true })
+  })
+
   it('keeps the desktop Update anyway levels', () => {
     expect(
       managedOrcadUpdateForce({

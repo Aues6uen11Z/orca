@@ -53,12 +53,15 @@ export function isOrcadUncountedTerminalsDeferral(code: string): boolean {
 /** The confirmation an Update anyway needs after a deferred update, or null when force cannot pass it. */
 export function orcadUpdateAnywayConfirmation(
   result: { outcome: string } | OrcadManagedDeferral
-): 'counted' | 'uncounted' | null {
+): 'counted' | 'uncounted' | 'chats' | null {
   if (result.outcome !== 'deferred' || !('code' in result) || result.forceable !== true) {
     return null
   }
   if (result.code === ORCAD_UPDATE_TERMINALS_RUNNING_CODE) {
     return 'counted'
+  }
+  if (result.code === ORCAD_UPDATE_CHATS_RUNNING_CODE) {
+    return 'chats'
   }
   return isOrcadUncountedTerminalsDeferral(result.code) ? 'uncounted' : null
 }
@@ -68,6 +71,8 @@ export type OrcadManagedPastLiveTerminals = {
   incumbentVersion: string | null
   /** The terminal count was unknown; the user accepted that terminals the server runs itself end. */
   uncounted?: true
+  /** The user accepted that the chats on this host lose their current turns; terminals keep running. */
+  chats?: true
 }
 
 export type OrcadManagedDeployResult =

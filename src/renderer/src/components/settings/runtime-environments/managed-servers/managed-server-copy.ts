@@ -73,9 +73,19 @@ export function terminalCensusLabel(
 }
 
 /** Copy for Update anyway; it states only what the forced update was verified to keep. */
-export function forceUpdateMessage(t: Translate = translate, uncounted = false): string {
+export function forceUpdateMessage(
+  t: Translate = translate,
+  uncounted = false,
+  chats = false
+): string {
   if (uncounted) {
     return uncountedForceUpdateMessage(t)
+  }
+  if (chats) {
+    return t(
+      'auto.components.settings.managedServers.row.forceUpdateChats',
+      'Chats are open on this host. Their current turns end; terminals keep running through the update, and their panes reconnect when Orca’s server restarts.'
+    )
   }
   return t(
     'auto.components.settings.managedServers.row.forceUpdate',
