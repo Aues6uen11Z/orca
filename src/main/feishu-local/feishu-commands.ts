@@ -47,12 +47,14 @@ export function readFeishuCommand(text: string): { name: CommandName; argument: 
 }
 
 /** Whether the conversation has a turn in flight. A Feishu conversation publishes no status
- *  feed, so this reads the host's own record of the chat's work rather than the published summary. */
+ *  feed, so this reads the status the chat's own journal projects. */
 async function runningTurn(
   host: NonNullable<ReturnType<typeof getStructuredAgentSessionHost>>,
   sessionId: string
 ): Promise<boolean> {
-  return Boolean((await host.currentWork(sessionId))?.activeTurn())
+  const fence = host.deps.store.getConversation(sessionId)?.currentFence
+  const reads = (await host.conversation(sessionId)).journal.reads
+  return (await reads.statusState(fence)).summary.status === 'working'
 }
 
 /** Owner-facing slash commands answered in place; the message never reaches the agent. */
