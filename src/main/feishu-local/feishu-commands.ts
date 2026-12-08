@@ -113,15 +113,21 @@ export class FeishuCommands {
     }
   }
 
-  /** The conversation a Feishu message belongs to: the bot's Chat for a DM, else the topic's own. */
+  /** The conversation a Feishu message belongs to, as its delivery routes it: the chat the place
+   *  is linked to, else the bot's Chat for a DM. A DM stays linked to its first chat, so the bot's
+   *  Chat alone can name another conversation than the one the DM is having. */
   private async conversation(b: Binding, external: string): Promise<string | null> {
+    const linked = findLink(this.runtime.requireStore(), {
+      source: 'feishu-local',
+      externalId: external
+    })
+    if (linked) {
+      return linked.link.sessionId
+    }
     if (external === dmKey(b).externalId) {
       return runtimeBotChats(this.runtime).ensure(b.bot, 'owner')
     }
-    return (
-      findLink(this.runtime.requireStore(), { source: 'feishu-local', externalId: external })?.link
-        .sessionId ?? null
-    )
+    return null
   }
 
   /** Ends the conversation's running turn; a turn already finished is left as it is. */
