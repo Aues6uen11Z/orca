@@ -33,6 +33,8 @@ export function AgentPickerModelRow({
       data-current={current}
       aria-current={current || undefined}
       onSelect={onSelect}
+      // The model list fixes each row's height; a row with a line under its name grows to fit it.
+      style={description ? { height: 'auto', paddingTop: 6, paddingBottom: 6 } : undefined}
       // Keep focus in search; a pick that leaves the picker open keeps typing and Shift+Tab working.
       onMouseDown={(event) => event.preventDefault()}
     >
