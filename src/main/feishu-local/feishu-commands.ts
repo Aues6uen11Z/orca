@@ -11,6 +11,7 @@ import type { FeishuMessage } from './feishu-message'
 import { runtimeBotChats } from '../bots/bot-chat-session'
 import { mintAgentSessionOperationId } from '../runtime/orchestration/mailbox/structured-pointer/structured-pointer-operation-id'
 import { dmKey, type Binding } from './feishu-binding'
+import { forgetFeishuStop, noteFeishuStop } from './feishu-stopped-turns'
 import type { FeishuStore } from './feishu-store-ops'
 import { cardData } from './feishu-card-data'
 import { feishuMarkdown, replyFeishu } from './feishu-replies'
@@ -140,21 +141,27 @@ export class FeishuCommands {
     if (!(await runningTurn(host, sessionId))) {
       return '当前没有正在进行的任务。'
     }
-    await host.cancel(
-      { callerKey: `feishu-local:${b.account}` },
-      {
-        envelope: {
-          sessionId,
-          clientOperationId: mintAgentSessionOperationId(Date.now()),
-          expectedRuntimeFence: host.deps.store.getConversation(sessionId)?.currentFence ?? 0,
-          payloadFingerprint: structuredAgentSessionPayloadFingerprint({
-            method: 'agentSession.cancel',
+    noteFeishuStop(sessionId)
+    try {
+      await host.cancel(
+        { callerKey: `feishu-local:${b.account}` },
+        {
+          envelope: {
             sessionId,
-            fields: {}
-          })
+            clientOperationId: mintAgentSessionOperationId(Date.now()),
+            expectedRuntimeFence: host.deps.store.getConversation(sessionId)?.currentFence ?? 0,
+            payloadFingerprint: structuredAgentSessionPayloadFingerprint({
+              method: 'agentSession.cancel',
+              sessionId,
+              fields: {}
+            })
+          }
         }
-      }
-    )
+      )
+    } catch (error) {
+      forgetFeishuStop(sessionId)
+      throw error
+    }
     return '已停止当前任务。'
   }
 
