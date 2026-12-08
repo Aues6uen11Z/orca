@@ -46,6 +46,15 @@ export function readFeishuCommand(text: string): { name: CommandName; argument: 
   return name ? { name, argument: (match[2] ?? '').trim() } : null
 }
 
+/** Whether the conversation has a turn in flight. A Feishu conversation publishes no status
+ *  feed, so this reads the host's own record of the chat's work rather than the published summary. */
+async function runningTurn(
+  host: NonNullable<ReturnType<typeof getStructuredAgentSessionHost>>,
+  sessionId: string
+): Promise<boolean> {
+  return Boolean((await host.currentWork(sessionId))?.activeTurn())
+}
+
 /** Owner-facing slash commands answered in place; the message never reaches the agent. */
 export class FeishuCommands {
   constructor(
@@ -120,7 +129,7 @@ export class FeishuCommands {
     if (!sessionId || !host) {
       return '这个对话还没有开始过，没有可以停止的任务。'
     }
-    if (host.readStatusSummary(sessionId)?.status !== 'working') {
+    if (!(await runningTurn(host, sessionId))) {
       return '当前没有正在进行的任务。'
     }
     await host.cancel(
@@ -225,7 +234,7 @@ export class FeishuCommands {
     const current = options.current.model
     const label = models.find((model) => model.id === current)?.label ?? current ?? '未报告'
     const summary = host.readStatusSummary(sessionId)
-    const running = summary?.status === 'working'
+    const running = Boolean(await runningTurn(host, sessionId))
     const used = options.contextUsage?.current.used
     const window = options.contextUsage?.current.window
     const context = !used
