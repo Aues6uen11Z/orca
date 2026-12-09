@@ -168,9 +168,11 @@ export async function drainFeishuOutbox(
           }
         )
         // A turn /stop ended reads as cancelled, or as interrupted when the stop caught it early.
+        // Only the turn's own answer row speaks for it; its other rows leave the note to that row.
         const stoppedByCommand =
+          fill.answerDeliveryId === row.deliveryId &&
           (fill.outcome === 'cancelled' || fill.outcome === 'interrupted') &&
-          takeFeishuStop(row.sessionId)
+          takeFeishuStop(row.sessionId, fill.turnStartedAt)
         const held =
           stoppedByCommand && !fill.prose && text === outcomeSentence(fill.outcome, 'Orca')
         if (!held && (!id || !(await cards.publish(id)))) {
