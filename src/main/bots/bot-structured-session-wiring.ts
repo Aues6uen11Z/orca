@@ -1,4 +1,5 @@
 // A host's structured-session wiring for bots: preambles, own tools, the turn context, and look-around turns.
+import { LARK_CLI_PROFILE_ENV } from '../feishu-local/feishu-lark-cli'
 import type { Bot } from '../../shared/bot-types'
 import { BoundedMap } from '../../shared/collections/bounded-map'
 import type { KnownPairedBotRoster } from './paired-bot-rosters'
@@ -81,6 +82,8 @@ export function botStructuredSessionWiring(deps: {
   clientName?: (installationId: string) => string | null
   /** Moves saved values an older Orca left behind out of reach; a launch waits for it. */
   scrubToolSecrets?: (bot: Bot) => Promise<void>
+  /** The lark-cli profile of the bot's own Feishu app on this host; undefined without one. */
+  larkCliProfile?: (botId: string) => string | undefined
 }): Required<
   Pick<
     StructuredAgentSessionRuntimeDeps,
@@ -181,20 +184,23 @@ export function botStructuredSessionWiring(deps: {
     clientName: deps.clientName
   })
   return {
-    resolveSessionInstructions: (record, launchDirectory, linkedSkills, eachStart) => {
+    resolveSessionInstructions: async (record, launchDirectory, linkedSkills, eachStart) => {
       const bot = botOfRecord(record)
-      return botSessionInstructions(
+      const instructions = await botSessionInstructions(
         turnContext,
         bot ? [bot] : [],
         { ...record, instructionsEachStart: eachStart },
         launchDirectory,
         linkedSkills
       )
+      const profile = bot ? deps.larkCliProfile?.(bot.id) : undefined
+      return profile ? `${instructions}\n\n${larkCliInstructions(profile)}` : instructions
     },
     resolveSessionEnv: async (record) => {
       const bot = botOfRecord(record)
+      const profile = bot ? deps.larkCliProfile?.(bot.id) : undefined
       if (!bot?.projectId) {
-        return {}
+        return profile ? { [LARK_CLI_PROFILE_ENV]: profile } : {}
       }
       // Never seal owner project secrets into a long-lived bot child process that can serve mixed principals.
       const resolved = await resolveBotProjectRuntimeEnv({
@@ -202,7 +208,7 @@ export function botStructuredSessionWiring(deps: {
         store: deps.store(),
         isOwnerTurn: false
       })
-      return resolved.env
+      return { ...(profile ? { [LARK_CLI_PROFILE_ENV]: profile } : {}), ...resolved.env }
     },
     // The agent turned its roots down after launch: its next turn gets the list.
     reportSessionLinkedSkills: (sessionId, linkedSkills) => {
@@ -322,4 +328,9 @@ export function botStructuredSessionWiring(deps: {
       deps.lookAround.lookTurnIsQuiet(sessionId, outcome, usageLimited === true),
     isBotHome: (workspaceId) => lookup.byHome(workspaceId) !== null
   }
+}
+
+/** What a bot is told of the lark-cli profile its Feishu app has on this host. */
+function larkCliInstructions(profile: string): string {
+  return `lark-cli on this host is bound to this bot's own Feishu app (profile ${profile}): run \`lark-cli …\` to act in Feishu as the bot, adding \`--as bot\` where a command asks for the identity. \`--as user\` acts as the owner once they authorized the profile.`
 }

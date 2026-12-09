@@ -16,10 +16,10 @@ import { cardData } from './feishu-card-data'
 import { feishuMarkdown, replyFeishu } from './feishu-replies'
 import type { FeishuTransport } from './feishu-transport'
 
-const COMMAND = /^\/(model|status|stop|new)(?:\s+([\s\S]*))?$/i
+const COMMAND = /^\/(model|status|stop|new|lark-login)(?:\s+([\s\S]*))?$/i
 
-type CommandName = 'model' | 'status' | 'stop' | 'new'
-const COMMAND_NAMES: readonly CommandName[] = ['model', 'status', 'stop', 'new']
+type CommandName = 'model' | 'status' | 'stop' | 'new' | 'lark-login'
+const COMMAND_NAMES: readonly CommandName[] = ['model', 'status', 'stop', 'new', 'lark-login']
 const QUEUED = /^Queued \(position (\d+)\)$/i
 const LOAD = /Model load: (\d+)%/
 const QUOTA = /(Daily|Weekly) quota: \d+% left \((\d+)% used\)/g
@@ -62,7 +62,8 @@ export class FeishuCommands {
   constructor(
     private readonly runtime: OrcaRuntimeService,
     private readonly store: FeishuStore,
-    private readonly api: () => Promise<Pick<FeishuTransport, 'reply'>>
+    private readonly api: () => Promise<Pick<FeishuTransport, 'reply'>>,
+    private readonly larkCliAuthorize: () => boolean = () => false
   ) {}
 
   async handle(b: Binding, m: FeishuMessage, external: string, chat: string): Promise<boolean> {
@@ -97,6 +98,11 @@ export class FeishuCommands {
       }
       if (name === 'new') {
         return await this.newChat(b, external)
+      }
+      if (name === 'lark-login') {
+        return this.larkCliAuthorize()
+          ? '已私聊你 lark-cli 的授权链接，打开它完成授权（10 分钟内有效）。'
+          : '这台主机没有为这个机器人配置 lark-cli 身份：请安装 lark-cli 后重新连接飞书。'
       }
       const linked = findLink(this.runtime.requireStore(), {
         source: 'feishu-local',

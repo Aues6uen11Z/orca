@@ -266,6 +266,10 @@ export class FeishuLocalHost {
       c.wake()
     }
   }
+  /** The lark-cli profile of the bot's own Feishu app on this host; undefined without one. */
+  larkCliProfileOf(botId: string): string | undefined {
+    return this.active.get(botId)?.larkCli.sessionProfile() ?? undefined
+  }
   /** An action as the bot in Feishu, on its live connection; refuses when this host may not act as it. */
   async actAs<T>(botId: string, act: (c: FeishuConnection) => Promise<T>): Promise<T> {
     const c = this.acting(botId)

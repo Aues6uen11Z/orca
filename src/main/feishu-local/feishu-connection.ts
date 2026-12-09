@@ -5,6 +5,7 @@ import { FeishuMessageIngress } from './feishu-message-ingress'
 import { FeishuInteractions } from './feishu-interactions'
 import { FeishuPairing } from './feishu-pairing'
 import { FeishuPostRefused, feishuPlaces, postFeishuMessage } from './feishu-post'
+import { FeishuLarkCliBinding } from './feishu-lark-cli'
 import { FeishuCommands } from './feishu-commands'
 import { setTimeout as delay } from 'node:timers/promises'
 import type { FeishuLocalState, FeishuPlaces } from '../../shared/bots/feishu-local'
@@ -39,6 +40,7 @@ export class FeishuConnection {
   private again = false
   private deliveryRetry: 'retrying' | 'upload-permission' | null = null
   private readonly directory = new FeishuPeopleDirectory()
+  readonly larkCli = new FeishuLarkCliBinding(this)
   private readonly ingress: FeishuMessageIngress
   private readonly interactions: FeishuInteractions
   constructor(
@@ -47,12 +49,8 @@ export class FeishuConnection {
     private readonly scope: string,
     readonly binding: Binding
   ) {
-    const api = async (): Promise<FeishuTransport> => {
-      if (!this.transport) {
-        throw new Error('Feishu is not connected')
-      }
-      return this.transport
-    }
+    const api = async () =>
+      (await this.transport) ?? Promise.reject(new Error('Feishu is not connected'))
     this.ingress = new FeishuMessageIngress(
       this.inbox,
       api,
@@ -61,7 +59,7 @@ export class FeishuConnection {
         const bot = this.bot()
         return bot ? bot.members : []
       },
-      new FeishuCommands(runtime, inbox, api)
+      new FeishuCommands(runtime, inbox, api, () => this.larkCli.requestAuthorization())
     )
     this.interactions = new FeishuInteractions(
       runtime,
@@ -101,6 +99,7 @@ export class FeishuConnection {
     }
     this.watch()
     this.transport = openFeishuSdk(this.binding.app, secret, this.signal)
+    void this.larkCli.provision(this.binding.app, secret)
     this.consumer = this.listen(this.transport)
     this.wake()
   }
@@ -175,6 +174,7 @@ export class FeishuConnection {
               return
             }
             this.setPhase(this.binding.owner ? 'listening' : 'pairing')
+            void this.larkCli.ask()
             backoff = 1000
             this.wake()
           },
@@ -232,6 +232,7 @@ export class FeishuConnection {
       this.binding.pairedAt = Number(m.create_time)
       this.setPhase('listening')
       this.watch()
+      void this.larkCli.ask()
       this.wake()
     }
   }
