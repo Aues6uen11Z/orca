@@ -113,14 +113,11 @@ export async function requestLarkCliUserAuthorization(
   if (!started) {
     return null
   }
+  // The polling command's own output does not say plainly whether it succeeded; the profile does.
   const authorized = larkCli(['auth', 'login', '--device-code', started.device_code, '--json'], {
     profile,
     timeoutMs: (started.expires_in + 30) * 1000
-  }).then(
-    (answer) =>
-      answer !== null &&
-      z.object({ ok: z.boolean() }).safeParse(JSON.parse(answer)).data?.ok !== false
-  )
+  }).then(async () => (await larkCliUserAuthorized(profile)) === true)
   return { url: started.verification_url, authorized }
 }
 
@@ -180,7 +177,16 @@ export class FeishuLarkCliBinding {
   }
 
   private async askForAuthorization(profile: string): Promise<void> {
-    if ((await larkCliUserAuthorized(profile)) !== false) {
+    const state = await larkCliUserAuthorized(profile)
+    if (state === true) {
+      await this.connection.post(
+        'me',
+        'lark-cli 身份已经获得你的授权，无需重复授权。',
+        `lark-cli-already-authorized:${Date.now()}`
+      )
+      return
+    }
+    if (state !== false) {
       return
     }
     const request = await requestLarkCliUserAuthorization(profile)
