@@ -50,5 +50,6 @@ export async function feishuReplyAllowed(
   }
   const sender = await inbox.sender(b.account, mid)
   const bot = bots.find((entry) => entry.id === b.bot && !entry.paused)
-  return Boolean(bot && feishuAsker(b, bot.members, sender))
+  // A lane the owner did not open in a group is someone's private chat, which takes their direct grant.
+  return Boolean(bot && feishuAsker(b, bot.members, sender, route ? !route.group : true))
 }

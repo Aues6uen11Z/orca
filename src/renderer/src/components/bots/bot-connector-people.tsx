@@ -140,6 +140,7 @@ export function BotPeopleChips({
   owner,
   members,
   onRemove,
+  control,
   add,
   ownerTag = true
 }: {
@@ -147,6 +148,8 @@ export function BotPeopleChips({
   owner: string
   members: readonly BotMember[]
   onRemove: (member: BotMember) => void
+  /** After a person's name, e.g. a connector's separate private-chat grant. */
+  control?: (member: BotMember) => React.ReactNode
   /** The Add control, last in the row. */
   add?: React.ReactNode
   /** "· Owner" after the owner's name. */
@@ -190,6 +193,7 @@ export function BotPeopleChips({
             </button>
           </span>
           <span className="truncate">{memberName(member)}</span>
+          {control?.(member)}
         </li>
       ))}
       {hidden > 0 ? (

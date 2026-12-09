@@ -15,8 +15,7 @@ const person = lazyZodSchema(() =>
   z.object({
     member_id: z.string().regex(/^ou_[a-zA-Z0-9_-]+$/),
     member_id_type: z.literal('open_id'),
-    name: z.string().trim().min(1).max(200),
-    is_agent: z.boolean().optional()
+    name: z.string().trim().min(1).max(200)
   })
 )
 export type FeishuPeople = { members: { id: string; name: string }[]; complete: boolean }
@@ -83,7 +82,8 @@ export async function feishuChats(
   })
 }
 
-/** Only the bot's own group membership, never the owner's user-token address book. */
+/** The bot's own group membership, never the owner's user-token address book. Agents are listed
+ *  beside people: they ask too. */
 export async function feishuPeople(
   api: Pick<FeishuTransport, 'request'>,
   signal: AbortSignal
@@ -103,7 +103,7 @@ export async function feishuPeople(
         member_id_type: 'open_id'
       })) {
         const p = person.safeParse(entry).data
-        if (p && !p.is_agent) {
+        if (p) {
           people.set(p.member_id, { id: p.member_id, name: p.name })
         }
       }
@@ -113,6 +113,20 @@ export async function feishuPeople(
     }
   }
   return { members: [...people.values()], complete: complete && chats.length <= 100 }
+}
+
+/** Everyone in one chat, as `/grant all` grants them. */
+export async function feishuChatPeople(
+  api: Pick<FeishuTransport, 'request'>,
+  chatId: string
+): Promise<{ id: string; name: string }[]> {
+  const { items } = await feishuPage(api, `/open-apis/im/v1/chats/${chatId}/members`, {
+    member_id_type: 'open_id'
+  })
+  return items.flatMap((entry) => {
+    const p = person.safeParse(entry).data
+    return p ? [{ id: p.member_id, name: p.name }] : []
+  })
 }
 
 export class FeishuPeopleDirectory {

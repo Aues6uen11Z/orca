@@ -44,6 +44,8 @@ export type BotWhoCanAskService = {
   idleHint?: { title: string; detail: string }
   /** The owner's own account here, listed as the owner rather than offered; null when unknown. */
   ownerId: string | null
+  /** A control on each listed person's chip, e.g. a connector's separate private-chat grant. */
+  memberControl?: (member: BotMember) => React.ReactNode
   /** The owner's other accounts here (GitHub's other linked logins): found as the owner, never offered. */
   otherOwnerIds?: readonly string[]
   /** Its name there, e.g. "@orca-bots"; null when unknown. */
@@ -241,6 +243,7 @@ export function BotWhoCanAskList({
         <BotPeopleChips
           owner={owner}
           members={listed}
+          control={service.memberControl}
           onRemove={remove}
           ownerTag={!compact}
           add={compact ? undefined : addPeople}

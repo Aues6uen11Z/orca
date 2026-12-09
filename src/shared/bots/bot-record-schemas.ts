@@ -89,7 +89,9 @@ export const BotMemberSchema = lazyZodSchema(() =>
     /** The service's picture of them, as it gave it when they were added; Slack's only. */
     avatarUrl: optionalConnectorAvatarUrl,
     /** `app`: another Slack app's bot user, not a person. Absent for a person; an unknown kind reads as absent, so a newer one never voids the bot. */
-    kind: z.literal('app').optional().catch(undefined)
+    kind: z.literal('app').optional().catch(undefined),
+    /** May also ask the bot in a private chat, where that takes a grant of its own (Feishu). Absent, in its group threads only. */
+    direct: z.literal(true).optional().catch(undefined)
   })
 )
 

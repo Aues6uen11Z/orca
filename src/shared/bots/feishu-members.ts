@@ -5,10 +5,13 @@ export const feishuMembersOf = (members: readonly BotMember[], appId: string): B
     (m) => botMemberSource(m) === 'feishu-local' && m.workspaceId === appId && m.kind !== 'app'
   )
 
+/** Who may ask: the owner anywhere, or a listed person. A private chat of anyone but the owner
+ *  takes the person's separate `direct` grant. */
 export function feishuAsker(
   binding: { app: string; owner: string | null },
   members: readonly BotMember[],
-  sender: string | null
+  sender: string | null,
+  privateChat = false
 ): { userId: string; role: 'owner' | 'member'; name?: string } | null {
   if (!binding.owner || !sender) {
     return null
@@ -17,7 +20,8 @@ export function feishuAsker(
     return { userId: sender, role: 'owner' }
   }
   const member = feishuMembersOf(members, binding.app).find((m) => m.id === sender)
-  return member
-    ? { userId: sender, role: 'member', ...(member.name ? { name: member.name } : {}) }
-    : null
+  if (!member || (privateChat && !member.direct)) {
+    return null
+  }
+  return { userId: sender, role: 'member', ...(member.name ? { name: member.name } : {}) }
 }

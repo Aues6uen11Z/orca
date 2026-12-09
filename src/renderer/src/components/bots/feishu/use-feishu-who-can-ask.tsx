@@ -4,12 +4,14 @@ import type { FeishuLocalState } from '../../../../../shared/bots/feishu-local'
 import { feishuMembersOf } from '../../../../../shared/bots/feishu-members'
 import type { BotWhoCanAskService, BotWhoCanAskFound } from '../BotWhoCanAskList'
 import { feishuCall } from './feishu-local-client'
+import { FeishuDirectToggle } from './FeishuDirectToggle'
 
 export function useFeishuWhoCanAsk(bot: Bot, state: FeishuLocalState): BotWhoCanAskService {
   const t = useTranslate()
   const app = state.appId ?? ''
   return {
     listed: (members) => feishuMembersOf(members, app),
+    memberControl: (member) => <FeishuDirectToggle bot={bot} member={member} />,
     stamp: { source: 'feishu-local', workspaceId: app },
     max: BOT_MAX_MEMBERS,
     search: async (query) => {
@@ -50,7 +52,7 @@ export function useFeishuWhoCanAsk(bot: Bot, state: FeishuLocalState): BotWhoCan
     outsiders: state.ownerId
       ? t(
           'bots.feishu.peopleOthers',
-          'Only you and the people listed here can ask in Feishu private chats and group threads. Others’ messages do not start work. Each person answers their own conversation’s buttons.'
+          'Only you and the people listed here can ask in Feishu group threads. Others’ messages do not start work. A person messages the bot privately only with their Private chat switch on. Each person answers their own conversation’s buttons.'
         )
       : null,
     notYet: t(

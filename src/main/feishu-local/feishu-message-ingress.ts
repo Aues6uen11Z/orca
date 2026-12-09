@@ -28,7 +28,10 @@ export class FeishuMessageIngress {
     return this.botName
   }
   async receive(b: Binding, m: FeishuMessage): Promise<void> {
-    if (!feishuAsker(b, this.members(), m.sender_id) || m.sender_type === 'bot') {
+    if (
+      !feishuAsker(b, this.members(), m.sender_id, m.chat_type === 'p2p') ||
+      m.sender_type === 'bot'
+    ) {
       return
     }
     if (m.chat_type === 'p2p' && m.sender_id === b.owner && b.chat !== m.chat_id) {
@@ -52,13 +55,20 @@ export class FeishuMessageIngress {
         return
       }
     }
-    if (this.commands && (await this.commands.handle(b, m, external, m.chat_id))) {
+    // The bot's own mention is not part of what was said, to the agent or to a command.
+    const content = this.botOpenId
+      ? (m.mentions ?? [])
+          .filter((mention) => mention.id === this.botOpenId)
+          .reduce((text, mention) => text.replaceAll(mention.key, ''), m.content)
+          .trim() || m.content
+      : m.content
+    if (this.commands && (await this.commands.handle(b, { ...m, content }, external, m.chat_id))) {
       return
     }
     const history = !own
       ? await feishuThreadContext(await this.api(), b, m, this.signal, this.members)
       : []
-    if (!feishuAsker(b, this.members(), m.sender_id)) {
+    if (!feishuAsker(b, this.members(), m.sender_id, m.chat_type === 'p2p')) {
       return
     }
     await this.store.putRoute(b.account, m.message_id, {
@@ -79,12 +89,7 @@ export class FeishuMessageIngress {
       b,
       {
         ...m,
-        content: this.botOpenId
-          ? (m.mentions ?? [])
-              .filter((mention) => mention.id === this.botOpenId)
-              .reduce((text, mention) => text.replaceAll(mention.key, ''), m.content)
-              .trim() || m.content
-          : m.content
+        content
       },
       history,
       this.members(),

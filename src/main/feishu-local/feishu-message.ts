@@ -47,7 +47,7 @@ const event = lazyZodSchema(() =>
 )
 
 type Message = z.infer<typeof event>['message']
-export type FeishuMessage = Message & {
+export type FeishuMessage = Omit<Message, 'mentions'> & {
   type?: typeof FEISHU_MESSAGE_EVENT
   sender_id: string
   event_id: string

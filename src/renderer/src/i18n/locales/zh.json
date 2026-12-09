@@ -27919,7 +27919,16 @@
       "qrAlt": "飞书应用二维码",
       "scanHint": "用飞书扫码后确认创建应用。二维码 {{minutes}} 分钟内有效。",
       "openLink": "在浏览器中打开",
-      "manual": "使用已有应用的凭据"
+      "manual": "使用已有应用的凭据",
+      "peopleError": "无法读取飞书群成员。请检查连接状态，以及机器人查看群成员的权限。",
+      "peopleSearch": "按姓名或飞书 ID 搜索",
+      "peopleHeading": "机器人所在飞书群里的人",
+      "peopleNoMatch": "没有找到：{{query}}",
+      "peopleHint": "先把这个人和机器人拉进同一个群，再重新打开此列表。这里只列出机器人能读取到的人。",
+      "peopleOthers": "只有你和这里列出的人可以在飞书群里向机器人提问，其他人的消息不会触发任务。只有打开「私聊」开关的人才能私聊机器人。每个人回答自己对话里的按钮。",
+      "peoplePairFirst": "请先连接并配对这个飞书应用，再添加其他人。",
+      "direct": "私聊",
+      "directToggle": "允许 {{name}} 私聊 {{bot}}"
     },
     "connectorBrowser": {
       "openIn": "打开方式…",

@@ -226,6 +226,10 @@ it('requires each group asker’s first mention, preserves their own lane, and r
       message_id: 'om_dm',
       event_id: 'dm'
     }
+    // A group grant alone opens no private chat.
+    await ingress.receive(b, dm)
+    expect(store.next(b.account)).toBeUndefined()
+    members = [{ ...grant, direct: true }]
     await ingress.receive(b, dm)
     expect(store.next(b.account)?.sender).toBe(grant.id)
     expect(store.messageRoute(b.account, dm.message_id)?.chat).toBe('oc_member_dm')

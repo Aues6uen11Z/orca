@@ -14,12 +14,20 @@ import { dmKey, type Binding } from './feishu-binding'
 import type { FeishuStore } from './feishu-store-ops'
 import { cardData } from './feishu-card-data'
 import { feishuMarkdown, replyFeishu } from './feishu-replies'
+import { grantFeishu } from './feishu-grant'
 import type { FeishuTransport } from './feishu-transport'
 
-const COMMAND = /^\/(model|status|stop|new|lark-login)(?:\s+([\s\S]*))?$/i
+const COMMAND = /^\/(model|status|stop|new|lark-login|grant)(?:\s+([\s\S]*))?$/i
 
-type CommandName = 'model' | 'status' | 'stop' | 'new' | 'lark-login'
-const COMMAND_NAMES: readonly CommandName[] = ['model', 'status', 'stop', 'new', 'lark-login']
+type CommandName = 'model' | 'status' | 'stop' | 'new' | 'lark-login' | 'grant'
+const COMMAND_NAMES: readonly CommandName[] = [
+  'model',
+  'status',
+  'stop',
+  'new',
+  'lark-login',
+  'grant'
+]
 const QUEUED = /^Queued \(position (\d+)\)$/i
 const LOAD = /Model load: (\d+)%/
 const QUOTA = /(Daily|Weekly) quota: \d+% left \((\d+)% used\)/g
@@ -62,7 +70,7 @@ export class FeishuCommands {
   constructor(
     private readonly runtime: OrcaRuntimeService,
     private readonly store: FeishuStore,
-    private readonly api: () => Promise<Pick<FeishuTransport, 'reply'>>,
+    private readonly api: () => Promise<Pick<FeishuTransport, 'reply' | 'request'>>,
     private readonly larkCliAuthorize: () => boolean = () => false
   ) {}
 
@@ -71,7 +79,10 @@ export class FeishuCommands {
     if (!command) {
       return false
     }
-    const reply = await this.execute(b, external, command.name, command.argument)
+    const reply =
+      command.name === 'grant'
+        ? await grantFeishu(this.runtime, this.api, b, m, command.argument)
+        : await this.execute(b, external, command.name, command.argument)
     // A command that returns nothing has said what it has to say another way.
     if (reply !== null) {
       await replyFeishu(

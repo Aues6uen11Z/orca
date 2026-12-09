@@ -31,11 +31,12 @@ export async function deliverFeishuMessages(
   const host = runtimeConversationHost(runtime)
   let row = await inbox.next(b.account)
   while (row && !signal.aborted && active()) {
+    const route = await inbox.messageRoute(b.account, row.mid)
     const currentAsker = () => {
       const current = runtime.bots
         .list()
         .find((candidate) => candidate.id === b.bot && !candidate.paused)
-      return current && feishuAsker(b, current.members, row!.sender)
+      return current && feishuAsker(b, current.members, row!.sender, !route?.group)
     }
     let asker = currentAsker()
     if (!asker) {
@@ -43,7 +44,6 @@ export async function deliverFeishuMessages(
       row = await inbox.next(b.account)
       continue
     }
-    const route = await inbox.messageRoute(b.account, row.mid)
     const key = route ? { source: 'feishu-local' as const, externalId: route.external } : dmKey(b)
     if (route?.group) {
       const store = runtime.requireStore()
