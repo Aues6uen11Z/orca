@@ -11,7 +11,6 @@ import type { FeishuMessage } from './feishu-message'
 import { runtimeBotChats } from '../bots/bot-chat-session'
 import { mintAgentSessionOperationId } from '../runtime/orchestration/mailbox/structured-pointer/structured-pointer-operation-id'
 import { dmKey, type Binding } from './feishu-binding'
-import { forgetFeishuStop, noteFeishuStop } from './feishu-stopped-turns'
 import type { FeishuStore } from './feishu-store-ops'
 import { cardData } from './feishu-card-data'
 import { feishuMarkdown, replyFeishu } from './feishu-replies'
@@ -72,14 +71,17 @@ export class FeishuCommands {
       return false
     }
     const reply = await this.execute(b, external, command.name, command.argument)
-    await replyFeishu(
-      await this.api(),
-      b.account,
-      m.message_id,
-      chat,
-      feishuMarkdown(reply),
-      `command:${m.message_id}`
-    )
+    // A command that returns nothing has said what it has to say another way.
+    if (reply !== null) {
+      await replyFeishu(
+        await this.api(),
+        b.account,
+        m.message_id,
+        chat,
+        feishuMarkdown(reply),
+        `command:${m.message_id}`
+      )
+    }
     return true
   }
 
@@ -88,7 +90,7 @@ export class FeishuCommands {
     external: string,
     name: CommandName,
     argument: string
-  ): Promise<string> {
+  ): Promise<string | null> {
     try {
       if (name === 'stop') {
         return await this.stop(b, external)
@@ -131,8 +133,9 @@ export class FeishuCommands {
     return null
   }
 
-  /** Ends the conversation's running turn; a turn already finished is left as it is. */
-  private async stop(b: Binding, external: string): Promise<string> {
+  /** Ends the conversation's running turn; a turn already finished is left as it is. Returns
+   *  null once the stop is admitted, since the turn's card reports it. */
+  private async stop(b: Binding, external: string): Promise<string | null> {
     const sessionId = await this.conversation(b, external)
     const host = getStructuredAgentSessionHost()
     if (!sessionId || !host) {
@@ -141,28 +144,23 @@ export class FeishuCommands {
     if (!(await runningTurn(host, sessionId))) {
       return '当前没有正在进行的任务。'
     }
-    noteFeishuStop(sessionId)
-    try {
-      await host.cancel(
-        { callerKey: `feishu-local:${b.account}` },
-        {
-          envelope: {
+    await host.cancel(
+      { callerKey: `feishu-local:${b.account}` },
+      {
+        envelope: {
+          sessionId,
+          clientOperationId: mintAgentSessionOperationId(Date.now()),
+          expectedRuntimeFence: host.deps.store.getConversation(sessionId)?.currentFence ?? 0,
+          payloadFingerprint: structuredAgentSessionPayloadFingerprint({
+            method: 'agentSession.cancel',
             sessionId,
-            clientOperationId: mintAgentSessionOperationId(Date.now()),
-            expectedRuntimeFence: host.deps.store.getConversation(sessionId)?.currentFence ?? 0,
-            payloadFingerprint: structuredAgentSessionPayloadFingerprint({
-              method: 'agentSession.cancel',
-              sessionId,
-              fields: {}
-            })
-          }
+            fields: {}
+          })
         }
-      )
-    } catch (error) {
-      forgetFeishuStop(sessionId)
-      throw error
-    }
-    return '已停止当前任务。'
+      }
+    )
+    // The turn's own card says that it stopped; a second message would only repeat it.
+    return null
   }
 
   /** A DM starts the bot's new Chat; a group topic's next message opens a new conversation. */

@@ -2,7 +2,6 @@ import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { readThreadMute } from '../external-conversations/external-conversation-link-writes'
 import type { ConnectorReplyJournal } from '../connector-cloud/connector-reply-outbox'
 import { outcomeSentence } from '../connector-cloud/connector-reply-outcome-sentence'
-import { takeFeishuStop } from './feishu-stopped-turns'
 import { dmKey, type Binding } from './feishu-binding'
 import {
   isFeishuImageName,
@@ -144,16 +143,6 @@ export async function drainFeishuOutbox(
             return
           }
         }
-        const text = [
-          fill.answerDeliveryId === row.deliveryId && fill.outcome !== 'quiet'
-            ? fill.prose || outcomeSentence(fill.outcome, 'Orca')
-            : '',
-          ...(threadLeft(row.conversation.externalId, fill.turnStartedAt)
-            ? ['已停止跟进本话题；再次 @ 我即可继续。']
-            : [])
-        ]
-          .filter(Boolean)
-          .join('\n\n')
         const id = await inbox.updateResponse(
           b.account,
           row.conversation.externalId,
@@ -162,20 +151,21 @@ export async function drainFeishuOutbox(
           {
             kind: 'final',
             turnItemId: fill.turnItemId ?? undefined,
-            text,
+            text: [
+              fill.answerDeliveryId === row.deliveryId && fill.outcome !== 'quiet'
+                ? fill.prose || outcomeSentence(fill.outcome, 'Orca')
+                : '',
+              ...(threadLeft(row.conversation.externalId, fill.turnStartedAt)
+                ? ['已停止跟进本话题；再次 @ 我即可继续。']
+                : [])
+            ]
+              .filter(Boolean)
+              .join('\n\n'),
             failed: fill.outcome === 'failed',
             cancelled: fill.outcome === 'cancelled'
           }
         )
-        // A turn /stop ended reads as cancelled, or as interrupted when the stop caught it early.
-        // Only the turn's own answer row speaks for it; its other rows leave the note to that row.
-        const stoppedByCommand =
-          fill.answerDeliveryId === row.deliveryId &&
-          (fill.outcome === 'cancelled' || fill.outcome === 'interrupted') &&
-          takeFeishuStop(row.sessionId, fill.turnStartedAt)
-        const held =
-          stoppedByCommand && !fill.prose && text === outcomeSentence(fill.outcome, 'Orca')
-        if (!held && (!id || !(await cards.publish(id)))) {
+        if (!id || !(await cards.publish(id))) {
           changed()
           return
         }
