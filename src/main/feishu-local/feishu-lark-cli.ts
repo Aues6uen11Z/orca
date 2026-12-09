@@ -185,17 +185,21 @@ export class FeishuLarkCliBinding {
     }
     const request = await requestLarkCliUserAuthorization(profile)
     if (!request) {
+      console.warn('[feishu] lark-cli would not start an authorization request')
       return
     }
+    // Feishu drops a repeated uuid within an hour, so each request is its own message.
+    const id = `lark-cli-authorize:${Date.now()}`
     const link = `已为这个机器人创建 lark-cli 身份。请打开下面的链接，授权它以你的身份使用飞书（10 分钟内有效）：\n\n${request.url}`
-    await this.connection.post('me', link, 'lark-cli-authorize')
+    await this.connection.post('me', link, id)
+    console.info('[feishu] lark-cli authorization link sent to the owner')
     const authorized = await request.authorized
     await this.connection.post(
       'me',
       authorized
         ? 'lark-cli 授权完成。机器人现在可以用 `--as user` 访问你有权限的资源。'
-        : 'lark-cli 授权链接已过期，未完成授权。机器人的 lark-cli 身份仍可用 `--as bot`。',
-      authorized ? 'lark-cli-authorized' : 'lark-cli-expired'
+        : 'lark-cli 授权链接已过期，未完成授权。回复 /lark-login 可以重新获取。',
+      `${id}:${authorized ? 'done' : 'expired'}`
     )
   }
 }
