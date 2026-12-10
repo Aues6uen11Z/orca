@@ -424,6 +424,7 @@ describe('dedicated bot worktree qualification and human-only fast path', () => 
     ).toEqual({ action: 'keep', cause: 'no-rule-matched' })
   })
 
+  // Creates real repositories and worktrees before checking removal and late mutations.
   it('removes 8-day settled unmerged and ignored-only bot worktrees while keeping branches, detached commits, edits, and late recheck mutations', async () => {
     const settled = createRealGitRepoAndWorktree({ branch: 'bot/settled', commitFeature: true })
     const settledHead = git(settled.worktreePath, ['rev-parse', 'HEAD'])
