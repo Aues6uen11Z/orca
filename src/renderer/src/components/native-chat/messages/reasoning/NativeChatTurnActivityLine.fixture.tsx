@@ -1,3 +1,4 @@
+import type { NativeChatLiveLine } from '../../../../../../shared/native-chat/transcript/row-content/native-chat-live-line'
 import { defineFixture } from '../../../../component-fixtures/component-fixture'
 import { nativeChatAppearanceStyle } from '../../appearance/native-chat-appearance-style'
 import { NativeChatTurnActivityLine } from './NativeChatTurnActivityLine'
@@ -34,4 +35,22 @@ export const unknownPosition = defineFixture({
 export const stopping = defineFixture({
   width: 360,
   render: () => <QueueActivity text="Queued (position 12)" stopping />
+})
+
+const awaited: NativeChatLiveLine = {
+  thinking: false,
+  stopping: false,
+  activityText: null,
+  waitingFor: 'Claude',
+  reasoning: null
+}
+
+export const sending = defineFixture({
+  width: 360,
+  render: () => <NativeChatTurnActivityLine line={{ ...awaited, delivering: true }} />
+})
+
+export const waiting = defineFixture({
+  width: 360,
+  render: () => <NativeChatTurnActivityLine line={awaited} />
 })

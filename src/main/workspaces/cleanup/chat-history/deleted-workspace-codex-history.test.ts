@@ -498,7 +498,7 @@ describe('Brennan shape: thousands of old rollouts + fresh, vanishing, stale-loc
       }
     },
     // Creates and deletes 2,500 real temp files on disk to reproduce production-scale sweeps.
-    30_000
+    120_000
   )
 })
 

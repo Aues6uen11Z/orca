@@ -1,3 +1,4 @@
+import type { AgentSessionExecutionOptions } from '../../../../shared/agent-session/options/protocol/agent-session-execution-options'
 import type { AgentJournalItemIdentity } from '../../../../shared/agent-session/journal/agent-session-journal-identity'
 import type { AgentJournalTurnItem } from '../../../../shared/agent-session/journal/agent-session-journal-types'
 
@@ -17,5 +18,6 @@ export type StructuredAgentSessionCommandRun = {
 export type StructuredAgentSessionCommandInput = {
   sessionId: string
   fence: number
+  executionOptions?: AgentSessionExecutionOptions
   command: StructuredAgentSessionCommandRun
 }

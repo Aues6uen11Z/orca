@@ -41,7 +41,10 @@ import {
   compactionChildWork,
   conversationCommandBlocked
 } from './structured-conversation-command-admission'
-import { structuredAgentSessionCommandTurn } from '../../../../shared/agent-session/view/structured-agent-session-command-turn-identity'
+import {
+  isStructuredAgentSessionCommandTurnId,
+  structuredAgentSessionCommandTurn
+} from '../../../../shared/agent-session/view/structured-agent-session-command-turn-identity'
 import { refuseQueuedCommand } from '../delivery/structured-agent-session-queued-command-refusal'
 import {
   contextStructuredAgentSessionCurrentWork,
@@ -120,10 +123,6 @@ export function structuredAgentSessionCommandRunning(
   return turnId !== null && isStructuredAgentSessionCommandTurnId(turnId)
 }
 
-export function isStructuredAgentSessionCommandTurnId(turnId: string): boolean {
-  return turnId.startsWith('compact:')
-}
-
 /** Read Stop from the journal so cached state cannot outlive the command. */
 export async function structuredAgentSessionCommandWasStopped(
   journal: Pick<AgentSessionJournal, 'reads'>,
@@ -199,8 +198,18 @@ export async function handOverStructuredAgentSessionCommand(
     }
     admission =
       command === 'recap'
-        ? await ctx.adapter.recap!({ sessionId: ctx.sessionId, fence: ctx.fence, command: run })
-        : await ctx.adapter.compact!({ sessionId: ctx.sessionId, fence: ctx.fence, command: run })
+        ? await ctx.adapter.recap!({
+            sessionId: ctx.sessionId,
+            fence: ctx.fence,
+            executionOptions: submission.options,
+            command: run
+          })
+        : await ctx.adapter.compact!({
+            sessionId: ctx.sessionId,
+            fence: ctx.fence,
+            executionOptions: submission.options,
+            command: run
+          })
   } catch (error) {
     // Ready-child writes can lose replies after running; never infer non-delivery from throws.
     await settleUnsentCommand(ctx, clientMessageId, {

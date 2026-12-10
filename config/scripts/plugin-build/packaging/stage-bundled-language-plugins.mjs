@@ -11,8 +11,8 @@ import {
 import { createRequire } from 'node:module'
 import { dirname, join, resolve } from 'node:path'
 import { x as extractTar } from 'tar'
-import { orcadTypescriptServerCommand } from '../../../../src/shared/remote-runtime/orcad-distribution/orcad-language-plugin-artifacts.ts'
 import {
+  orcadTypescriptServerCommand,
   ORCAD_TYPESCRIPT_NAVIGATION_PLUGIN_KEY,
   ORCAD_GO_NAVIGATION_PLUGIN_KEY,
   ORCAD_PYTHON_NAVIGATION_PLUGIN_KEY,

@@ -111,6 +111,10 @@ export function installConnectorHost({
     runForEvent: (automationId, event, gate) =>
       runtime.runAutomationForEvent(automationId, event, gate)
   })
+  const avatars = new BotAvatarSync({
+    bots: runtime.bots,
+    cloud: () => runtime.getConnectorCloud()
+  })
   runtime.setConnectorCloud(
     createConnectorCloud({
       runtime,
@@ -120,7 +124,8 @@ export function installConnectorHost({
       isFenced,
       gitHubInstallations,
       webhooks,
-      google
+      google,
+      onHelloAnswered: () => avatars.changed()
     })
   )
   const stops: (() => void)[] = []
@@ -164,10 +169,6 @@ export function installConnectorHost({
           .catch((error: unknown) => console.warn('[bots] could not tag GitHub people', error))
       }
     }
-  })
-  const avatars = new BotAvatarSync({
-    bots: runtime.bots,
-    cloud: () => runtime.getConnectorCloud()
   })
   runtime.onBotsWritten(() => avatars.changed())
   stops.push(runtime.bots.slackIcons.onStored((botId) => avatars.iconStored(botId)))

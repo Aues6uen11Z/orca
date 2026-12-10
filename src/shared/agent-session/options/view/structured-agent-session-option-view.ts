@@ -30,7 +30,7 @@ export function structuredAgentSessionOptionView(
     explicit = undefined
   }
   const requested = structuredLaunchRequestedOptions({ explicit, seed, held })
-  // Only a requested model replaces the shown selection; a permission mode alone overlays it.
+  // Only a requested model replaces the shown selection; other requested choices overlay it.
   if (requested?.model !== undefined) {
     return commitStructuredAgentSessionOptionValues(
       { ...state, record: createStructuredAgentSessionOptionRecord(state.record.agent) },
@@ -42,7 +42,12 @@ export function structuredAgentSessionOptionView(
     interactionMode,
     ...heldSelection
   } = held
-  const modelView = modelOptionView(state, seed, heldSelection)
+  const {
+    [AGENT_CHAT_PERMISSION_MODE_OPTION_ID]: _requestedPermission,
+    interactionMode: _requestedInteractionMode,
+    ...requestedSelection
+  } = requested ?? {}
+  const modelView = modelOptionView(state, seed, { ...requestedSelection, ...heldSelection })
   const requestedMode = interactionMode ?? requested?.interactionMode
   const view =
     requestedMode === undefined
@@ -166,6 +171,15 @@ export function structuredAgentSessionSendSelection(
     : undefined
 }
 
+const MESSAGE_SELECTION_OPTION_IDS = [
+  'model',
+  'effort',
+  'fastMode',
+  'serviceTier',
+  'interactionMode',
+  'contextMode'
+] as const
+
 /** Exact capture uses accepted origins; absent metadata keeps the older host contract. */
 export function structuredAgentSessionMessageSelection(
   view: StructuredAgentSessionOptionState
@@ -173,14 +187,7 @@ export function structuredAgentSessionMessageSelection(
   const selection: Record<string, string> = {}
   const snapshot = structuredAgentSessionOptionSnapshot(view)
   const drawn = structuredAgentSessionDrawnValues(view)
-  for (const id of [
-    'model',
-    'effort',
-    'fastMode',
-    'serviceTier',
-    'interactionMode',
-    'contextMode'
-  ] as const) {
+  for (const id of MESSAGE_SELECTION_OPTION_IDS) {
     const descriptor = snapshot.find((entry) => entry.id === id)
     if (view.acceptedInputSources !== undefined) {
       if (!view.acceptedInputSources[id]) {
@@ -209,4 +216,22 @@ export function structuredAgentSessionMessageSelection(
     }
   }
   return selection
+}
+
+/** Send authoritative `selection` only once host options or a settled launch base is known. */
+export function structuredAgentSessionMessageSendControl(
+  view: StructuredAgentSessionOptionState,
+  hasLaunchBase: boolean
+): { selection?: Record<string, string>; options?: Record<string, string> } {
+  const selection = structuredAgentSessionMessageSelection(view)
+  if (view.optionsAnswerPresent === true ? !view.acceptedInputsStale : hasLaunchBase) {
+    return { selection }
+  }
+  const picked: Record<string, string> = {}
+  for (const id of MESSAGE_SELECTION_OPTION_IDS) {
+    if (view.acceptedInputSources?.[id] === 'picked' && selection[id] !== undefined) {
+      picked[id] = selection[id]
+    }
+  }
+  return Object.keys(picked).length > 0 ? { options: picked } : {}
 }

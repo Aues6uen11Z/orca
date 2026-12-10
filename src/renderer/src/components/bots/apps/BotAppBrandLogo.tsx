@@ -28,6 +28,7 @@ import todoistLogo from '@/assets/connector-brands/todoist.svg'
 import vercelLogo from '@/assets/connector-brands/vercel.svg'
 import zapierLogo from '@/assets/connector-brands/zapier.svg'
 import { FeishuIcon } from '../../icons/FeishuIcon'
+import { DiscordIcon } from '../../icons/DiscordIcon'
 import { GitHubIcon } from '../../icons/GitHubIcon'
 import { GoogleIcon } from '../../icons/GoogleIcon'
 import { SlackIcon } from '../../icons/SlackIcon'
@@ -51,6 +52,7 @@ type BotAppBrand = {
 const BRANDS: Readonly<Record<string, BotAppBrand>> = {
   'feishu-local': { Icon: FeishuIcon },
   slack: { logo: slackLogo, Icon: SlackIcon },
+  discord: { Icon: DiscordIcon },
   google: { logo: googleLogo, Icon: GoogleIcon },
   linear: { Icon: LinearIcon },
   github: { Icon: GitHubIcon },

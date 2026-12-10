@@ -15,6 +15,10 @@ ORCA_CODE_QUALITY_BASE=upstream/main pnpm check:changed --base=upstream/main --m
 
 Merge instead of rebasing the published branch. Keep `rerere.enabled=true` and `merge.conflictStyle=zdiff3` in this checkout so recurring conflict resolutions remain reusable.
 
+Run local checks with the Node version in `src/shared/node-runtime/node-runtime-pin.ts`, matching the shipped runtime. On Apple Silicon, `node config/scripts/orcad-distribution/prebuilds/pinned-node-downloads.mjs darwin-arm64` prints the verified executable; put its directory first in `PATH` for the check process.
+
+Give test/check child processes an empty global Git configuration and remove session-injected `GIT_CONFIG_PARAMETERS`, `GIT_CONFIG_COUNT`, `GIT_CONFIG_KEY_*` and `GIT_CONFIG_VALUE_*`, so synthetic Git repositories use their fixture configuration. Real commits and pushes keep the session's normal Git configuration and hooks.
+
 ## Personal integrations
 
 - Trae supports native chat and Bots through its dedicated app-server adapter.

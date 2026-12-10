@@ -19,6 +19,7 @@ import { feishuPromptData } from './feishu-card-render'
 import { FeishuCardDelivery } from './feishu-card-delivery'
 import { handleFeishuClick } from './feishu-card-events'
 import { offerFeishuResume } from './feishu-resume'
+import { feishuSnapshotWorkers } from './feishu-snapshot-workers'
 import type { FeishuTransport } from './feishu-transport'
 
 export class FeishuInteractions {
@@ -73,8 +74,9 @@ export class FeishuInteractions {
         if (entry.conversation.source !== 'feishu-local') {
           continue
         }
-        if (entry.workersRunning !== undefined) {
-          await this.record({ ...entry, kind: 'workers', running: entry.workersRunning })
+        const workers = feishuSnapshotWorkers(entry)
+        if (workers) {
+          await this.record(workers)
         }
         this.native.track(entry.conversation.externalId)
         await this.record(

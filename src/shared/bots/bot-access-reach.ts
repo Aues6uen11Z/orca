@@ -65,7 +65,7 @@ export function botPermissionNotes(
   return notes
 }
 
-export type BotAccessConnector = 'linear' | 'slack' | 'github' | 'feishu-local'
+export type BotAccessConnector = 'linear' | 'slack' | 'github' | 'discord' | 'feishu-local'
 
 export type BotReachLine =
   | { kind: 'computer' }
@@ -184,8 +184,9 @@ export function botReachLineText(
 export const CONNECTOR_REACH_COPY: Record<BotAccessConnector, BotAccessCopyId> = {
   linear: 'reachLinear',
   slack: 'reachSlack',
-  'feishu-local': 'reachFeishu',
-  github: 'reachGitHub'
+  github: 'reachGitHub',
+  discord: 'reachDiscord',
+  'feishu-local': 'reachFeishu'
 }
 
 /** One line of the desktop's access confirm: shorter than a reach line, with no detail under it. */

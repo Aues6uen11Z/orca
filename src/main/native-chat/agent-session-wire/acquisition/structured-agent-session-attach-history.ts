@@ -42,8 +42,20 @@ export async function attachSessionJournalHistory(input: {
     ) {
       throw agentSessionRefusalError('agent_session_ownership_unknown', { reason: 'leaseMoved' })
     }
-    await importAdoptedTranscript(flow.params, attached, current, prepared, { store: flow.store })
+    await importAdoptedTranscript(flow.params, attached, current, prepared, {
+      store: flow.store,
+      stateDirectory: flow.stateDirectory,
+      logger: flow.logger
+    })
     await input.onAttached(attached)
   })
   return attached
+}
+
+export function recordAttachedOperation(input: AttachFlowInput, sessionId: string): Promise<void> {
+  return input.store.recordOperationOutcome({
+    callerKey: input.callerKey,
+    operationId: input.params.envelope.clientOperationId,
+    outcome: { status: 'succeeded', sessionId }
+  })
 }

@@ -9,6 +9,7 @@ import {
   failedAcquisitionSettlement,
   preSpawnFailureInWords
 } from './structured-agent-session-failed-create-refusal'
+import { keptProviderRelayUnreachableWithin } from '../../../provider-relay/provider-relay-kept-rebind'
 import type { StructuredAgentSessionAdapter } from '../providers/structured-agent-session-adapter'
 
 import type {
@@ -38,7 +39,10 @@ import { resolveAgentSessionReplayOutcome } from '../operations/structured-agent
 import { captureAttachedHydration } from './structured-agent-session-attach-hydration'
 import { acquireOwner } from './structured-agent-session-acquisition'
 import { prepareAdoptedTranscript } from './structured-agent-session-adopted-import'
-import { attachSessionJournalHistory } from './structured-agent-session-attach-history'
+import {
+  attachSessionJournalHistory,
+  recordAttachedOperation
+} from './structured-agent-session-attach-history'
 import {
   withAgentSessionCreatePhase,
   type AgentSessionCreatePhaseRecorder
@@ -60,6 +64,7 @@ export type AttachFlowInput = {
   adapter: StructuredAgentSessionAdapter
   agents: Pick<StructuredAgentRegistry, 'definition'>
   logger: StructuredAgentSessionLogger
+  stateDirectory?: string
   authority: AgentSessionAttachAuthority
   callerKey: string
   telemetryCaller?: () => string | undefined
@@ -247,7 +252,7 @@ export async function performAttach(
       input.onAcquisitionFailed?.(error)
       const failed = failedAcquisitionRefusal(error, wording)
       const thrown = failed ? error : preSpawnFailureInWords(error, wording)
-      if (failed || thrown !== error) {
+      if (failed || thrown !== error || keptProviderRelayUnreachableWithin(error)) {
         input.logger.warn('starting the provider failed', {
           scope: 'provider-start',
           sessionId,
@@ -277,12 +282,7 @@ export async function performAttach(
         onAttached: (journal) => input.onAttached(journal, acquisitionGeneration, owner, launched)
       })
       await lock.wait(input.beforePublish?.(owner) ?? Promise.resolve())
-      const recordOutcome = () =>
-        store.recordOperationOutcome({
-          callerKey: input.callerKey,
-          operationId: params.envelope.clientOperationId,
-          outcome: { status: 'succeeded', sessionId }
-        })
+      const recordOutcome = () => recordAttachedOperation(input, sessionId)
       await lock.commit(() =>
         input.onPublish ? input.onPublish(attached, recordOutcome) : recordOutcome()
       )

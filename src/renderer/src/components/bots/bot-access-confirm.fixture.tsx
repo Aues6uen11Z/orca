@@ -26,7 +26,8 @@ const PLACES: Record<BotAccessConnector, { connector: string; workspace: string 
   'feishu-local': { connector: 'Feishu', workspace: null },
   slack: { connector: 'Slack', workspace: 'Acme' },
   github: { connector: 'GitHub', workspace: null },
-  linear: { connector: 'Linear', workspace: 'Acme' }
+  linear: { connector: 'Linear', workspace: 'Acme' },
+  discord: { connector: 'Discord', workspace: 'Northstar Labs' }
 }
 
 function Open({ grant }: { grant: BotAccessConfirm }): null {

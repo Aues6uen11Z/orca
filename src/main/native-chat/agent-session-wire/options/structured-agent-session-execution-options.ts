@@ -61,7 +61,8 @@ export function openingMessageOptions(options: Readonly<Record<string, string>> 
 } {
   const { model, effort, interactionMode, contextMode } = options ?? {}
   const captured = readAgentSessionExecutionOptions({
-    ...(model ? { model, ...(effort ? { effort } : {}) } : {}),
+    ...(model ? { model } : {}),
+    ...(effort ? { effort } : {}),
     ...(interactionMode ? { interactionMode } : {}),
     ...(contextMode ? { contextMode } : {})
   })

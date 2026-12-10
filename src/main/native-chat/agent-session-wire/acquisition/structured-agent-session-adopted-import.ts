@@ -15,6 +15,8 @@ import { prepareLegacyTranscriptImport } from '../../agent-session-journal/histo
 import { throwIfSignalAborted } from '../../../../shared/concurrency/abort-signal-reason'
 import type { StructuredAgentSessionAttachContext } from './structured-agent-session-attach-context'
 import type { StructuredAgentSessionAdapter } from '../providers/structured-agent-session-adapter'
+import type { StructuredAgentSessionLogger } from '../host/structured-agent-session-logger'
+import { copyNativeChatScratchFolder } from '../../conversation-files/native-chat-scratch-folder-copy'
 
 export async function prepareCreateTranscript(
   context: StructuredAgentSessionAttachContext,
@@ -146,6 +148,8 @@ export async function importAdoptedTranscript(
   options: {
     uncommittedCreate?: true
     store?: AgentSessionRecordStore
+    stateDirectory?: string
+    logger?: StructuredAgentSessionLogger
   } = {}
 ): Promise<JournalForkInstall | undefined> {
   if (params.fork) {
@@ -179,6 +183,15 @@ export async function importAdoptedTranscript(
       if (!installed) {
         await attached.journal.abortFork(installation)
       }
+    }
+    if (options.stateDirectory) {
+      await copyNativeChatScratchFolder(
+        options.stateDirectory,
+        params.fork.sessionId,
+        record.sessionId,
+        params.fork.prepared.visualFiles,
+        options.logger
+      )
     }
     return
   }

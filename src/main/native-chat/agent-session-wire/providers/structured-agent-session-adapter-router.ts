@@ -160,8 +160,7 @@ export class StructuredAgentSessionAdapterRouter implements Adapter {
   backgroundTaskStops: NonNullable<Adapter['backgroundTaskStops']> = (sessionId) =>
     this.liveOwnerOrNull(sessionId)?.backgroundTaskStops?.(sessionId)
 
-  holdsDispatch = (sessionId: string): boolean =>
-    this.liveOwnerOrNull(sessionId)?.holdsDispatch?.(sessionId) ?? false
+  holdsDispatch = (id: string) => this.liveOwnerOrNull(id)?.holdsDispatch?.(id) ?? false
 
   confirmIdle = (id: string) => this.liveOwnerOrNull(id)?.confirmIdle?.(id)
 
@@ -176,6 +175,8 @@ export class StructuredAgentSessionAdapterRouter implements Adapter {
     this.liveOwnerOrNull(id)?.keptLaunchOutgrown?.(id, toolsOutdated, owesWork)
 
   steeringMode = (id: string) => this.liveOwnerOrNull(id)?.steeringMode?.(id)
+
+  takesSendNow = (id: string) => !!this.liveOwnerOrNull(id)?.takesSendNow?.(id)
 
   requiresModelTransitionRestart: NonNullable<Adapter['requiresModelTransitionRestart']> = (
     input
@@ -215,6 +216,7 @@ export class StructuredAgentSessionAdapterRouter implements Adapter {
 
   readCommands: NonNullable<Adapter['readCommands']> = (sessionId) =>
     this.liveOwnerOrNull(sessionId)?.readCommands?.(sessionId)
+  refreshCommands = async (id: string) => this.liveOwnerOrNull(id)?.refreshCommands?.(id)
 
   atRestCommands = createStructuredAgentAtRestCommandRouter(
     (provider) => this.agents.registration(provider)?.adapter.atRestCommands,
@@ -278,9 +280,9 @@ export class StructuredAgentSessionAdapterRouter implements Adapter {
   closeSession: NonNullable<Adapter['closeSession']> = (...args) =>
     this.stopSession(args[0], (adapter) => adapter.closeSession?.(...args))
 
-  forceCloseSession = (sessionId: string): Promise<boolean> =>
-    this.stopSession(sessionId, (adapter) =>
-      (adapter.forceCloseSession ?? adapter.closeSession)?.call(adapter, sessionId)
+  forceCloseSession: NonNullable<Adapter['forceCloseSession']> = (...args) =>
+    this.stopSession(args[0], (adapter) =>
+      (adapter.forceCloseSession ?? adapter.closeSession)?.call(adapter, ...args)
     )
 
   disposeSession: NonNullable<Adapter['disposeSession']> = (...args) =>

@@ -28,6 +28,7 @@ export function BotFeishuSetup({
   const [secret, setSecret] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(false)
+  const [observedStatus, setObservedStatus] = useState(state?.status)
   const target = botTarget(bot)
   const off = state?.status === 'off'
   // A bots list refresh replaces `bot` while the QR waits; only closing the dialog abandons it.
@@ -44,11 +45,12 @@ export function BotFeishuSetup({
     []
   )
   // The app did connect, whatever an earlier try reported.
-  useEffect(() => {
+  if (observedStatus !== state?.status) {
+    setObservedStatus(state?.status)
     if (state?.status === 'listening' || state?.status === 'pairing') {
       setError(false)
     }
-  }, [state?.status])
+  }
   // The try in charge: one abandoned for another reports nothing, so its late failure is no error.
   const attempt = useRef(0)
   const abandonQr = (): void => {

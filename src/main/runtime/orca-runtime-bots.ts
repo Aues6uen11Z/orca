@@ -17,6 +17,7 @@ import {
 } from '../bots/bot-look-around-store'
 import { botsRootFolder, localBotHomeFilesystem } from '../bots/bot-home'
 import { journaledItemsNotice } from '../bots/bot-memory-journal-runtime'
+import { hostSalvageStore } from '../bots/bot-memory-salvage-store'
 import type { BotSharePicksStore } from '../bots/sharing/bot-share-picks-store'
 import type { BotShareDownloadPolicy } from '../bots/sharing/bot-share-receive'
 import type { BotShareService } from '../bots/sharing/bot-share-service'
@@ -38,6 +39,11 @@ import { runtimeBotItems } from '../bots/runtime-bot-items'
 import { botItemOfReport } from '../bots/bot-item-report-fact'
 import { botItemOwnerOfMail } from '../bots/bot-item-owner-admission'
 import { UnsettledBotSessions } from '../bots/bot-unsettled-sessions'
+import {
+  diffProjectBoundBotMcpScopes,
+  snapshotProjectBoundBotMcpScopes,
+  type ProjectBoundBotMcpScopesSnapshot
+} from '../bots/bot-project-session-context'
 
 export abstract class OrcaRuntimeWithBots extends OrcaRuntimeWithBotTeamShare {
   /** Set at construction (orcad: as its account installs); a profile switch publishes another
@@ -54,6 +60,7 @@ export abstract class OrcaRuntimeWithBots extends OrcaRuntimeWithBotTeamShare {
   connectorGitHubInstallations: Pick<ConnectorGitHubInstallations, 'track'> | null = null
 
   private readonly botWriteListeners = new Set<() => void>()
+  private lastProjectBoundBotMcpScopes: ProjectBoundBotMcpScopesSnapshot | null = null
   readonly unsettledBotSessions = new UnsettledBotSessions()
 
   /** Every bot record save or removal on this host, for its own readers (webhooks, avatars, the
@@ -69,6 +76,8 @@ export abstract class OrcaRuntimeWithBots extends OrcaRuntimeWithBotTeamShare {
       this.botChatTreeIndex?.botCatalogChanged()
       if (catalogChanged) {
         this.notifyReposChanged()
+      } else {
+        this.syncProjectBoundBotMcpScopesSnapshot()
       }
       this.botWriteListeners.forEach((listener) => listener())
       this.botChangeNotices.changed({ kinds: ['bot'] })
@@ -105,7 +114,11 @@ export abstract class OrcaRuntimeWithBots extends OrcaRuntimeWithBotTeamShare {
       this.lookAround.forget(botId)
       this.unsettledBotSessions.forget(botId)
       void this.botWork.forgetBot(botId)
+      await this.botItems.forgetBot(botId)
       this.bots.memory.removed(botId)
+      void hostSalvageStore()
+        .forget(botId)
+        .catch(() => undefined)
       await this.forgetSharedBot(botId)
       void this.bots.slackIcons.forget(botId).catch(() => undefined)
     }
@@ -157,16 +170,16 @@ export abstract class OrcaRuntimeWithBots extends OrcaRuntimeWithBotTeamShare {
   /** Each bot's looks and Up next, on this host. */
   readonly lookAround = new BotLookAroundStore(
     lookAroundFileIo(() => lookAroundStoreFile(getProfileUserDataPath())),
-    () => {
+    (runSessions) => {
       // A look or tidy-up marks its run's chat as no chat of the bot's.
-      this.botChatTreeIndex?.lookAroundChanged()
+      this.botChatTreeIndex?.lookAroundChanged(runSessions)
       this.botChangeNotices.changed({ kinds: ['lookAround', 'chats'] })
     }
   )
 
   /** Each pane's Dispatch, as worktree ps reads it, for bot Activity. */
   agentOrchestrationByPaneKey(): Record<string, AgentStatusOrchestrationContext> | undefined {
-    return this.agentOrchestrationProjection.buildByPaneKey()
+    return this.agentProjections.orchestrationReply.current()
   }
 
   /** The paired servers' rosters as last read, for an `@` pick and a send that misses here. */
@@ -189,7 +202,7 @@ export abstract class OrcaRuntimeWithBots extends OrcaRuntimeWithBotTeamShare {
   feishuLocal: FeishuLocalHost | null = null
 
   /** The runtime's one bots DB worker: every bot store's SQL runs in it, off this thread. */
-  readonly botsDb = new BotsDbWorkerClient()
+  readonly botsDb = this.createBotsDbWorkerClient()
 
   /** Which worker each bot conversation's code work went to. */
   readonly botWork = runtimeBotWork(this.botWorkRuntime, this.botsDb)
@@ -211,10 +224,37 @@ export abstract class OrcaRuntimeWithBots extends OrcaRuntimeWithBotTeamShare {
 
   protected override structuredMailReportItem = botItemOfReport(this.botItems)
 
+  /** Called while fields initialize, so an override must not read its own class's fields. Its worker
+   *  entry is build output; test runtimes run the same handler in process instead. */
+  protected createBotsDbWorkerClient(): BotsDbWorkerClient {
+    return new BotsDbWorkerClient()
+  }
+
   protected override structuredMailItemOwner = botItemOwnerOfMail(() => this.bots.list())
+
+  protected readonly botItemDispatchHolds = {
+    writeRevision: () => this.botItems.itemWrites.value,
+    readHeldDispatches: async (dispatchIds: readonly string[]) => {
+      try {
+        const store = await this.botItems.existingStore(false)
+        if (!store) {
+          return new Set<string>()
+        }
+        const holds = await store.activeCleanupHolds({
+          dispatches: dispatchIds,
+          prs: [],
+          automations: []
+        })
+        return holds.verified ? new Set(holds.dispatches) : ('unverified' as const)
+      } catch {
+        return 'unverified' as const
+      }
+    }
+  }
 
   abstract deleteAutomation(id: string): Promise<{ removed: boolean; id: string }>
   abstract updateAutomation(id: string, updates: { agentId: Bot['agent'] }): Promise<unknown>
+  abstract notifyMcpServersChanged(): void
 
   protected abstract leaveBotGroups(botId: string): Promise<void>
 
@@ -241,6 +281,37 @@ export abstract class OrcaRuntimeWithBots extends OrcaRuntimeWithBotTeamShare {
   protected readonly stopSettingsChangeSources = watchBotSettingsChangeSources(() =>
     this.botChangeNotices.changed({ kinds: ['settings'] })
   )
+
+  private syncProjectBoundBotMcpScopesSnapshot(): void {
+    if (!this.bots.enabled()) {
+      this.lastProjectBoundBotMcpScopes = null
+      return
+    }
+    this.lastProjectBoundBotMcpScopes = snapshotProjectBoundBotMcpScopes(
+      this.bots.list(),
+      this.store ?? undefined
+    )
+  }
+
+  /** Project/repo catalog changes can shift a project-bound bot's MCP workspace key and checklist exclusions. */
+  notifyProjectBoundBotMcpScopesChanged(): void {
+    if (!this.bots.enabled()) {
+      this.lastProjectBoundBotMcpScopes = null
+      return
+    }
+    const next = snapshotProjectBoundBotMcpScopes(this.bots.list(), this.store ?? undefined)
+    const { changedBotIds, homeKeysChanged } = diffProjectBoundBotMcpScopes(
+      this.lastProjectBoundBotMcpScopes,
+      next
+    )
+    this.lastProjectBoundBotMcpScopes = next
+    if (homeKeysChanged) {
+      this.notifyMcpServersChanged()
+    }
+    if (changedBotIds.length > 0) {
+      this.botChangeNotices.changed({ botIds: changedBotIds, kinds: ['settings'] })
+    }
+  }
 
   /** Something a bot's settings or cards show changed on this host; windows and phones re-read.
    *  Unscoped, every reader re-reads. */
