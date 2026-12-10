@@ -159,6 +159,7 @@ export function AgentPickerSearchResults({
         const effort = setup.model.efforts.find(
           (choice) => choice.value === setup.choices.options?.effort
         )
+        const description = setup.entry.agent === 'trae' ? setup.model.description : undefined
         return (
           <CommandItem
             key={setupRowKey(setup)}
@@ -166,15 +167,23 @@ export function AgentPickerSearchResults({
             selection="palette"
             disabled={disabled}
             data-current={checked}
+            style={description ? { height: 'auto', paddingTop: 6, paddingBottom: 6 } : undefined}
             // Why: a click keeps focus in the search field when the pick leaves the picker open.
             onMouseDown={(event) => event.preventDefault()}
             onSelect={() => onPick(setup)}
           >
             <AgentVariantIcon agent={setup.entry.agent} size={14} className="size-3.5 shrink-0" />
-            <span className="min-w-0 flex-1 truncate">
-              {highlight([setup.model.label, effort?.label].filter(Boolean).join(' · '))}
-              {details.has(setup) ? (
-                <span className="ml-2 text-xs text-muted-foreground">{details.get(setup)}</span>
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="min-w-0 truncate">
+                {highlight([setup.model.label, effort?.label].filter(Boolean).join(' · '))}
+                {details.has(setup) ? (
+                  <span className="ml-2 text-xs text-muted-foreground">{details.get(setup)}</span>
+                ) : null}
+              </span>
+              {description ? (
+                <span className="text-xs font-normal text-balance text-muted-foreground">
+                  {description}
+                </span>
               ) : null}
             </span>
             {showLegacyTag && setup.model.isLegacy ? (

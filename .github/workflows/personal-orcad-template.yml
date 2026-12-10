@@ -89,6 +89,13 @@ jobs:
 
       - uses: ./.github/actions/install-mobile-dependencies
 
+      - name: Verify Trae model information
+        env:
+          ORCA_BACKGROUND_LAUNCH: '1'
+        run: |
+          pnpm exec playwright install chromium
+          pnpm exec playwright test --config tests/playwright.fixtures.config.ts
+
       - uses: actions/download-artifact@v8
         with:
           name: personal-orcad-template

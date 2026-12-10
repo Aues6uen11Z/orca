@@ -1,7 +1,9 @@
 import { defineFixture } from '../../../../../component-fixtures/component-fixture'
-import { NativeChatModelCombobox } from './NativeChatModelCombobox'
 import { useState } from 'react'
 import { NativeChatSessionOptionPickers } from './NativeChatSessionOptionPickers'
+import { NativeChatComposerActions } from '../../../composer/controls/NativeChatComposerActions'
+import type { SessionOptionDescriptor } from '../../../../../../../shared/native-chat/input/native-chat-session-options'
+import type { AgentPickerEntry } from '../../../../../../../shared/agent-launch/picker/agent-launch-picker'
 import {
   applyStructuredAgentSessionOptions,
   commitStructuredAgentSessionOption,
@@ -24,24 +26,108 @@ const choices = [
   { value: 'Seed-Code', label: 'Seed-Code' }
 ]
 
-export const models = defineFixture({
-  width: 520,
-  render: () => (
-    <div className="native-chat-appearance p-4">
-      <NativeChatModelCombobox
-        choices={choices}
-        currentValue="GPT-6.1-Sol"
-        descriptions
-        readOnly={false}
-        readOnlyReason={null}
-        busy={false}
-        onSelect={() => {}}
+const traeEntry: AgentPickerEntry = {
+  agent: 'trae',
+  label: 'Trae',
+  rows: [],
+  surfaces: ['chat'],
+  defaultSurface: 'chat',
+  terminal: {},
+  structured: { model: 'GPT-6.1-Sol' },
+  catalogRead: 'settled',
+  catalog: {
+    origin: 'probe',
+    fetchedAt: 1,
+    models: choices.map((choice) => ({
+      id: choice.value,
+      label: choice.label,
+      description: choice.description,
+      isDefault: choice.value === 'GPT-6.1-Sol',
+      efforts: []
+    }))
+  }
+}
+
+function modelSnapshot(currentValue: string): SessionOptionDescriptor[] {
+  return [
+    {
+      id: 'model',
+      category: 'model',
+      label: 'Model',
+      transport: 'agent-session',
+      settable: true,
+      valueSource: 'reported',
+      kind: { type: 'select', currentValue, choices }
+    }
+  ]
+}
+
+function Models(): React.JSX.Element {
+  const [current, setCurrent] = useState('GPT-6.1-Sol')
+  const snapshot = modelSnapshot(current)
+  return (
+    <div className="native-chat-appearance flex min-h-[420px] flex-col justify-end bg-chat-pane p-4">
+      <NativeChatComposerActions
+        agent="trae"
+        attachDisabled
+        dictationDisabled
+        sendDisabled
+        isWorking={false}
+        isDictating={false}
+        isDictationHoldMode={false}
+        onAttach={() => {}}
+        onDictationToggle={() => {}}
+        onDictationHoldStart={() => {}}
+        onDictationHoldEnd={() => {}}
+        onSend={() => {}}
+        sessionOptionsSnapshot={snapshot}
+        sessionOptionsSurface={{
+          getSnapshot: () => snapshot,
+          subscribe: () => () => {},
+          invokeAction: async () => ({ snapshot }),
+          setOption: async (_id, value) => {
+            setCurrent(String(value))
+            return { snapshot: modelSnapshot(String(value)) }
+          }
+        }}
+        harnessSwitch={{
+          activeAgent: 'trae',
+          selectedAgent: 'trae',
+          switching: false,
+          pendingSwitch: null,
+          entries: [traeEntry],
+          switchTo: async () => true
+        }}
       />
     </div>
   )
+}
+
+export const models = defineFixture({
+  width: 520,
+  render: () => <Models />,
+  interact: (frame) => {
+    const trigger = [...frame.querySelectorAll<HTMLButtonElement>('button')].find((button) =>
+      button.textContent?.includes('GPT-6.1-Sol')
+    )
+    if (!trigger) {
+      throw new Error('Trae model picker trigger missing')
+    }
+    trigger.click()
+  }
 })
 
-export const narrow = defineFixture({ width: 320, render: models.render })
+export const narrow = defineFixture({
+  width: 320,
+  render: models.render,
+  interact: models.interact
+})
+export const medium = defineFixture({
+  width: 390,
+  render: models.render,
+  interact: models.interact
+})
+export const wide = defineFixture({ width: 720, render: models.render, interact: models.interact })
 
 function ContextPicker({
   mode,

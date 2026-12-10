@@ -15,12 +15,14 @@ import type { FeishuStore } from './feishu-store-ops'
 import { cardData } from './feishu-card-data'
 import { feishuMarkdown, replyFeishu } from './feishu-replies'
 import { grantFeishu } from './feishu-grant'
+import { feishuHelp } from './feishu-help'
 import type { FeishuTransport } from './feishu-transport'
 
-const COMMAND = /^\/(model|status|stop|new|lark-login|grant|revoke)(?:\s+([\s\S]*))?$/i
+const COMMAND = /^\/(help|model|status|stop|new|lark-login|grant|revoke)(?:\s+([\s\S]*))?$/i
 
-type CommandName = 'model' | 'status' | 'stop' | 'new' | 'lark-login' | 'grant' | 'revoke'
+type CommandName = 'help' | 'model' | 'status' | 'stop' | 'new' | 'lark-login' | 'grant' | 'revoke'
 const COMMAND_NAMES: readonly CommandName[] = [
+  'help',
   'model',
   'status',
   'stop',
@@ -94,16 +96,18 @@ export class FeishuCommands {
             (command.name === 'model' && Boolean(command.argument)))))
     const reply = denied
       ? '只有机器人的所有者可以管理群会话或授权。'
-      : command.name === 'grant' || command.name === 'revoke'
-        ? await grantFeishu(
-            this.runtime,
-            this.api,
-            b,
-            m,
-            command.argument,
-            command.name === 'revoke'
-          )
-        : await this.execute(b, external, command.name, command.argument)
+      : command.name === 'help'
+        ? feishuHelp(m.sender_id === b.owner, m.chat_type === 'group')
+        : command.name === 'grant' || command.name === 'revoke'
+          ? await grantFeishu(
+              this.runtime,
+              this.api,
+              b,
+              m,
+              command.argument,
+              command.name === 'revoke'
+            )
+          : await this.execute(b, external, command.name, command.argument)
     // A command that returns nothing has said what it has to say another way.
     if (reply !== null) {
       await replyFeishu(

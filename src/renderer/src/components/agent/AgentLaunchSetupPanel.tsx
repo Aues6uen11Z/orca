@@ -173,6 +173,7 @@ export function AgentLaunchSetupPanel({
         value={model.id}
         label={model.label}
         detail={modelRows.details.get(model.id)}
+        description={entry.agent === 'trae' ? model.description : undefined}
         legacy={Boolean(modelQuery.trim() && model.legacy)}
         current={current}
         disabled={state.modelDisabled}
