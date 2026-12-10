@@ -125,3 +125,36 @@ it('persists group rules and private access separately, and revokes without cros
   expect(allowed('ou_new', 'oc_dm', true)).toBe(false)
   expect(allowed('ou_owner', 'oc_dm', true)).toBe(true)
 })
+
+it('lets only the owner manage bot-wide private access from a private chat', async () => {
+  const app = runtime()
+  const api = async () => {
+    throw new Error('Private grants have no group roster')
+  }
+  const mention = { id: 'ou_new', key: '@_user_2', name: 'New' }
+  const dm = (sender: string, text: string): FeishuMessage => ({
+    ...group(sender, text, [mention]),
+    chat_type: 'p2p',
+    chat_id: 'oc_dm'
+  })
+  const allowed = (chatId: string, privateChat: boolean) =>
+    Boolean(feishuAsker(b, app.bots.list()[0].members, 'ou_new', { chatId, privateChat }))
+
+  await grantFeishu(app, api, b, dm('ou_listed', '/grant p2p @_user_2'), 'p2p @_user_2')
+  expect(allowed('oc_dm', true)).toBe(false)
+  await grantFeishu(app, api, b, dm('ou_owner', '/grant @_user_2'), '@_user_2')
+  expect(allowed('oc_dm', true)).toBe(false)
+  expect(allowed('oc_dm', false)).toBe(false)
+
+  await grantFeishu(app, api, b, dm('ou_owner', '/grant p2p @_user_2'), 'p2p @_user_2')
+  expect(allowed('oc_dm', true)).toBe(true)
+  expect(allowed('oc_other_dm', true)).toBe(true)
+  expect(allowed('oc_group', false)).toBe(false)
+
+  await grantFeishu(app, api, b, dm('ou_listed', '/revoke p2p @_user_2'), 'p2p @_user_2', true)
+  expect(allowed('oc_dm', true)).toBe(true)
+  await grantFeishu(app, api, b, dm('ou_owner', '/revoke p2p @_user_2'), 'p2p @_user_2', true)
+  expect(allowed('oc_dm', true)).toBe(false)
+  expect(allowed('oc_other_dm', true)).toBe(false)
+  expect(allowed('oc_group', false)).toBe(false)
+})

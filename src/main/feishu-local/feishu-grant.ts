@@ -22,10 +22,10 @@ export async function grantFeishu(
   if (m.sender_id !== b.owner || m.sender_type === 'bot') {
     return '只有机器人的所有者可以授权或撤销授权。'
   }
-  if (m.chat_type !== 'group') {
-    return '请在群里使用 /grant 或 /revoke。'
-  }
   const direct = /^p2p(?:\s+|$)/i.test(argument)
+  if (!direct && m.chat_type !== 'group') {
+    return '群聊权限请在群里使用 /grant 或 /revoke；私聊权限可用 /grant p2p @某人 或 /revoke p2p @某人。'
+  }
   const rest = direct ? argument.replace(/^p2p\s*/i, '') : argument
   const all = /^all$/i.test(rest)
   const targets = [
