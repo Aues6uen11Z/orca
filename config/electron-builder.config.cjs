@@ -101,6 +101,9 @@ const {
   orcadTemplateMacSignIgnore
 } = require('./scripts/orcad-distribution/template/packaged-orcad-template.cjs')
 const {
+  stampPackagedOrcadAppVersion
+} = require('./scripts/orcad-distribution/template/stamp-packaged-orcad-app-version.cjs')
+const {
   verifySkillsCliRuntime
 } = require('./scripts/runtime-verification/skills-cli/verify-skills-cli-runtime.cjs')
 const { assertNotDarkBuild } = require('./dark-build-switches.cjs')
@@ -665,6 +668,7 @@ module.exports = {
       }
       writeMacBuildCompatibility(resourcesDir, { version, commit, architecture })
     }
+    stampPackagedOrcadAppVersion(resourcesDir, context.packager.appInfo.version)
     stampPackagedCliVersion(resourcesDir, context.packager.appInfo.version)
     // Before the prune, which drops the copied packages' type declarations too.
     copyPackagedTranscribeCpp(
