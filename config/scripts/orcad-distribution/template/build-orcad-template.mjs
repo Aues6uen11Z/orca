@@ -49,6 +49,7 @@ import { readOrcadMobileWebAssetFilenames } from '../server-bundle/orcad-mobile-
 import { assertNotDarkBuild, darkBuildMarkers } from '../../../dark-build-switches.cjs'
 import { verifyNativeBinaryFormat } from '../../native-build/native-binary-format.mjs'
 import glibcVerification from '../../native-build/linux/verify-linux-glibc-floor.cjs'
+import personalTargets from '../../personal-distribution/personal-orcad-targets.cjs'
 
 const root = resolve(import.meta.dirname, '../../../..')
 const outputDir = join(root, 'out', 'orcad-template')
@@ -169,11 +170,11 @@ function stageTarget(target, packageDir) {
   return { files, browserName, browserSha256: sha256(browserDestination) }
 }
 
-// Allow partial CI --targets only; shipped templates require every target.
+// Explicit subsets serve CI; personal packaging requires its two supported targets.
 export function requestedTemplateTargets(argv = process.argv) {
   const index = argv.indexOf('--targets')
   if (index === -1) {
-    return ORCAD_TEMPLATE_TARGETS
+    return personalTargets.defaultOrcadTemplateTargets(ORCAD_TEMPLATE_TARGETS)
   }
   const targets = (argv[index + 1] ?? '').split(',').filter(Boolean)
   const unknown = targets.filter((target) => !ORCAD_TEMPLATE_TARGETS.includes(target))
@@ -276,7 +277,7 @@ async function main() {
     templateTargets.map((target) => [target, stageTarget(target, packages[target])])
   )
   // A partial CI template stages a compat target only beside its base target (Node-only).
-  if (!isStandaloneBunMode) {
+  if (!isStandaloneBunMode && !personalTargets.isPersonalOrcadTemplate()) {
     for (const compat of COMPAT_SERVER_TARGETS.filter((candidate) =>
       templateTargets.includes(COMPAT_SERVER_TARGET_BASES[candidate])
     )) {
@@ -302,7 +303,7 @@ async function main() {
         }
       }
     }
-    if (Object.hasOwn(targets, 'linux-x64-glibc')) {
+    if (Object.hasOwn(targets, 'linux-x64-glibc') && !personalTargets.isPersonalOrcadTemplate()) {
       // Alias linux-x64-glibc217 -> linux-x64-glibc only when every ELF in linux-x64-glibc passes the glibc 2.17 floor.
       const linuxX64Dir = join(outputDir, ORCAD_TEMPLATE_TARGETS_DIR, 'linux-x64-glibc')
       const compatPrebuildsPresent = existsSync(

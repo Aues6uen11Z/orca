@@ -30,7 +30,7 @@ In **Bots → Connectors → Feishu**, click **Create Feishu app** and scan the 
 
 ## Build the remote runtime template
 
-Pushing a verified `fork/personal` commit runs `personal-orcad-template.yml`. It reuses Orca's qualified template workflow to build, test, and merge every supported managed-server target, then uploads `personal-orcad-template`.
+Pushing a verified `fork/personal` commit runs `personal-orcad-template.yml`. It reuses Orca's qualified template workflow with the personal target profile: Mac ARM (`darwin-arm64`) and Linux x64 (`linux-x64-glibc`). Mac ARM persistence and the Linux x64 glibc-floor lane qualify the exact shipped slots; Windows, Mac Intel, Linux ARM, musl and glibc 2.17 lanes are skipped. Template assembly and packaged-file verification require exactly these two targets. The cache key separates personal and full-platform templates. The upstream workflow's default profile keeps every platform.
 
 Download the artifact from the successful run for the exact commit:
 

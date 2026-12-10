@@ -14,12 +14,17 @@ on:
         description: Build standalone Bun zero-Node orcad template instead of pinned Node
         type: boolean
         default: false
+      personal_targets_only:
+        description: Qualify only the personal Mac ARM and Linux x64 runtime targets
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 env:
   ORCA_BACKGROUND_LAUNCH: '1'
+  ORCA_ORCAD_PERSONAL_TARGETS: ${{ inputs.personal_targets_only && '1' || '0' }}
 
 jobs:
   cache:
@@ -52,7 +57,8 @@ jobs:
         env:
           RUNNER_PROFILE: github-hosted
           ORCAD_RUNTIME_MODE: ${{ inputs.standalone_bun && 'bun' || 'node' }}
-        run: echo "key=orcad-qualified-template-v2-$ORCAD_RUNTIME_MODE-$RUNNER_PROFILE-$(git -C .build/workflow-policy rev-parse HEAD:.github)-$(git rev-parse HEAD)-$(date -u +%Y%m%d)" >> "$GITHUB_OUTPUT"
+          ORCAD_TARGET_PROFILE: ${{ inputs.personal_targets_only && 'personal-mac-linux' || 'all' }}
+        run: echo "key=orcad-qualified-template-v2-$ORCAD_TARGET_PROFILE-$ORCAD_RUNTIME_MODE-$RUNNER_PROFILE-$(git -C .build/workflow-policy rev-parse HEAD:.github)-$(git rev-parse HEAD)-$(date -u +%Y%m%d)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache/restore@v5
         id: restore
         continue-on-error: true
@@ -94,6 +100,7 @@ jobs:
       build_template: true
       reuse_windows_prebuild_cache: ${{ inputs.reuse_windows_prebuild_cache }}
       standalone_bun: ${{ inputs.standalone_bun }}
+      personal_targets_only: ${{ inputs.personal_targets_only }}
 
   save:
     needs: [cache, qualify]

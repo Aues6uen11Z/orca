@@ -32,6 +32,10 @@ const {
 const SHA256_PATTERN = /^[a-f0-9]{64}$/
 const BROWSER_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/
 const TEMPLATE_SCHEMA_VERSION = 3
+const {
+  defaultOrcadTemplateTargets,
+  isPersonalOrcadTemplate
+} = require('../../personal-distribution/personal-orcad-targets.cjs')
 
 function sha256(path) {
   return createHash('sha256').update(readFileSync(path)).digest('hex')
@@ -268,8 +272,11 @@ function verifyTarget(resourcesDir, templateDir, target, value, schemaVersion, s
   requireExactNames(listFiles(targetDir), inventory, `${target} file inventory`)
 }
 
-/** `targets` narrows the inventory for a CI-only partial template; packaging checks them all. */
-function verifyPackagedOrcadTemplate(resourcesDir, targets = ORCAD_TEMPLATE_TARGETS) {
+/** Packaging requires every target supported by its distribution; explicit subsets serve CI. */
+function verifyPackagedOrcadTemplate(
+  resourcesDir,
+  targets = defaultOrcadTemplateTargets(ORCAD_TEMPLATE_TARGETS)
+) {
   const templateDir = join(resourcesDir, 'orcad-template')
   const manifest = requireRecord(readManifest(templateDir), 'manifest')
   if (![TEMPLATE_SCHEMA_VERSION, 4, 5, 6].includes(manifest.schemaVersion)) {
@@ -332,9 +339,9 @@ function verifyPackagedOrcadTemplate(resourcesDir, targets = ORCAD_TEMPLATE_TARG
 
   const manifestTargets = requireRecord(manifest.targets, 'targets')
   // Compat targets (design D6 rung B) are optional: a build without the compat slot omits them.
-  const compatTargets = COMPAT_SERVER_TARGETS.filter((target) =>
-    Object.hasOwn(manifestTargets, target)
-  )
+  const compatTargets = isPersonalOrcadTemplate()
+    ? []
+    : COMPAT_SERVER_TARGETS.filter((target) => Object.hasOwn(manifestTargets, target))
   const expectedTargets = [...targets, ...compatTargets]
   requireExactNames(Object.keys(manifestTargets), expectedTargets, 'target manifest inventory')
   requireExactNames(
