@@ -751,6 +751,7 @@
     "bots.create",
     "bots.createOffer",
     "bots.delete",
+    "bots.feishuLocal.chats",
     "bots.feishuLocal.connect",
     "bots.feishuLocal.members",
     "bots.feishuLocal.register",

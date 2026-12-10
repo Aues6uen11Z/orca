@@ -131,14 +131,17 @@ export class FeishuInteractions {
         supported ? prompt.promptId : null,
         event.answered ? '已在 Orca 中回答' : '此问题已结束'
       )
-      if (supported) {
+      const original = supported
+        ? await this.store.activeOriginal(this.b.account, externalId)
+        : null
+      if (supported && original) {
         const settled = (publication ?? promptPublicationFor(event))?.start(prompt)
         await this.store
           .putCard(
             this.b.account,
             `prompt:${externalId}:${prompt.promptId}`,
             externalId,
-            route.root,
+            original,
             route.chat,
             feishuPromptData(prompt)
           )
@@ -231,8 +234,13 @@ export class FeishuInteractions {
           if (card.state === 'claimed' && card.selected !== null) {
             const sender = data.ownerOnly
               ? b.owner
-              : await this.store.laneSender(b.account, card.external)
-            if (!feishuAsker(b, this.members(), sender)) {
+              : await this.store.sender(b.account, card.original)
+            if (
+              !feishuAsker(b, this.members(), sender, {
+                chatId: card.chat,
+                privateChat: !(await this.store.messageRoute(b.account, card.original))?.group
+              })
+            ) {
               await this.store.closeCard(b.account, card.id, '提问权限已撤销')
               return
             }

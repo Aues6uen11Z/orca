@@ -19,18 +19,35 @@ const createPersonFields = () => ({
   name: z.string().min(1).max(200).optional()
 })
 
+const createContextPosition = () => ({
+  messageRef: z.string().min(1).max(256).optional().catch(undefined),
+  at: z.number().int().nonnegative().max(8_640_000_000_000_000).optional().catch(undefined)
+})
+
 /** What a bot reads before the request, each part under its own label. `bot` (a bot's post in the
  *  thread) and `more` (more was posted than fits) come only to a machine that lists threadCatchUp. */
 export const ConnectorContextItem = lazyZodSchema(() => {
   const personFields = createPersonFields()
   return z.discriminatedUnion('kind', [
-    z.object({ kind: z.literal('earlier'), ...personFields, text: z.string() }),
-    z.object({ kind: z.literal('no_access'), ...personFields, text: z.string() }),
+    z.object({
+      kind: z.literal('earlier'),
+      ...personFields,
+      ...createContextPosition(),
+      text: z.string()
+    }),
+    z.object({
+      kind: z.literal('no_access'),
+      ...personFields,
+      ...createContextPosition(),
+      text: z.string()
+    }),
     z.object({ kind: z.literal('issue'), text: z.string() }),
     z.object({ kind: z.literal('unreadable') }),
     z.object({
       kind: z.literal('bot'),
       name: z.string().min(1).max(200).optional(),
+      userId: z.string().min(1).max(128).optional().catch(undefined),
+      ...createContextPosition(),
       text: z.string()
     }),
     z.object({ kind: z.literal('more') })

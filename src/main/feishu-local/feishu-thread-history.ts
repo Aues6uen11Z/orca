@@ -4,6 +4,7 @@ import type { FeishuMessage } from './feishu-message'
 import type { Binding } from './feishu-binding'
 import type { BotMember } from '../../shared/bot-types'
 import type { ConnectorContextItem } from '../../shared/connector-asker-contract'
+import { FeishuPeopleDirectory } from './feishu-people'
 import type { FeishuTransport } from './feishu-transport'
 import { feishuHistoryContext, feishuHistoryMessage } from './feishu-history-context'
 
@@ -23,47 +24,34 @@ export async function feishuThreadContext(
   b: Binding,
   m: FeishuMessage,
   signal: AbortSignal,
-  members: () => readonly BotMember[]
+  members: () => readonly BotMember[],
+  directory = new FeishuPeopleDirectory()
 ): Promise<ConnectorContextItem[]> {
   const parent = m.root_id || m.reply_to
-  const groupHistory = m.chat_type === 'group' && !m.thread_id && !parent
-  if (!m.thread_id && !parent && !groupHistory) {
+  if (m.chat_type !== 'group') {
     return []
   }
   try {
     const requests: Promise<unknown>[] = []
-    if (m.thread_id || groupHistory) {
-      requests.push(
-        api.request(
-          'GET',
-          '/open-apis/im/v1/messages',
-          groupHistory
-            ? {
-                container_id_type: 'chat',
-                container_id: m.chat_id,
-                sort_type: 'ByCreateTimeDesc',
-                page_size: 50,
-                end_time: String(Math.ceil(Number(m.create_time) / 1000)),
-                card_msg_content_type: 'user_card_content'
-              }
-            : {
-                container_id_type: 'thread',
-                container_id: m.thread_id,
-                sort_type: 'ByCreateTimeDesc',
-                page_size: 50,
-                card_msg_content_type: 'user_card_content'
-              }
-        )
-      )
-    }
+    requests.push(
+      api.request('GET', '/open-apis/im/v1/messages', {
+        container_id_type: m.thread_id ? 'thread' : 'chat',
+        container_id: m.thread_id || m.chat_id,
+        sort_type: 'ByCreateTimeDesc',
+        page_size: 50,
+        end_time: String(Math.ceil(Number(m.create_time) / 1000)),
+        card_msg_content_type: 'user_card_content'
+      })
+    )
     // Feishu's thread list excludes the root message.
-    if (parent && parent !== m.message_id) {
+    if (m.thread_id && parent && parent !== m.message_id) {
       requests.push(
         api.request('GET', `/open-apis/im/v1/messages/${parent}`, {
           card_msg_content_type: 'user_card_content'
         })
       )
     }
+    const names = directory.search(api, '', signal, m.chat_id).catch(() => null)
     const results = await Promise.allSettled(
       requests.map(async (request) => messages.parse(envelope.parse(await request).data))
     )
@@ -71,7 +59,7 @@ export async function feishuThreadContext(
       return [{ kind: 'unreadable' }]
     }
     const items = results.flatMap((r) => (r.status === 'fulfilled' ? r.value.items : []))
-    const context = feishuHistoryContext(items, m, b, members())
+    const context = feishuHistoryContext(items, m, b, members(), (await names)?.members ?? [])
     if (results.some((r) => r.status === 'rejected')) {
       context.unshift({ kind: 'unreadable' })
     }

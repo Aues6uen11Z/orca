@@ -127,6 +127,10 @@ export class FeishuAsyncQuestions {
     if (!route) {
       return
     }
+    const original = await this.store.activeOriginal(b.account, external)
+    if (!original) {
+      return
+    }
     const reads = await host.journalReads(summary.sessionId)
     const item = await reads.item(question.itemId)
     if (!item || item.body.kind !== 'message' || item.body.role !== 'assistant') {
@@ -156,7 +160,7 @@ export class FeishuAsyncQuestions {
       b.account,
       `async:${external}:${question.itemId}`,
       external,
-      route.original,
+      original,
       route.chat,
       {
         kind: 'async-question',

@@ -131,7 +131,11 @@ const BotMemberKeySchema = lazyZodSchema(() =>
   z.object({
     id: z.string().min(1),
     source: z.string().min(1),
-    workspaceId: z.string().min(1).optional()
+    workspaceId: z.string().min(1).optional(),
+    chatId: z
+      .string()
+      .regex(/^oc_[a-zA-Z0-9_-]+$/)
+      .optional()
   })
 )
 

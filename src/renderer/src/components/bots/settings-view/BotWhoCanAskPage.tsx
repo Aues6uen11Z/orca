@@ -1,5 +1,5 @@
 // Who can ask the bot, every connector at once: each Slack workspace, Linear workspace and GitHub org's own whole list.
-import { useFeishuWhoCanAsk } from '../feishu/use-feishu-who-can-ask'
+import { FeishuWhoCanAsk } from '../feishu/FeishuWhoCanAsk'
 import type { Bot, BotLinear } from '../../../../../shared/bot-types'
 import type { ConnectorGitHubInstallation } from '../../../../../shared/connector-bot-github-contract'
 import { BotNoConnectors } from '../../settings/bots/BotConnectorsSection'
@@ -82,7 +82,7 @@ function FeishuPeople({
   bot: Bot
   entry: PeopleEntry & { kind: 'feishu-local' }
 }): React.JSX.Element {
-  return <ConnectorPeople bot={bot} entry={entry} people={useFeishuWhoCanAsk(bot, entry.state)} />
+  return <FeishuWhoCanAsk bot={bot} state={entry.state} />
 }
 
 export function BotWhoCanAskPage({ bot }: { bot: Bot }): React.JSX.Element {

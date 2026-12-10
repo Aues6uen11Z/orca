@@ -24,11 +24,19 @@ function host(context: RpcContext) {
 }
 export const BOT_FEISHU_LOCAL_METHODS = [
   defineMethod({
+    name: 'bots.feishuLocal.chats',
+    permission: 'accounts-admin',
+    share: 'not-shared',
+    params: FeishuLocalBot,
+    handler: ({ botId }, context) =>
+      ownerHost(context).actAs(botId, (connection) => connection.places())
+  }),
+  defineMethod({
     name: 'bots.feishuLocal.members',
     permission: 'accounts-admin',
     share: 'not-shared',
     params: FeishuLocalMembers,
-    handler: ({ botId, query }, context) => host(context).members(botId, query)
+    handler: ({ botId, query, chatId }, context) => ownerHost(context).members(botId, query, chatId)
   }),
   defineMethod({
     name: 'bots.feishuLocal.stageFile',

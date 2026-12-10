@@ -1,17 +1,27 @@
 import { botMemberSource, type BotMember } from '../bot-types'
 
-export const feishuMembersOf = (members: readonly BotMember[], appId: string): BotMember[] =>
-  members.filter(
-    (m) => botMemberSource(m) === 'feishu-local' && m.workspaceId === appId && m.kind !== 'app'
+export const FEISHU_DIRECT_SOURCE = 'feishu-local-p2p'
+export const FEISHU_ALL_MEMBERS = 'all'
+export type FeishuPlace = { chatId: string; privateChat: boolean }
+
+export const feishuMembersOf = (
+  members: readonly BotMember[],
+  appId: string,
+  chatId?: string
+): BotMember[] =>
+  members.filter((m) =>
+    chatId
+      ? botMemberSource(m) === 'feishu-local' && m.workspaceId === appId && m.chatId === chatId
+      : m.workspaceId === appId &&
+        (botMemberSource(m) === FEISHU_DIRECT_SOURCE ||
+          (botMemberSource(m) === 'feishu-local' && m.direct === true))
   )
 
-/** Who may ask: the owner anywhere, or a listed person. A private chat of anyone but the owner
- *  takes the person's separate `direct` grant. */
 export function feishuAsker(
   binding: { app: string; owner: string | null },
   members: readonly BotMember[],
   sender: string | null,
-  privateChat = false
+  place: FeishuPlace
 ): { userId: string; role: 'owner' | 'member'; name?: string } | null {
   if (!binding.owner || !sender) {
     return null
@@ -19,9 +29,14 @@ export function feishuAsker(
   if (sender === binding.owner) {
     return { userId: sender, role: 'owner' }
   }
-  const member = feishuMembersOf(members, binding.app).find((m) => m.id === sender)
-  if (!member || (privateChat && !member.direct)) {
+  const allowed = feishuMembersOf(
+    members,
+    binding.app,
+    place.privateChat ? undefined : place.chatId
+  )
+  const member = allowed.find((m) => m.id === sender)
+  if (!member && (place.privateChat || !allowed.some((m) => m.id === FEISHU_ALL_MEMBERS))) {
     return null
   }
-  return { userId: sender, role: 'member', ...(member.name ? { name: member.name } : {}) }
+  return { userId: sender, role: 'member', ...(member?.name ? { name: member.name } : {}) }
 }

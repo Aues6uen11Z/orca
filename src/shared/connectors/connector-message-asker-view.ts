@@ -67,7 +67,7 @@ export function connectorAskerTagView(
     : t('components.native-chat.connectorAsker.someone', 'Someone')
   const person = own
     ? t('components.native-chat.connectorAsker.you', 'You')
-    : (asker.name ?? unnamed)
+    : (asker.name ?? (asker.source === 'feishu-local' ? asker.userId : unnamed))
   // Another Orca bot wrote it on their behalf: "Sam Lee via Scout".
   const name = asker.via
     ? t('components.native-chat.connectorAsker.via', '{{name}} via {{bot}}', {

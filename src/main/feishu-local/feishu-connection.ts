@@ -12,21 +12,12 @@ import type { FeishuLocalState, FeishuPlaces } from '../../shared/bots/feishu-lo
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { runtimeConversationHost } from '../external-conversations/external-conversation-runtime-host'
 import type { FeishuMessage } from './feishu-message'
-import { FeishuApiError, FeishuUploadPermissionError } from './feishu-transport'
+import { describeFeishuFailure, FeishuUploadPermissionError } from './feishu-transport'
 import { openFeishuSdk } from './feishu-sdk'
 import type { FeishuTransport } from './feishu-transport'
 import type { Binding } from './feishu-binding'
 import type { FeishuStore } from './feishu-store-ops'
 
-/** API bodies can carry message content; only the category and code reach the log. */
-function describeFeishuFailure(error: unknown): string {
-  if (error instanceof FeishuApiError) {
-    return `api ${error.operation} code ${error.code ?? 'none'}`
-  }
-  return error instanceof Error ? error.message : String(error)
-}
-
-/** One grant lifetime. Replacing or revoking a grant aborts its pending process and admission. */
 export class FeishuConnection {
   private readonly controller = new AbortController()
   private readonly signal = this.controller.signal
@@ -59,7 +50,8 @@ export class FeishuConnection {
         const bot = this.bot()
         return bot ? bot.members : []
       },
-      new FeishuCommands(runtime, inbox, api, () => this.larkCli.requestAuthorization())
+      new FeishuCommands(runtime, inbox, api, () => this.larkCli.requestAuthorization()),
+      this.directory
     )
     this.interactions = new FeishuInteractions(
       runtime,
@@ -126,13 +118,12 @@ export class FeishuConnection {
       this.pairing
     )
   }
-  async people(query: string) {
+  async people(query: string, chatId?: string) {
     if (!this.binding.owner || !this.transport) {
       throw new Error('Pair the Feishu connection before looking up members')
     }
-    return this.directory.search(await this.transport, query, this.signal)
+    return this.directory.search(await this.transport, query, this.signal, chatId)
   }
-  /** The bot's Feishu api, once an owner paired this connection. */
   private async posting() {
     const { owner } = this.binding
     if (!owner || !this.transport) {
@@ -144,7 +135,6 @@ export class FeishuConnection {
     const { api, owner } = await this.posting()
     return postFeishuMessage(api, this.binding.account, owner, target, text, postId)
   }
-  /** The app this bot is on Feishu, and the groups it is in. */
   places(): Promise<FeishuPlaces> {
     return this.posting().then(({ api }) => feishuPlaces(api, this.binding.app))
   }

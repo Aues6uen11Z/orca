@@ -1841,6 +1841,10 @@
       "toolValueMissing": "Enter a value for each row, or remove the row.",
       "toolValuesUnmoved": "A tool still holds its saved values. Reopen the bot’s tools to move them."
     },
+    "feishu": {
+      "directAccessHint": "Private chats are closed to others by default. People listed here can message the bot privately; this grants no group access.",
+      "groupAccessHint": "Only the people listed here can ask in this group. Every message, including topic replies, must @mention the bot."
+    },
     "github": {
       "pill": {
         "addedRepositories_one": "Added {{count}} repository",

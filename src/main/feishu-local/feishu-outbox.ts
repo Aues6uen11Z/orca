@@ -133,8 +133,8 @@ export async function drainFeishuOutbox(
               await inbox.replyMessage(b.account, row.deliveryId),
               chat,
               image
-                ? { type: 'image' as const, content: { image_key: key } }
-                : { type: 'file' as const, content: { file_key: key } },
+                ? { type: 'image' as const, content: { image_key: key }, inThread: route?.thread }
+                : { type: 'file' as const, content: { file_key: key }, inThread: route?.thread },
               artifact.part
             )
             await inbox.filePosted(b.account, row.deliveryId, artifact.name)

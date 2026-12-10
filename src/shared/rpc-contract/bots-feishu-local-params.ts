@@ -6,7 +6,13 @@ import {
 import { z } from 'zod'
 export const FeishuLocalBot = lazyZodSchema(() => z.strictObject({ botId: z.string().min(1) }))
 export const FeishuLocalMembers = lazyZodSchema(() =>
-  FeishuLocalBot.extend({ query: z.string().max(200) })
+  FeishuLocalBot.extend({
+    query: z.string().max(200),
+    chatId: z
+      .string()
+      .regex(/^oc_[a-zA-Z0-9_-]+$/)
+      .optional()
+  })
 )
 export const FeishuLocalConnect = lazyZodSchema(() =>
   FeishuLocalBot.extend({

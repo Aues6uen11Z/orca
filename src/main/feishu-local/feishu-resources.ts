@@ -82,13 +82,14 @@ async function fetchInput(
   mid: string,
   kind: ResourceKind | 'post',
   withImages: boolean,
-  signal: AbortSignal
+  signal: AbortSignal,
+  senderKind: 'user' | 'bot' = 'user'
 ): Promise<{ prompt: string; storedImages?: string[]; path: string }> {
   const store = getAgentSessionAttachmentStore()
   if (!store || !b.owner || !b.chat) {
     throw new Error('Attachment storage unavailable')
   }
-  const content = verifiedOriginal(await api.original(mid), mid, b.chat, b.owner, kind)
+  const content = verifiedOriginal(await api.original(mid), mid, b.chat, b.owner, kind, senderKind)
   if (!content) {
     throw new Error('Could not verify the original Feishu attachment')
   }
@@ -193,7 +194,7 @@ export async function feishuInput(
   row: Pick<
     NonNullable<Awaited<ReturnType<FeishuStore['next']>>>,
     'mid' | 'kind' | 'body' | 'path'
-  > & { sender?: string | null },
+  > & { sender?: string | null; senderKind?: 'user' | 'bot' | 'agent' },
   agent: string,
   signal: AbortSignal
 ): Promise<{ prompt: string; storedImages?: string[] }> {
@@ -230,7 +231,8 @@ export async function feishuInput(
       row.mid,
       row.kind,
       withImages,
-      signal
+      signal,
+      row.senderKind === 'bot' ? 'bot' : 'user'
     )
   } catch {
     signal.throwIfAborted()

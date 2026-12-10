@@ -233,7 +233,8 @@ export function useBotWhoCanAsk(bot: Bot, service: BotWhoCanAskService) {
       removeMember: {
         id: gone.id,
         source: botMemberSource(gone),
-        ...(gone.workspaceId ? { workspaceId: gone.workspaceId } : {})
+        ...(gone.workspaceId ? { workspaceId: gone.workspaceId } : {}),
+        ...(gone.chatId ? { chatId: gone.chatId } : {})
       }
     }).catch((error: unknown) => toast.error(botErrorMessage(error)))
   }
@@ -245,7 +246,8 @@ export function useBotWhoCanAsk(bot: Bot, service: BotWhoCanAskService) {
         removeMembers: gone.map((member) => ({
           id: member.id,
           source: botMemberSource(member),
-          ...(member.workspaceId ? { workspaceId: member.workspaceId } : {})
+          ...(member.workspaceId ? { workspaceId: member.workspaceId } : {}),
+          ...(member.chatId ? { chatId: member.chatId } : {})
         }))
       },
       t('bots.whoCanAsk.removeFailed', 'Couldn’t remove the people you added.'),

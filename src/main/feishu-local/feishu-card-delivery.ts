@@ -46,6 +46,7 @@ export class FeishuCardDelivery {
     if (!card) {
       return null
     }
+    const route = await this.store.messageRoute(this.b.account, card.original)
     const data = cardData.parse(JSON.parse(card.body))
     if (data.inline) {
       const parent = await this.store.questionResponse(this.b.account, id)
@@ -90,12 +91,11 @@ export class FeishuCardDelivery {
         this.b.account,
         card.original,
         card.chat,
-        { type: 'interactive', content },
+        { type: 'interactive', content, inThread: route?.thread },
         `card:${id}`
       )
     }
     await this.store.postedCard(this.b.account, id, card.revision, message)
-    const route = await this.store.messageRoute(this.b.account, card.original)
     if (route) {
       await this.store.putRoute(this.b.account, message, route)
     }

@@ -191,3 +191,29 @@ it('persists cancellation across late worker snapshots without losing the origin
     await rm(dir, { recursive: true, force: true })
   }
 })
+
+it('keeps an active question bound to its turn while another sender queues work', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'feishu-control-owner-'))
+  let store = new FeishuInbox(join(dir, 'inbox.sqlite'))
+  try {
+    const b = store.add('scope', 'bot', { appId: 'cli_test', sealedSecret: 'sealed' })
+    store.updateResponse(b.account, 'group', 'om_alice', 'oc_group', { kind: 'begin' })
+    store.updateResponse(b.account, 'group', 'om_alice', 'oc_group', { kind: 'start', turn: 100 })
+    store.updateResponse(b.account, 'group', 'om_bob', 'oc_group', { kind: 'begin' })
+    expect(store.activeOriginal(b.account, 'group')).toBe('om_alice')
+    store.close()
+    store = new FeishuInbox(join(dir, 'inbox.sqlite'))
+    expect(store.activeOriginal(b.account, 'group')).toBe('om_alice')
+    expect(store.activeOriginal(b.account, 'group', 999)).toBeNull()
+    store.updateResponse(b.account, 'group', 'om_alice', 'oc_group', {
+      kind: 'final',
+      text: 'Done'
+    })
+    expect(store.activeOriginal(b.account, 'group')).toBeNull()
+    store.updateResponse(b.account, 'group', 'om_bob', 'oc_group', { kind: 'start', turn: 200 })
+    expect(store.activeOriginal(b.account, 'group')).toBe('om_bob')
+  } finally {
+    store.close()
+    await rm(dir, { recursive: true, force: true })
+  }
+})

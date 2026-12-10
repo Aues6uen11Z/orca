@@ -30,7 +30,7 @@ export type BotWhoCanAskFound = {
 export type BotWhoCanAskService = {
   /** The people this connector lets ask the bot; new ones are saved with `stamp`. */
   listed: (members: readonly BotMember[]) => BotMember[]
-  stamp: Pick<BotMember, 'source' | 'workspaceId'>
+  stamp: Pick<BotMember, 'source' | 'workspaceId' | 'chatId'>
   /** How many people this connector takes, within the bot's BOT_MAX_MEMBERS overall. */
   max: number
   search: (query: string) => Promise<BotSlackResult<BotWhoCanAskFound>>

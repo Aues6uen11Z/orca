@@ -18,6 +18,8 @@ export async function updateBot(params: BotUpdateParams, context: RpcContext) {
   if (
     u.members !== undefined ||
     u.addMembers !== undefined ||
+    u.removeMember !== undefined ||
+    u.removeMembers !== undefined ||
     u.permissionMode !== undefined ||
     u.projectId !== undefined ||
     u.projectSecretGrants !== undefined

@@ -31,3 +31,20 @@ export function responseDestination(
   }
   return null
 }
+
+export function activeResponseOriginal(
+  db: Database.Database,
+  account: string,
+  external: string,
+  turn?: number | null
+): string | null {
+  const row = db
+    .prepare(`SELECT original FROM feishu_cards WHERE account=? AND external=?
+      AND json_extract(body,'$.kind')='response'
+      AND json_extract(body,'$.response.final') IS NULL
+      AND json_extract(body,'$.response.supersededBy') IS NULL
+      AND json_extract(body,'$.response.turn') ${turn != null ? '= ?' : 'IS NOT NULL'}
+      ORDER BY rowid DESC LIMIT 1`)
+    .get(...(turn != null ? [account, external, turn] : [account, external]))
+  return row ? String(row.original) : null
+}

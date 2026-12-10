@@ -1447,6 +1447,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.create': BotCreate,
   'bots.createOffer': BotCreateOfferRequest,
   'bots.delete': BotDelete,
+  'bots.feishuLocal.chats': FeishuLocalBot,
   'bots.feishuLocal.connect': FeishuLocalConnect,
   'bots.feishuLocal.members': FeishuLocalMembers,
   'bots.feishuLocal.register': FeishuLocalBot,

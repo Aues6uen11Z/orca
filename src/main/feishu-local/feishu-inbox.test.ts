@@ -21,7 +21,7 @@ const event = {
   content: 'Hello'
 } as const
 
-it('reads only this app’s user messages and maps the thread and mention fields', () => {
+it('reads only this app’s authenticated messages and maps the thread and mention fields', () => {
   const envelope = {
     app_id: 'cli_example',
     event_id: 'event-one',
@@ -50,6 +50,7 @@ it('reads only this app’s user messages and maps the thread and mention fields
     thread_id: 'omt_thread',
     event_id: 'event-one',
     sender_id: 'ou_one',
+    sender_type: 'user',
     reply_to: 'om_parent',
     mentions: [{ id: 'ou_bot', key: '@_user_1', name: 'Bot' }]
   })
@@ -59,7 +60,7 @@ it('reads only this app’s user messages and maps the thread and mention fields
       { ...envelope, sender: { sender_type: 'bot', sender_id: { open_id: 'ou_one' } } },
       'cli_example'
     )
-  ).toBeNull()
+  ).toMatchObject({ sender_id: 'ou_one', sender_type: 'bot' })
   expect(
     readFeishuMessage(
       { ...envelope, message: { ...envelope.message, message_id: '../../other' } },
@@ -215,6 +216,27 @@ it('opens a legacy profile grant without a secret and reserves each app once', a
       store.close()
     }
   } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+it('claims commands durably without creating agent work or replaying an older grant', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'feishu-command-replay-'))
+  const path = join(dir, 'inbox.sqlite')
+  let inbox = new FeishuInbox(path)
+  try {
+    const b = inbox.add('scope', 'bot', app)
+    expect(inbox.claimCommand(b.account, 'om_grant', 'grant-event')).toBe(true)
+    expect(inbox.claimCommand(b.account, 'om_grant', 'grant-event')).toBe(false)
+    expect(inbox.next(b.account)).toBeUndefined()
+    inbox.close()
+    inbox = new FeishuInbox(path)
+    expect(inbox.claimCommand(b.account, 'om_grant', 'replay-event')).toBe(false)
+    expect(inbox.claimCommand(b.account, 'om_duplicate', 'grant-event')).toBe(false)
+    expect(inbox.claimCommand(b.account, 'om_revoke', 'revoke-event')).toBe(true)
+    expect(inbox.next(b.account)).toBeUndefined()
+  } finally {
+    inbox.close()
     await rm(dir, { recursive: true, force: true })
   }
 })

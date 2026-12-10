@@ -27925,10 +27925,18 @@
       "peopleHeading": "机器人所在飞书群里的人",
       "peopleNoMatch": "没有找到：{{query}}",
       "peopleHint": "先把这个人和机器人拉进同一个群，再重新打开此列表。这里只列出机器人能读取到的人。",
-      "peopleOthers": "只有你和这里列出的人可以在飞书群里向机器人提问，其他人的消息不会触发任务。只有打开「私聊」开关的人才能私聊机器人。每个人回答自己对话里的按钮。",
       "peoplePairFirst": "请先连接并配对这个飞书应用，再添加其他人。",
-      "direct": "私聊",
-      "directToggle": "允许 {{name}} 私聊 {{bot}}"
+      "groupAccessHint": "只有这里列出的人可以在本群提问。每条消息都必须 @机器人，包括话题内续聊。",
+      "directAccessHint": "默认不开放其他人的私聊。这里列出的人可以私聊机器人，不会同时获得群权限。",
+      "everyoneInGroup": "{{group}} 的所有成员",
+      "allowGroup": "允许本群所有成员提问",
+      "allGroupHint": "本群所有成员均可提问，包括后续入群的人。每条消息必须 @机器人，私聊权限单独设置。",
+      "groupPermissions": "群聊权限",
+      "directPermissions": "私聊权限",
+      "groupListError": "无法读取机器人所在的群聊。",
+      "selectGroup": "选择群聊",
+      "noGroups": "将机器人加入群聊后可设置群权限。",
+      "legacyAccess": "旧群授权没有群标识，已不再放行群消息。请重新为每个群授权。"
     },
     "connectorBrowser": {
       "openIn": "打开方式…",

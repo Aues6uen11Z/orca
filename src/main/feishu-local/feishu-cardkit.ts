@@ -72,6 +72,7 @@ export class FeishuCardKit {
     if (this.sent.size > 128) {
       this.sent.delete(this.sent.keys().next().value!)
     }
+    const route = await this.store.messageRoute(this.b.account, card.original)
     return (
       card.message ??
       replyFeishu(
@@ -79,7 +80,11 @@ export class FeishuCardKit {
         this.b.account,
         card.original,
         card.chat,
-        { type: 'interactive', content: { type: 'card', data: { card_id: entity } } },
+        {
+          type: 'interactive',
+          content: { type: 'card', data: { card_id: entity } },
+          inThread: route?.thread
+        },
         `card:${card.id}`
       )
     )

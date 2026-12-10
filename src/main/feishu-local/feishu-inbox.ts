@@ -12,6 +12,7 @@ import { claimFeishuControl } from './feishu-control-access'
 import type { BotMember } from '../../shared/bot-types'
 import { FeishuAdmissions } from './feishu-admissions'
 import { FeishuDeliveryFailures } from './feishu-delivery-failures'
+import { FeishuContextLedger } from './feishu-context-ledger'
 
 const inReplyWindow = (first: number, now: number): boolean =>
   now >= first && now - first < 55 * 60_000
@@ -27,6 +28,7 @@ export class FeishuInbox {
   private routes: FeishuRoutes
   private files: FeishuReplyFiles
   private failures: FeishuDeliveryFailures
+  private context: FeishuContextLedger
   constructor(path: string) {
     this.db = new Database(path)
     this.db.exec(`PRAGMA foreign_keys=ON;
@@ -46,6 +48,7 @@ export class FeishuInbox {
     this.responses = new FeishuResponseStore(this.db, this.cards)
     this.routes = new FeishuRoutes(this.db)
     this.admissions = new FeishuAdmissions(this.db, this.routes)
+    this.context = new FeishuContextLedger(this.db)
   }
   deliveryReady = (...args: Parameters<FeishuDeliveryFailures['ready']>) =>
     this.failures.ready(...args)
@@ -74,6 +77,8 @@ export class FeishuInbox {
     this.responses.update(...args)
   workerResponse = (...args: Parameters<FeishuResponseStore['workerResponse']>) =>
     this.responses.workerResponse(...args)
+  activeOriginal = (...args: Parameters<FeishuResponseStore['activeOriginal']>) =>
+    this.responses.activeOriginal(...args)
   putCard = (...args: Parameters<FeishuCardStore['put']>) => this.cards.put(...args)
   pendingChoice = (...args: Parameters<FeishuCardStore['pendingChoice']>) =>
     this.cards.pendingChoice(...args)
@@ -126,8 +131,18 @@ export class FeishuInbox {
   credential = (account: string) => this.accounts.credential(account)
   remove = (...args: Parameters<FeishuBindingStore['remove']>) => this.accounts.remove(...args)
   pair = (...args: Parameters<FeishuBindingStore['pair']>) => this.accounts.pair(...args)
+  claimCommand(account: string, mid: string, event: string): boolean {
+    return Boolean(
+      this.db
+        .prepare('INSERT OR IGNORE INTO inbox(account,mid,event) VALUES(?,?,?)')
+        .run(account, mid, event).changes
+    )
+  }
   accept = (...args: Parameters<FeishuAdmissions['accept']>) => this.admissions.accept(...args)
   next = (account: string) => this.admissions.next(account)
+  freshContext = (...args: Parameters<FeishuContextLedger['fresh']>) => this.context.fresh(...args)
+  contextDelivered = (...args: Parameters<FeishuContextLedger['delivered']>) =>
+    this.context.delivered(...args)
   sender = (account: string, mid: string) => this.admissions.sender(account, mid)
   laneSender = (account: string, external: string) => this.admissions.laneSender(account, external)
   stored(account: string, mid: string, path: string): void {

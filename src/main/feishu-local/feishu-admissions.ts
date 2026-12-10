@@ -7,12 +7,15 @@ import type { BotMember } from '../../shared/bot-types'
 import type { ConnectorContextItem } from '../../shared/connector-asker-contract'
 import { feishuAsker } from '../../shared/bots/feishu-members'
 import { feishuStoredContext } from './feishu-history-context'
+import { FeishuBotTurns } from './feishu-bot-turns'
 
 export class FeishuAdmissions {
+  private readonly botTurns: FeishuBotTurns
   constructor(
     private readonly db: Database.Database,
     private readonly routes: FeishuRoutes
   ) {
+    this.botTurns = new FeishuBotTurns(db)
     const columns = this.db.prepare('PRAGMA table_info(inbox)').all()
     for (const name of ['mentioned', 'resume']) {
       if (!columns.some((c) => c.name === name)) {
@@ -35,6 +38,12 @@ export class FeishuAdmissions {
       this.db.exec(`ALTER TABLE inbox ADD COLUMN sender TEXT;
         UPDATE inbox SET sender=(SELECT owner FROM bindings WHERE bindings.account=inbox.account)`)
     }
+    if (!columns.some((c) => c.name === 'sender_kind')) {
+      db.exec("ALTER TABLE inbox ADD COLUMN sender_kind TEXT NOT NULL DEFAULT 'user'")
+    }
+    if (!columns.some((c) => c.name === 'sender_name')) {
+      db.exec('ALTER TABLE inbox ADD COLUMN sender_name TEXT')
+    }
   }
   accept(
     b: Binding,
@@ -44,17 +53,39 @@ export class FeishuAdmissions {
     control: { mentioned?: boolean; resume?: boolean } = {}
   ): void {
     if (
-      !feishuAsker(b, members, m.sender_id) ||
-      m.sender_type === 'bot' ||
+      !feishuAsker(b, members, m.sender_id, {
+        chatId: m.chat_id,
+        privateChat: m.chat_type === 'p2p'
+      }) ||
       (m.chat_id !== b.chat && this.routes.message(b.account, m.message_id)?.chat !== m.chat_id) ||
       b.pairedAt === null ||
       Number(m.create_time) <= b.pairedAt
     ) {
       return
     }
+    if (
+      this.db
+        .prepare('SELECT 1 FROM inbox WHERE account=? AND (mid=? OR event=?)')
+        .get(b.account, m.message_id, m.event_id)
+    ) {
+      return
+    }
+    const route = this.routes.message(b.account, m.message_id)
+    if (
+      !this.botTurns.admit(
+        b.account,
+        route?.external ?? b.chat!,
+        m.sender_type === 'bot' ||
+          Boolean(m.agent) ||
+          (Boolean(m.sender_unverified) && m.sender_id !== b.owner),
+        Date.now()
+      )
+    ) {
+      return
+    }
     this.db
       .prepare(
-        'INSERT OR IGNORE INTO inbox(account,mid,event,body,kind,context,sender,mentioned,resume) VALUES(?,?,?,?,?,?,?,?,?)'
+        'INSERT OR IGNORE INTO inbox(account,mid,event,body,kind,context,sender,mentioned,resume,sender_kind,sender_name) VALUES(?,?,?,?,?,?,?,?,?,?,?)'
       )
       .run(
         b.account,
@@ -65,13 +96,15 @@ export class FeishuAdmissions {
         JSON.stringify(context),
         m.sender_id,
         Number(Boolean(control.mentioned)),
-        Number(Boolean(control.resume))
+        Number(Boolean(control.resume)),
+        m.sender_type === 'bot' ? 'bot' : m.agent ? 'agent' : 'user',
+        m.sender_name ?? null
       )
   }
   next(account: string) {
     const row = this.db
       .prepare(
-        'SELECT mid,body,kind,stored_path AS path,context,sender,mentioned,resume FROM inbox WHERE account=? AND body IS NOT NULL AND review=0 ORDER BY rowid LIMIT 1'
+        'SELECT mid,body,kind,stored_path AS path,context,sender,sender_kind AS senderKind,sender_name AS senderName,mentioned,resume FROM inbox WHERE account=? AND body IS NOT NULL AND review=0 ORDER BY rowid LIMIT 1'
       )
       .get(account)
     return (
@@ -82,6 +115,8 @@ export class FeishuAdmissions {
           mentioned: z.number().transform(Boolean),
           resume: z.number().transform(Boolean),
           sender: z.string().nullable(),
+          senderKind: z.enum(['user', 'bot', 'agent']),
+          senderName: z.string().nullable(),
           body: z.string(),
           kind: z.enum(['text', 'image', 'file', 'post']),
           context: feishuStoredContext,
@@ -89,6 +124,10 @@ export class FeishuAdmissions {
         })
         .parse(row)
     )
+  }
+
+  route(account: string, mid: string) {
+    return this.routes.message(account, mid)
   }
 
   sender(account: string, mid: string): string | null {

@@ -14,7 +14,9 @@ import {
 } from './connectors/external-conversation-link'
 import type { NativeChatBlock } from './native-chat/native-chat-types'
 import { fenceQuotedText } from './quoted-text-fence'
+import { connectorWaitedText as waitedText } from './connectors/connector-message-waited-text'
 import { slackMarkupShownText } from './connectors/slack-message-markup'
+import { feishuContextPosition, feishuPersonText } from './bots/feishu-context-position'
 
 const PLACE_KINDS: Record<ConnectorAsker['place']['kind'], string> = {
   direct_message: 'direct message',
@@ -83,6 +85,9 @@ function personText(
   person: { userId: string; name?: string | undefined }
 ): string {
   const name = shownPersonName(person.name)
+  if (source === 'feishu-local') {
+    return feishuPersonText(sourceId(person.userId), name)
+  }
   if (source === 'slack') {
     const id = sourceId(person.userId)
     if (id === null) {
@@ -132,18 +137,22 @@ function contextPart(
   asker: ConnectorAsker,
   item: ConnectorContextItem
 ): string {
+  const position = source === 'feishu-local' ? feishuContextPosition(item) : ''
   switch (item.kind) {
     case 'earlier':
-      return `[Orca: earlier in the thread, from ${personText(source, item)} ${CONTEXT}]\n${fenceQuotedText(item.text)}`
+      return `[Orca: earlier in the thread, from ${personText(source, item)}${position} ${CONTEXT}]\n${fenceQuotedText(item.text)}`
     case 'no_access':
-      return `[Orca: from ${personText(source, item)}, who does not have access ${CONTEXT}]\n${fenceQuotedText(item.text)}`
+      return `[Orca: from ${personText(source, item)}, who does not have access${position} ${CONTEXT}]\n${fenceQuotedText(item.text)}`
     case 'issue':
       return `[Orca: the issue as written ${CONTEXT}]\n${fenceQuotedText(item.text)}`
     case 'unreadable':
       return '[Orca: the earlier messages in this thread couldn’t be read]'
     case 'bot': {
-      const name = shownName(item.name)
-      return `[Orca: posted in the thread by ${name === null ? 'a bot' : `the bot ${name}`} ${CONTEXT}]\n${fenceQuotedText(item.text)}`
+      const name =
+        source === 'feishu-local' && item.userId
+          ? personText(source, { userId: item.userId, name: item.name })
+          : shownName(item.name)
+      return `[Orca: posted in the thread by ${name === null ? 'a bot' : `the bot ${name}`}${position} ${CONTEXT}]\n${fenceQuotedText(item.text)}`
     }
     case 'more': {
       const read = threadReadCommand(source, asker)
@@ -228,15 +237,6 @@ export type ConnectorLaterMessage = { asker?: ConnectorAsker; sent?: ConnectorMe
 
 // Shorter waits than this read as live, and say nothing of when.
 export const CONNECTOR_LATE_MS = 60_000
-
-function waitedText(ms: number): string {
-  const minutes = Math.round(ms / 60_000)
-  if (minutes < 60) {
-    return minutes === 1 ? '1 minute' : `${minutes} minutes`
-  }
-  const hours = Math.round(minutes / 60)
-  return hours === 1 ? '1 hour' : `${hours} hours`
-}
 
 /** Orca's line on when a message was sent, for the agent to judge whether it still applies. Null
  *  for a live message, unless it is one of several sent together. */

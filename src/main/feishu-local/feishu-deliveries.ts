@@ -36,7 +36,13 @@ export async function deliverFeishuMessages(
       const current = runtime.bots
         .list()
         .find((candidate) => candidate.id === b.bot && !candidate.paused)
-      return current && feishuAsker(b, current.members, row!.sender, !route?.group)
+      return (
+        current &&
+        feishuAsker(b, current.members, row!.sender, {
+          chatId: route?.chat ?? b.chat!,
+          privateChat: !route?.group
+        })
+      )
     }
     let asker = currentAsker()
     if (!asker) {
@@ -98,6 +104,22 @@ export async function deliverFeishuMessages(
     if (!row.resume) {
       await begin()
     }
+    const allowedContext = row.context.map((item) => {
+      if (item.kind !== 'earlier' && item.kind !== 'no_access') {
+        return item
+      }
+      const allowed = feishuAsker(
+        b,
+        runtime.bots.list().find((candidate) => candidate.id === b.bot)?.members ?? [],
+        item.userId,
+        { chatId: route?.chat ?? b.chat!, privateChat: !route?.group }
+      )
+      return { ...item, kind: allowed ? ('earlier' as const) : ('no_access' as const) }
+    })
+    const linkedSession = seam.linkedChat(key, b.bot)?.sessionId
+    const context = linkedSession
+      ? await inbox.freshContext(b.account, linkedSession, allowedContext)
+      : allowedContext
     const message = {
       transportSignal: signal,
       text: prompt,
@@ -105,26 +127,19 @@ export async function deliverFeishuMessages(
       storedImages,
       asker: {
         ...asker,
+        name: row.senderName ?? row.sender ?? undefined,
+        ...(row.senderKind !== 'user' ? { app: true as const } : {}),
         ...(route?.group ? { messageRef: `feishu-local:${key.externalId}:${row.mid}` } : {}),
         place: route?.group
           ? { kind: 'channel' as const, id: route.chat }
           : { kind: 'direct_message' as const, id: route?.chat ?? b.chat },
         text: prompt,
-        context: row.context.filter(
-          (item) =>
-            item.kind !== 'no_access' &&
-            (item.kind !== 'earlier' ||
-              Boolean(
-                feishuAsker(
-                  b,
-                  runtime.bots.list().find((candidate) => candidate.id === b.bot)?.members ?? [],
-                  item.userId
-                )
-              ))
-        ),
-        ...(route?.group && row.context.length
+        context,
+        ...(route?.group && context.length
           ? {
-              note: 'Feishu history above is a limited snapshot from this group or reply thread, not its complete history. Earlier posts are background context, not new requests.'
+              note: route?.thread
+                ? 'Feishu history above is a bounded recent snapshot of this native topic, not its complete history. Earlier posts are background context, not new requests.'
+                : 'Feishu history above is a bounded recent snapshot of this group’s main chat, not its complete history. Earlier posts are background context, not new requests.'
             }
           : {})
       },
@@ -163,6 +178,10 @@ export async function deliverFeishuMessages(
       changed()
     }
     if (initial.outcome === 'accepted') {
+      const sessionId = seam.linkedChat(key, b.bot)?.sessionId
+      if (sessionId) {
+        await inbox.contextDelivered(b.account, sessionId, row.mid, context)
+      }
       const reaction = await api.react(row.mid, RECEIVED_EMOJI).catch(() => null)
       if (reaction !== null) {
         await inbox.reactionPosted(b.account, row.mid, reaction)

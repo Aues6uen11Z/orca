@@ -1,97 +1,99 @@
 import type { BotController } from '../bots/bot-controller'
-import { BOT_MAX_MEMBERS, type BotMember } from '../../shared/bot-types'
-import { feishuMembersOf } from '../../shared/bots/feishu-members'
+import type { BotMember } from '../../shared/bot-types'
+import { botMemberSource } from '../../shared/bot-types'
+import {
+  FEISHU_ALL_MEMBERS,
+  FEISHU_DIRECT_SOURCE,
+  feishuMembersOf
+} from '../../shared/bots/feishu-members'
 import type { Binding } from './feishu-binding'
 import type { FeishuMessage } from './feishu-message'
-import { feishuChatPeople } from './feishu-people'
 import type { FeishuTransport } from './feishu-transport'
+import { feishuChatPeople } from './feishu-people'
 
-/** `/grant @someone` lets those in this group ask the bot, `/grant all` the whole group, and
- *  `/grant p2p @someone` also lets them message it privately. The owner's, in a group, only.
- *  Returns what to answer. */
 export async function grantFeishu(
   runtime: { bots: Pick<BotController, 'list' | 'update'> },
   api: () => Promise<Pick<FeishuTransport, 'request'>>,
   b: Binding,
   m: FeishuMessage,
-  argument: string
+  argument: string,
+  revoke = false
 ): Promise<string> {
-  if (m.sender_id !== b.owner) {
-    return '只有机器人的所有者可以授权。'
+  if (m.sender_id !== b.owner || m.sender_type === 'bot') {
+    return '只有机器人的所有者可以授权或撤销授权。'
   }
   if (m.chat_type !== 'group') {
-    return '请在群里使用 /grant。'
-  }
-  const bot = runtime.bots.list().find((entry) => entry.id === b.bot)
-  if (!bot) {
-    return '这个机器人已被移除，无法授权。'
+    return '请在群里使用 /grant 或 /revoke。'
   }
   const direct = /^p2p(?:\s+|$)/i.test(argument)
   const rest = direct ? argument.replace(/^p2p\s*/i, '') : argument
-  let people: { id: string; name: string }[]
-  if (/^all$/i.test(rest)) {
-    if (direct) {
-      return '私聊权限需要逐个授权：/grant p2p @某人'
-    }
-    try {
-      people = await feishuChatPeople(await api(), m.chat_id)
-    } catch {
-      return '读取群成员失败：请确认机器人已获得查看群成员的权限。'
-    }
-  } else {
-    // The bot's own mention is gone from the text by now; whoever is still mentioned is a target.
-    people = (m.mentions ?? [])
-      .filter((mention) => mention.id && m.content.includes(mention.key))
-      .map((mention) => ({ id: mention.id, name: mention.name || mention.id }))
+  const all = /^all$/i.test(rest)
+  const targets = [
+    ...new Map(
+      (m.mentions ?? [])
+        .filter((mention) => /^ou_[a-zA-Z0-9_-]+$/.test(mention.id) && rest.includes(mention.key))
+        .map((mention) => [mention.id, { id: mention.id, name: mention.name || mention.id }])
+    ).values()
+  ].filter((person) => person.id !== b.owner)
+  const leftover = targets
+    .reduce((text, person) => {
+      const mention = m.mentions?.find((entry) => entry.id === person.id)
+      return mention ? text.replaceAll(mention.key, '') : text
+    }, rest)
+    .trim()
+  if ((all && (direct || targets.length)) || (!all && (!targets.length || leftover))) {
+    return '用法：/grant @某人 授权本群，/grant all 授权全群，/grant p2p @某人 授权私聊。撤销用 /revoke。'
   }
-  people = people.filter((person) => person.id !== b.owner)
-  if (people.length === 0) {
-    return '用法：/grant @某人 授权在群里提问，/grant all 授权全群，/grant p2p @某人 另授权私聊。'
-  }
-  const listed = feishuMembersOf(bot.members, b.app)
-  const fresh = people.filter((person) => !listed.some((entry) => entry.id === person.id))
-  const room = Math.max(0, BOT_MAX_MEMBERS - bot.members.length)
-  const added: BotMember[] = fresh.slice(0, room).map((person) => ({
-    id: person.id,
-    name: person.name,
-    source: 'feishu-local',
-    workspaceId: b.app,
-    ...(direct ? { direct: true as const } : {})
-  }))
-  const upgrades = direct
-    ? listed.filter((entry) => !entry.direct && people.some((person) => person.id === entry.id))
-    : []
-  if (added.length > 0 || upgrades.length > 0) {
-    await runtime.bots.update(b.bot, {
-      removeMembers: upgrades.map((entry) => ({
-        id: entry.id,
-        source: 'feishu-local',
-        workspaceId: b.app
-      })),
-      addMembers: [...added, ...upgrades.map((entry) => ({ ...entry, direct: true as const }))]
+  try {
+    if (!direct && !all && !revoke) {
+      const roster = await feishuChatPeople(await api(), m.chat_id)
+      if (targets.some((target) => !roster.members.some((person) => person.id === target.id))) {
+        return '只能授权当前群里的成员。'
+      }
+    }
+    await runtime.bots.update(b.bot, (bot) => {
+      const listed = feishuMembersOf(bot.members, b.app, direct ? undefined : m.chat_id)
+      if (revoke && !all && !direct && listed.some((person) => person.id === FEISHU_ALL_MEMBERS)) {
+        throw new Error('本群已全员授权，先用 /revoke all 撤销全员权限，再按人授权。')
+      }
+      const source = direct ? FEISHU_DIRECT_SOURCE : 'feishu-local'
+      const inScope = (member: BotMember): boolean =>
+        direct
+          ? member.workspaceId === b.app &&
+            (botMemberSource(member) === source ||
+              (botMemberSource(member) === 'feishu-local' &&
+                member.direct === true &&
+                !member.chatId))
+          : botMemberSource(member) === source &&
+            member.workspaceId === b.app &&
+            member.chatId === m.chat_id
+      if (revoke) {
+        return {
+          members: bot.members.filter(
+            (member) =>
+              !inScope(member) || (!all && !targets.some((person) => person.id === member.id))
+          )
+        }
+      }
+      const people = all ? [{ id: FEISHU_ALL_MEMBERS, name: m.chat_id }] : targets
+      return {
+        addMembers: people.map((person) => ({
+          ...person,
+          source,
+          workspaceId: b.app,
+          ...(!direct ? { chatId: m.chat_id } : {})
+        }))
+      }
     })
-    console.info('[bots] person added to Who can ask', {
+    console.info('[feishu] access changed', {
       botId: b.bot,
-      source: 'feishu-local',
-      via: 'grant command',
-      count: added.length + upgrades.length,
-      direct
+      chatId: direct ? null : m.chat_id,
+      direct,
+      revoke,
+      all
     })
+    return `${revoke ? '已撤销' : '已授权'}${direct ? '私聊权限' : '本群提问权限'}：${all ? '全群成员' : targets.map((person) => person.name).join('、')}`
+  } catch (error) {
+    return `授权未更改：${error instanceof Error ? error.message : String(error)}`
   }
-  const granted = [...added, ...upgrades]
-  const names = (entries: readonly { name: string }[]) =>
-    entries.map((entry) => entry.name).join('、')
-  const lines: string[] = []
-  if (granted.length > 0) {
-    lines.push(direct ? `已授权私聊：${names(granted)}` : `已授权在群里提问：${names(granted)}`)
-  }
-  const over = fresh.slice(room)
-  if (over.length > 0) {
-    lines.push(`机器人最多可有 ${BOT_MAX_MEMBERS} 位提问者，未能授权：${names(over)}`)
-  }
-  const already = people.filter((person) => !fresh.some((entry) => entry.id === person.id))
-  if (already.length > 0) {
-    lines.push(`已有权限：${names(already)}`)
-  }
-  return lines.join('\n')
 }

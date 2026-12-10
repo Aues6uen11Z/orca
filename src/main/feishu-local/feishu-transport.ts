@@ -1,6 +1,7 @@
 import type { FeishuMessage } from './feishu-message'
 
 export type FeishuReply = {
+  inThread?: boolean
   type: 'text' | 'post' | 'file' | 'image' | 'interactive'
   content: unknown
 }
@@ -44,4 +45,11 @@ export class FeishuApiError extends Error {
 
 export function feishuApiCode(error: unknown): number | null {
   return error instanceof FeishuApiError ? error.code : null
+}
+
+export function describeFeishuFailure(error: unknown): string {
+  if (error instanceof FeishuApiError) {
+    return `api ${error.operation} code ${error.code ?? 'none'}`
+  }
+  return error instanceof Error ? error.message : String(error)
 }

@@ -1,7 +1,7 @@
 import type Database from '../sqlite/sync-database'
 import { cardData, type FeishuResponseChange } from './feishu-card-data'
 import type { FeishuCardStore } from './feishu-card-store'
-import { responseCardId, responseDestination } from './feishu-card-links'
+import { activeResponseOriginal, responseCardId, responseDestination } from './feishu-card-links'
 import { FeishuWorkerResponses } from './feishu-worker-responses'
 
 export class FeishuResponseStore {
@@ -14,6 +14,9 @@ export class FeishuResponseStore {
   }
   workerResponse = (...args: Parameters<FeishuWorkerResponses['destination']>) =>
     this.workers.destination(...args)
+
+  activeOriginal = (account: string, external: string, turn?: number | null) =>
+    activeResponseOriginal(this.db, account, external, turn)
 
   private handoff(
     account: string,

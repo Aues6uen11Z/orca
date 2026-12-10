@@ -13,7 +13,7 @@ export async function continueFeishuChoice(
   sender: string,
   members: readonly BotMember[]
 ) {
-  const route = await store.laneRoute(b.account, card.external)
+  const route = await store.messageRoute(b.account, card.original)
   if (!route) {
     await store.closeCard(b.account, card.id, '会话已结束')
     return

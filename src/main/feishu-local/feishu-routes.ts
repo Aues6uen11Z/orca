@@ -6,11 +6,15 @@ export class FeishuRoutes {
     db.exec(`CREATE TABLE IF NOT EXISTS feishu_routes(account TEXT NOT NULL REFERENCES bindings(account) ON DELETE CASCADE,
       mid TEXT NOT NULL,external TEXT NOT NULL,chat TEXT NOT NULL,root TEXT NOT NULL,original TEXT NOT NULL,is_group INTEGER NOT NULL DEFAULT 0,
       PRIMARY KEY(account,mid)); CREATE INDEX IF NOT EXISTS feishu_lanes ON feishu_routes(account,external);`)
+    const columns = db.prepare('PRAGMA table_info(feishu_routes)').all()
+    if (!columns.some((column) => column.name === 'is_thread')) {
+      db.exec('ALTER TABLE feishu_routes ADD COLUMN is_thread INTEGER NOT NULL DEFAULT 0')
+    }
   }
   put(account: string, mid: string, route: FeishuRoute) {
     this.db
       .prepare(
-        'INSERT OR IGNORE INTO feishu_routes(account,mid,external,chat,root,original,is_group) VALUES(?,?,?,?,?,?,?)'
+        'INSERT OR IGNORE INTO feishu_routes(account,mid,external,chat,root,original,is_group,is_thread) VALUES(?,?,?,?,?,?,?,?)'
       )
       .run(
         account,
@@ -19,7 +23,8 @@ export class FeishuRoutes {
         route.chat,
         route.root,
         route.original,
-        Number(route.group)
+        Number(route.group),
+        Number(Boolean(route.thread))
       )
   }
   message(account: string, mid: string) {
@@ -46,9 +51,14 @@ export class FeishuRoutes {
         chat: z.string(),
         root: z.string(),
         original: z.string(),
-        is_group: z.number()
+        is_group: z.number(),
+        is_thread: z.number()
       })
       .parse(row)
-    return feishuRoute.parse({ ...found, group: Boolean(found.is_group) })
+    return feishuRoute.parse({
+      ...found,
+      group: Boolean(found.is_group),
+      thread: Boolean(found.is_thread)
+    })
   }
 }

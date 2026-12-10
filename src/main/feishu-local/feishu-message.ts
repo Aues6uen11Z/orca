@@ -14,7 +14,8 @@ const event = lazyZodSchema(() =>
     app_id: z.string(),
     event_id: z.string().min(1).max(256),
     sender: z.object({
-      sender_type: z.literal('user'),
+      sender_type: z.enum(['user', 'app', 'bot']),
+      sender_name: z.string().trim().min(1).max(200).optional().catch(undefined),
       sender_id: z.object({ open_id: openId })
     }),
     message: z.object({
@@ -37,7 +38,7 @@ const event = lazyZodSchema(() =>
         .array(
           z.object({
             key: z.string(),
-            id: z.object({ open_id: openId.optional() }).optional(),
+            id: z.object({ open_id: openId.optional(), app_id: z.string().optional() }).optional(),
             name: z.string().optional()
           })
         )
@@ -52,10 +53,13 @@ export type FeishuMessage = Omit<Message, 'mentions'> & {
   sender_id: string
   event_id: string
   sender_type?: 'user' | 'bot'
+  sender_name?: string
+  sender_unverified?: true
+  agent?: true
   root_id?: string
   reply_to?: string
   thread_id?: string
-  mentions?: { id: string; key: string; name?: string }[]
+  mentions?: { id: string; key: string; name?: string; appId?: string }[]
 }
 
 export function messageText(raw: string): string | undefined {
@@ -81,11 +85,14 @@ export function readFeishuMessage(value: unknown, appId: string): FeishuMessage 
         content,
         event_id: data.event_id,
         sender_id: data.sender.sender_id.open_id,
+        sender_type: data.sender.sender_type === 'user' ? 'user' : 'bot',
+        ...(data.sender.sender_name ? { sender_name: data.sender.sender_name } : {}),
         ...(parent_id ? { reply_to: parent_id } : {}),
         ...(mentions
           ? {
               mentions: mentions.map((mention) => ({
                 id: mention.id?.open_id ?? '',
+                appId: mention.id?.app_id,
                 key: mention.key,
                 name: mention.name
               }))
@@ -100,7 +107,8 @@ export function verifiedOriginal(
   mid: string,
   chat: string,
   owner: string,
-  kind: Message['message_type']
+  kind: Message['message_type'],
+  senderKind: 'user' | 'bot' = 'user'
 ): string | undefined {
   return z
     .tuple([
@@ -111,7 +119,7 @@ export function verifiedOriginal(
         deleted: z.literal(false).optional(),
         sender: z.object({
           id_type: z.literal('open_id'),
-          sender_type: z.literal('user'),
+          sender_type: senderKind === 'bot' ? z.enum(['app', 'bot']) : z.literal('user'),
           id: z.literal(owner)
         }),
         body: z.object({ content: z.string().max(64 * 1024) })

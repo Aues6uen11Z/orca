@@ -17,11 +17,12 @@ export function claimFeishuControl(
   option: string,
   question?: string
 ) {
-  if (!feishuAsker(b, members, actor)) {
-    return null
-  }
   const parent = cards.byMessage(b.account, message, chat)
   if (!parent) {
+    return null
+  }
+  const route = admissions.route(b.account, parent.original)
+  if (!feishuAsker(b, members, actor, { chatId: chat, privateChat: !route?.group })) {
     return null
   }
   const control = question ? cards.get(b.account, question) : parent
@@ -29,7 +30,7 @@ export function claimFeishuControl(
     return null
   }
   const data = cardData.parse(JSON.parse(control.body))
-  const allowed = data.ownerOnly ? b.owner : admissions.laneSender(b.account, parent.external)
+  const allowed = data.ownerOnly ? b.owner : admissions.sender(b.account, parent.original)
   if (actor !== allowed) {
     return null
   }
@@ -51,5 +52,11 @@ export async function feishuReplyAllowed(
   const sender = await inbox.sender(b.account, mid)
   const bot = bots.find((entry) => entry.id === b.bot && !entry.paused)
   // A lane the owner did not open in a group is someone's private chat, which takes their direct grant.
-  return Boolean(bot && feishuAsker(b, bot.members, sender, route ? !route.group : true))
+  return Boolean(
+    bot &&
+    feishuAsker(b, bot.members, sender, {
+      chatId: route?.chat ?? b.chat!,
+      privateChat: !route?.group
+    })
+  )
 }

@@ -1,28 +1,36 @@
 import { useTranslate } from '@/i18n/use-translate'
 import { BOT_MAX_MEMBERS, type Bot } from '../../../../../shared/bot-types'
 import type { FeishuLocalState } from '../../../../../shared/bots/feishu-local'
-import { feishuMembersOf } from '../../../../../shared/bots/feishu-members'
 import type { BotWhoCanAskService, BotWhoCanAskFound } from '../BotWhoCanAskList'
 import { feishuCall } from './feishu-local-client'
-import { FeishuDirectToggle } from './FeishuDirectToggle'
+import {
+  FEISHU_ALL_MEMBERS,
+  FEISHU_DIRECT_SOURCE,
+  feishuMembersOf
+} from '../../../../../shared/bots/feishu-members'
+import { useCallback } from 'react'
 
-export function useFeishuWhoCanAsk(bot: Bot, state: FeishuLocalState): BotWhoCanAskService {
+export function useFeishuWhoCanAsk(
+  bot: Bot,
+  state: FeishuLocalState,
+  chatId?: string
+): BotWhoCanAskService {
   const t = useTranslate()
   const app = state.appId ?? ''
-  return {
-    listed: (members) => feishuMembersOf(members, app),
-    memberControl: (member) => <FeishuDirectToggle bot={bot} member={member} />,
-    stamp: { source: 'feishu-local', workspaceId: app },
-    max: BOT_MAX_MEMBERS,
-    search: async (query) => {
+  const search = useCallback(
+    async (query: string) => {
       try {
         return {
-          ok: true,
-          value: await feishuCall<BotWhoCanAskFound>(bot, 'members', { botId: bot.id, query })
+          ok: true as const,
+          value: await feishuCall<BotWhoCanAskFound>(bot, 'members', {
+            botId: bot.id,
+            query,
+            chatId
+          })
         }
       } catch {
         return {
-          ok: false,
+          ok: false as const,
           error: t(
             'bots.feishu.peopleError',
             'Couldn’t read Feishu group members. Check the connection and the bot’s group-member permission.'
@@ -30,6 +38,18 @@ export function useFeishuWhoCanAsk(bot: Bot, state: FeishuLocalState): BotWhoCan
         }
       }
     },
+    [bot, chatId, t]
+  )
+  return {
+    listed: (members) =>
+      feishuMembersOf(members, app, chatId).filter((member) => member.id !== FEISHU_ALL_MEMBERS),
+    stamp: {
+      source: chatId ? 'feishu-local' : FEISHU_DIRECT_SOURCE,
+      workspaceId: app,
+      ...(chatId ? { chatId } : {})
+    },
+    max: BOT_MAX_MEMBERS,
+    search,
     errorMessage: () =>
       t(
         'bots.feishu.peopleError',
@@ -51,8 +71,10 @@ export function useFeishuWhoCanAsk(bot: Bot, state: FeishuLocalState): BotWhoCan
     workspace: null,
     outsiders: state.ownerId
       ? t(
-          'bots.feishu.peopleOthers',
-          'Only you and the people listed here can ask in Feishu group threads. Others’ messages do not start work. A person messages the bot privately only with their Private chat switch on. Each person answers their own conversation’s buttons.'
+          chatId ? 'bots.feishu.groupAccessHint' : 'bots.feishu.directAccessHint',
+          chatId
+            ? 'Only the people listed here can ask in this group. Every message, including topic replies, must @mention the bot.'
+            : 'Private chats are closed to others by default. People listed here can message the bot privately; this grants no group access.'
         )
       : null,
     notYet: t(

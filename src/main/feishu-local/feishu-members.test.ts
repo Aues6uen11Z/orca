@@ -15,7 +15,8 @@ const grant: BotMember = {
   id: 'ou_member',
   name: 'Member',
   source: 'feishu-local',
-  workspaceId: 'cli_test'
+  workspaceId: 'cli_test',
+  chatId: 'oc_group'
 }
 const event: FeishuMessage = {
   type: 'im.message.receive_v1',
@@ -43,13 +44,14 @@ it('persists the real asker, scopes grants to the app, and rejects revoked or cr
     const [b] = store.bindings('scope')
     const root = 'om_root'
     const external = threadKey(b, 'oc_group', root, grant.id).externalId
-    expect(external).not.toBe(threadKey(b, 'oc_group', root).externalId)
-    expect(external).not.toBe(threadKey(b, 'oc_group', root, 'ou_other').externalId)
+    expect(external).toBe(threadKey(b, 'oc_group', root).externalId)
+    expect(external).toBe(threadKey(b, 'oc_group', root, 'ou_other').externalId)
     const m = {
       ...event,
       chat_type: 'group' as const,
       chat_id: 'oc_group',
       root_id: root,
+      thread_id: 'omt_topic',
       sender_id: grant.id,
       message_id: 'om_member',
       event_id: 'member',
@@ -66,24 +68,30 @@ it('persists the real asker, scopes grants to the app, and rejects revoked or cr
       [],
       [{ ...grant, workspaceId: 'cli_other' }],
       [{ ...grant, source: 'slack' }],
-      [{ ...grant, kind: 'app' as const }]
+      [{ ...grant, chatId: 'oc_elsewhere' }]
     ]) {
       store.accept(b, m, [], members)
       expect(store.next(b.account)).toBeUndefined()
     }
-    store.accept(b, { ...m, sender_type: 'bot' }, [], [grant])
     store.accept(b, { ...m, chat_id: 'oc_other' }, [], [grant])
     expect(store.next(b.account)).toBeUndefined()
     store.accept(b, m, [], [grant])
     store.close()
     store = new FeishuInbox(file)
     expect(store.next(b.account)?.sender).toBe('ou_member')
-    expect(feishuAsker(b, [grant], store.next(b.account)!.sender)).toEqual({
+    expect(
+      feishuAsker(b, [grant], store.next(b.account)!.sender, {
+        chatId: 'oc_group',
+        privateChat: false
+      })
+    ).toEqual({
       userId: 'ou_member',
       role: 'member',
       name: 'Member'
     })
-    expect(feishuAsker(b, [], store.next(b.account)!.sender)).toBeNull()
+    expect(
+      feishuAsker(b, [], store.next(b.account)!.sender, { chatId: 'oc_group', privateChat: false })
+    ).toBeNull()
     store.admitted(b.account, m.message_id)
     expect(store.sender(b.account, m.message_id)).toBe('ou_member')
     expect(store.laneSender(b.account, external)).toBe('ou_member')
@@ -153,7 +161,7 @@ it('validates a member attachment against that sender, without treating them as 
   expect(b.owner).toBe('ou_owner')
 })
 
-it('requires each group asker’s first mention, preserves their own lane, and revokes ingress live', async () => {
+it('requires every group mention and shares one persisted lane per group or native topic', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'feishu-ingress-'))
   const store = new FeishuInbox(join(dir, 'inbox.sqlite'))
   try {
@@ -185,6 +193,7 @@ it('requires each group asker’s first mention, preserves their own lane, and r
       event_id: 'root',
       chat_id: 'oc_group',
       chat_type: 'group' as const,
+      thread_id: 'omt_topic',
       create_time: '1800000000200',
       mentions: [{ id: 'ou_bot', key: '@bot' }]
     }
@@ -202,12 +211,14 @@ it('requires each group asker’s first mention, preserves their own lane, and r
     expect(store.next(b.account)).toBeUndefined()
     await ingress.receive(b, { ...m, mentions: owner.mentions })
     expect(store.next(b.account)?.sender).toBe(grant.id)
-    expect(store.messageRoute(b.account, m.message_id)?.external).not.toBe(
+    expect(store.messageRoute(b.account, m.message_id)?.external).toBe(
       store.messageRoute(b.account, owner.message_id)?.external
     )
     store.admitted(b.account, m.message_id)
     const follow = { ...m, message_id: 'om_follow', event_id: 'follow' }
     await ingress.receive(b, follow)
+    expect(store.next(b.account)).toBeUndefined()
+    await ingress.receive(b, { ...follow, mentions: owner.mentions })
     expect(store.next(b.account)?.mid).toBe('om_follow')
     expect(store.messageRoute(b.account, follow.message_id)?.external).toBe(
       store.messageRoute(b.account, m.message_id)?.external
@@ -229,7 +240,7 @@ it('requires each group asker’s first mention, preserves their own lane, and r
     // A group grant alone opens no private chat.
     await ingress.receive(b, dm)
     expect(store.next(b.account)).toBeUndefined()
-    members = [{ ...grant, direct: true }]
+    members = [{ ...grant, source: 'feishu-local-p2p', chatId: undefined }]
     await ingress.receive(b, dm)
     expect(store.next(b.account)?.sender).toBe(grant.id)
     expect(store.messageRoute(b.account, dm.message_id)?.chat).toBe('oc_member_dm')

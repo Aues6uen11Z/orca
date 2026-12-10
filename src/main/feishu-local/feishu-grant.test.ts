@@ -1,4 +1,8 @@
 import { expect, it } from 'vitest'
+import { applyBotUpdates, type BotHostUpdates } from '../../shared/rpc-contract/bots-params'
+import { feishuAsker } from '../../shared/bots/feishu-members'
+import { BotSchema } from '../../shared/bot-types'
+import type { BotController } from '../bots/bot-controller'
 import { grantFeishu } from './feishu-grant'
 import type { Bot, BotMember } from '../../shared/bot-types'
 import type { FeishuMessage } from './feishu-message'
@@ -53,14 +57,16 @@ function runtime() {
     createdAt: 1,
     updatedAt: 1
   }
-  const updates: unknown[] = []
+  let saved = bot
   return {
-    updates,
     bots: {
-      list: () => [bot],
-      update: async (_id: string, edit: Record<string, unknown>) => {
-        updates.push(edit)
-        return bot
+      list: () => [saved],
+      update: async (_id: string, edit: Parameters<BotController['update']>[1]) => {
+        const update: BotHostUpdates | null = typeof edit === 'function' ? edit(saved) : edit
+        if (update) {
+          saved = BotSchema.parse(JSON.parse(JSON.stringify(applyBotUpdates(saved, update))))
+        }
+        return saved
       }
     }
   }
@@ -79,57 +85,43 @@ const members = {
   })
 }
 
-it('grants only by the owner, in a group, on the bot’s own app', async () => {
+it('persists group rules and private access separately, and revokes without crossing scopes', async () => {
+  const app = runtime()
   const api = async () => members
-  const refused = runtime()
-  expect(await grantFeishu(refused, api, b, group('ou_listed', '/grant all'), 'all')).toContain(
+  const allowed = (sender: string, chatId: string, privateChat = false) =>
+    Boolean(feishuAsker(b, app.bots.list()[0].members, sender, { chatId, privateChat }))
+  expect(await grantFeishu(app, api, b, group('ou_listed', '/grant all'), 'all')).toContain(
     '所有者'
   )
-  expect(
-    await grantFeishu(
-      refused,
-      api,
-      b,
-      { ...group('ou_owner', '/grant all'), chat_type: 'p2p' },
-      'all'
-    )
-  ).toContain('请在群里')
-  expect(refused.updates).toEqual([])
-
-  const all = runtime()
-  const answer = await grantFeishu(all, api, b, group('ou_owner', '/grant all'), 'all')
-  expect(all.updates).toEqual([
-    {
-      removeMembers: [],
-      addMembers: [
-        { id: 'ou_new', name: 'New', source: 'feishu-local', workspaceId: 'cli_test' },
-        { id: 'ou_agent', name: 'Agent', source: 'feishu-local', workspaceId: 'cli_test' }
-      ]
-    }
-  ])
-  expect(answer).toContain('New、Agent')
-  expect(answer).toContain('已有权限：Listed')
-
-  const direct = runtime()
-  const mention = { id: 'ou_listed', key: '@_user_2', name: 'Listed' }
-  expect(
-    await grantFeishu(
-      direct,
-      api,
-      b,
-      group('ou_owner', '/grant p2p @_user_2', [mention]),
-      'p2p @_user_2'
-    )
-  ).toContain('已授权私聊：Listed')
-  expect(direct.updates).toEqual([
-    {
-      removeMembers: [{ id: 'ou_listed', source: 'feishu-local', workspaceId: 'cli_test' }],
-      addMembers: [{ ...listed, direct: true }]
-    }
-  ])
-  // A mention of the bot itself, already cut from the text, grants nobody.
-  const botMention = { id: 'ou_bot', key: '@_user_1', name: 'Bot' }
-  expect(
-    await grantFeishu(runtime(), api, b, group('ou_owner', '/grant', [botMention]), '')
-  ).toContain('用法')
+  expect(allowed('ou_listed', 'oc_group')).toBe(false)
+  await grantFeishu(app, api, b, group('ou_owner', '/grant all'), 'all')
+  expect(allowed('ou_new', 'oc_group')).toBe(true)
+  expect(allowed('ou_future_member', 'oc_group')).toBe(true)
+  expect(allowed('ou_new', 'oc_other')).toBe(false)
+  expect(allowed('ou_new', 'oc_dm', true)).toBe(false)
+  const mention = { id: 'ou_new', key: '@_user_2', name: 'New' }
+  await grantFeishu(
+    app,
+    api,
+    b,
+    group('ou_owner', '/grant p2p @_user_2', [mention]),
+    'p2p @_user_2'
+  )
+  expect(allowed('ou_new', 'oc_dm', true)).toBe(true)
+  await grantFeishu(app, api, b, group('ou_owner', '/revoke all'), 'all', true)
+  expect(allowed('ou_new', 'oc_group')).toBe(false)
+  expect(allowed('ou_new', 'oc_dm', true)).toBe(true)
+  await grantFeishu(app, api, b, group('ou_owner', '/grant @_user_2', [mention]), '@_user_2')
+  expect(allowed('ou_new', 'oc_group')).toBe(true)
+  await grantFeishu(
+    app,
+    api,
+    b,
+    group('ou_owner', '/revoke p2p @_user_2', [mention]),
+    'p2p @_user_2',
+    true
+  )
+  expect(allowed('ou_new', 'oc_group')).toBe(true)
+  expect(allowed('ou_new', 'oc_dm', true)).toBe(false)
+  expect(allowed('ou_owner', 'oc_dm', true)).toBe(true)
 })

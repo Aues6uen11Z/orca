@@ -93,13 +93,13 @@ export class FeishuLocalHost {
     }
     return this.active.get(bot)?.state() ?? { status: 'off' }
   }
-  async members(botId: string, query: string) {
+  async members(botId: string, query: string, chatId?: string) {
     await this.opening
     const connection = this.active.get(botId)
     if (!connection || this.stopping || this.retiring.has(botId)) {
       throw new Error('Feishu is not connected')
     }
-    return connection.people(query)
+    return connection.people(query, chatId)
   }
   async connect(bot: string, setup: FeishuSetup): Promise<void> {
     const pending = this.connectBot(bot, setup)

@@ -263,7 +263,12 @@ async function replyToOriginal(
   try {
     result = await client.im.v1.message.reply({
       path: { message_id: mid },
-      data: { msg_type: message.type, content: JSON.stringify(message.content), uuid }
+      data: {
+        msg_type: message.type,
+        content: JSON.stringify(message.content),
+        uuid,
+        ...(message.inThread ? { reply_in_thread: true } : {})
+      }
     })
   } catch (error) {
     const code = apiErrorCode(error)

@@ -79,20 +79,30 @@ export const NewBotNameSchema = BotNameText
 
 /** A person the owner lets ask the bot, by their user id on one connector's service. */
 export const BotMemberSchema = lazyZodSchema(() =>
-  z.object({
-    id: z.string().min(1),
-    name: z.string(),
-    /** The connector the id belongs to, e.g. `slack`. Absent on entries saved before sources, which are all Slack; any string, so a newer source never voids the bot. */
-    source: z.string().min(1).optional(),
-    /** The service's workspace the id belongs to: a Linear workspace, or a Slack team. A Slack entry without one is in the bot's first Slack workspace. */
-    workspaceId: z.string().min(1).optional(),
-    /** The service's picture of them, as it gave it when they were added; Slack's only. */
-    avatarUrl: optionalConnectorAvatarUrl,
-    /** `app`: another Slack app's bot user, not a person. Absent for a person; an unknown kind reads as absent, so a newer one never voids the bot. */
-    kind: z.literal('app').optional().catch(undefined),
-    /** May also ask the bot in a private chat, where that takes a grant of its own (Feishu). Absent, in its group threads only. */
-    direct: z.literal(true).optional().catch(undefined)
-  })
+  z
+    .object({
+      id: z.string().min(1),
+      name: z.string(),
+      /** The connector the id belongs to, e.g. `slack`. Absent on entries saved before sources, which are all Slack; any string, so a newer source never voids the bot. */
+      source: z.string().min(1).optional(),
+      /** The service's workspace the id belongs to: a Linear workspace, or a Slack team. A Slack entry without one is in the bot's first Slack workspace. */
+      workspaceId: z.string().min(1).optional(),
+      /** The service's picture of them, as it gave it when they were added; Slack's only. */
+      avatarUrl: optionalConnectorAvatarUrl,
+      chatId: z
+        .string()
+        .regex(/^oc_[a-zA-Z0-9_-]+$/)
+        .optional(),
+      /** `app`: another Slack app's bot user, not a person. Absent for a person; an unknown kind reads as absent, so a newer one never voids the bot. */
+      kind: z.literal('app').optional().catch(undefined),
+      /** May also ask the bot in a private chat, where that takes a grant of its own (Feishu). Absent, in its group threads only. */
+      direct: z.literal(true).optional().catch(undefined)
+    })
+    .transform((member) =>
+      member.source === 'feishu-local' && !member.chatId && member.direct
+        ? { ...member, source: 'feishu-local-p2p', direct: undefined }
+        : member
+    )
 )
 
 export const BotNotificationsSchema = lazyZodSchema(() =>

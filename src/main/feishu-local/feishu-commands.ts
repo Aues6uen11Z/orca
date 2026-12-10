@@ -17,16 +17,17 @@ import { feishuMarkdown, replyFeishu } from './feishu-replies'
 import { grantFeishu } from './feishu-grant'
 import type { FeishuTransport } from './feishu-transport'
 
-const COMMAND = /^\/(model|status|stop|new|lark-login|grant)(?:\s+([\s\S]*))?$/i
+const COMMAND = /^\/(model|status|stop|new|lark-login|grant|revoke)(?:\s+([\s\S]*))?$/i
 
-type CommandName = 'model' | 'status' | 'stop' | 'new' | 'lark-login' | 'grant'
+type CommandName = 'model' | 'status' | 'stop' | 'new' | 'lark-login' | 'grant' | 'revoke'
 const COMMAND_NAMES: readonly CommandName[] = [
   'model',
   'status',
   'stop',
   'new',
   'lark-login',
-  'grant'
+  'grant',
+  'revoke'
 ]
 const QUEUED = /^Queued \(position (\d+)\)$/i
 const LOAD = /Model load: (\d+)%/
@@ -79,9 +80,29 @@ export class FeishuCommands {
     if (!command) {
       return false
     }
-    const reply =
-      command.name === 'grant'
-        ? await grantFeishu(this.runtime, this.api, b, m, command.argument)
+    if (!(await this.store.claimCommand(b.account, m.message_id, m.event_id))) {
+      return true
+    }
+    const denied =
+      m.sender_id !== b.owner &&
+      (command.name === 'grant' ||
+        command.name === 'revoke' ||
+        command.name === 'lark-login' ||
+        (m.chat_type === 'group' &&
+          (command.name === 'stop' ||
+            command.name === 'new' ||
+            (command.name === 'model' && Boolean(command.argument)))))
+    const reply = denied
+      ? '只有机器人的所有者可以管理群会话或授权。'
+      : command.name === 'grant' || command.name === 'revoke'
+        ? await grantFeishu(
+            this.runtime,
+            this.api,
+            b,
+            m,
+            command.argument,
+            command.name === 'revoke'
+          )
         : await this.execute(b, external, command.name, command.argument)
     // A command that returns nothing has said what it has to say another way.
     if (reply !== null) {
@@ -90,7 +111,7 @@ export class FeishuCommands {
         b.account,
         m.message_id,
         chat,
-        feishuMarkdown(reply),
+        { ...feishuMarkdown(reply), inThread: m.chat_type === 'group' && Boolean(m.thread_id) },
         `command:${m.message_id}`
       )
     }

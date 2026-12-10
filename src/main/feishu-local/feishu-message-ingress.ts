@@ -1,11 +1,11 @@
 import type { BotMember } from '../../shared/bot-types'
 import { feishuAsker } from '../../shared/bots/feishu-members'
 import type { FeishuMessage } from './feishu-message'
-import { dmKey, type Binding } from './feishu-binding'
-import { feishuBot } from './feishu-people'
+import type { Binding } from './feishu-binding'
+import { FeishuPeopleDirectory, feishuBot } from './feishu-people'
 import type { FeishuStore } from './feishu-store-ops'
 import type { FeishuTransport } from './feishu-transport'
-import { threadKey } from './feishu-route-key'
+import { feishuMessageRoute } from './feishu-route-key'
 import { feishuThreadContext } from './feishu-thread-history'
 import type { FeishuCommands } from './feishu-commands'
 
@@ -17,7 +17,8 @@ export class FeishuMessageIngress {
     private readonly api: () => Promise<Pick<FeishuTransport, 'request'>>,
     private readonly signal: AbortSignal,
     private readonly members: () => readonly BotMember[] = () => [],
-    private readonly commands?: FeishuCommands
+    private readonly commands?: FeishuCommands,
+    private readonly directory = new FeishuPeopleDirectory()
   ) {}
   async displayName(): Promise<string> {
     if (!this.botName) {
@@ -29,71 +30,67 @@ export class FeishuMessageIngress {
   }
   async receive(b: Binding, m: FeishuMessage): Promise<void> {
     if (
-      !feishuAsker(b, this.members(), m.sender_id, m.chat_type === 'p2p') ||
-      m.sender_type === 'bot'
+      !feishuAsker(b, this.members(), m.sender_id, {
+        chatId: m.chat_id,
+        privateChat: m.chat_type === 'p2p'
+      })
     ) {
+      return
+    }
+    if (m.sender_type === 'bot' && m.chat_type === 'p2p') {
       return
     }
     if (m.chat_type === 'p2p' && m.sender_id === b.owner && b.chat !== m.chat_id) {
       return
     }
-    const parent = m.root_id || m.reply_to
-    const known = parent ? await this.store.messageRoute(b.account, parent) : null
-    if (known && known.chat !== m.chat_id) {
-      return
-    }
-    const root = known?.root ?? parent ?? m.message_id
-    // The owner's DM is one continuous conversation; group topics and other members keep per-topic lanes.
-    const external =
-      m.chat_type === 'p2p' && m.sender_id === b.owner
-        ? dmKey(b).externalId
-        : threadKey(b, m.chat_id, root, m.sender_id).externalId
-    const own = await this.store.laneRoute(b.account, external)
+    const route = feishuMessageRoute(b, m)
+    const { external } = route
     if (m.chat_type === 'group') {
       await this.displayName()
-      if (!own && !m.mentions?.some((mention) => mention.id === this.botOpenId)) {
+      if (
+        m.sender_id === this.botOpenId ||
+        !m.mentions?.some((mention) => mention.id === this.botOpenId || mention.appId === b.app)
+      ) {
         return
       }
     }
     // The bot's own mention is not part of what was said, to the agent or to a command.
     const content = this.botOpenId
       ? (m.mentions ?? [])
-          .filter((mention) => mention.id === this.botOpenId)
+          .filter((mention) => mention.id === this.botOpenId || mention.appId === b.app)
           .reduce((text, mention) => text.replaceAll(mention.key, ''), m.content)
           .trim() || m.content
       : m.content
     if (this.commands && (await this.commands.handle(b, { ...m, content }, external, m.chat_id))) {
       return
     }
-    const history = !own
-      ? await feishuThreadContext(await this.api(), b, m, this.signal, this.members)
-      : []
-    if (!feishuAsker(b, this.members(), m.sender_id, m.chat_type === 'p2p')) {
+    const api = await this.api()
+    const [identified, history] = await Promise.all([
+      this.directory.identify(api, m, this.signal),
+      feishuThreadContext(api, b, m, this.signal, this.members, this.directory)
+    ])
+    if (
+      !feishuAsker(b, this.members(), m.sender_id, {
+        chatId: m.chat_id,
+        privateChat: m.chat_type === 'p2p'
+      })
+    ) {
       return
     }
-    await this.store.putRoute(b.account, m.message_id, {
-      external,
-      chat: m.chat_id,
-      root,
-      original: m.message_id,
-      group: m.chat_type === 'group'
-    })
-    await this.store.putRoute(b.account, root, {
-      external,
-      chat: m.chat_id,
-      root,
-      original: root,
-      group: m.chat_type === 'group'
-    })
+    await this.store.putRoute(b.account, m.message_id, route)
     await this.store.accept(
       b,
       {
-        ...m,
+        ...identified,
         content
       },
       history,
       this.members(),
-      { mentioned: m.mentions?.some((mention) => mention.id === this.botOpenId) }
+      {
+        mentioned: m.mentions?.some(
+          (mention) => mention.id === this.botOpenId || mention.appId === b.app
+        )
+      }
     )
   }
 }
