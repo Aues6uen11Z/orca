@@ -47,6 +47,10 @@ The same run then builds the signed macOS app: a macOS job downloads the stamped
 
 A personal build's version (`2.0.0-personal.<timestamp>.<commit>`) never matches an official release tag, so its updater reads `latest-mac.yml` from the fork's latest Release instead of the official repositories. **Check for Updates** offers the newest CI build, and the install keeps working across rebuilds because every build is signed with the same identity; macOS keeps the Accessibility and Screen Recording grants for that identity. The first install still needs Gatekeeper's right-click Open, since the certificate is self-signed and not notarized.
 
+The publish gate verifies the app, Computer Use helper and Agents helper against the pinned `Orca Personal` certificate requirement. It rejects ad hoc `cdhash` requirements and unexpected signing certificates. macOS grants left over from an older ad hoc helper must be reapproved once for `/Applications/Orca.app/Contents/Resources/Orca Computer Use.app`; subsequent signed builds keep that helper's designated requirement. Keep the signing certificate and private key stable in CI. Certificate rotation requires an explicit pin change and new local privacy approvals.
+
+On macOS 26, Accessibility is attributed to the nested Computer Use helper, while Screen Recording is attributed to the containing Orca app. Approve the helper under Accessibility and `/Applications/Orca.app` under Screen & System Audio Recording. An enabled Computer Use entry alone does not grant Screen Recording to Orca. The permission assistant uses the matching app as its drag target, and resetting Computer Use permissions also clears the containing app's Screen Recording record.
+
 ## Build macOS
 
 Install dependencies before the first build or after lockfile changes:

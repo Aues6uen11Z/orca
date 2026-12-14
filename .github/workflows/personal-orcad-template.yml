@@ -129,9 +129,7 @@ jobs:
         run: pnpm build:personal:mac
 
       - name: Verify the signature
-        run: |
-          codesign --verify --deep --strict dist/mac-arm64/Orca.app
-          codesign -d -r- "dist/mac-arm64/Orca.app/Contents/Resources/Orca Computer Use.app" 2>&1 | grep designated
+        run: node config/scripts/personal-distribution/verify-personal-mac-permission-identity.cjs dist/mac-arm64/Orca.app
 
       # The in-app updater of a personal build reads latest-mac.yml from the fork's latest release.
       - name: Publish the release

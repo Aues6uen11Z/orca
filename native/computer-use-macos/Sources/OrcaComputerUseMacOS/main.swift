@@ -1959,15 +1959,21 @@ private func requestScreenCaptureAccess() -> Bool {
 }
 
 private func openAccessibilitySettings() {
-    openSystemSettings("x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
+    openSystemSettings("Privacy_Accessibility")
 }
 
 private func openScreenRecordingSettings() {
-    openSystemSettings("x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")
+    openSystemSettings("Privacy_ScreenCapture")
 }
 
-private func openSystemSettings(_ value: String) {
-    guard let url = URL(string: value) else { return }
+private func openSystemSettings(_ anchor: String) {
+    let pane: String
+    if #available(macOS 26.0, *) {
+        pane = "com.apple.settings.PrivacySecurity.extension"
+    } else {
+        pane = "com.apple.preference.security"
+    }
+    guard let url = URL(string: "x-apple.systempreferences:\(pane)?\(anchor)") else { return }
     NSWorkspace.shared.open(url)
 }
 
@@ -3734,7 +3740,7 @@ private struct WindowCapture {
         self.title = candidate.title
         // Why: probing image APIs before TCC preflight can raise Screen
         // Recording prompts, even for --no-screenshot calls.
-        if captureImage {
+        if captureImage && candidate.sharingState != 0 {
             self.image = Self.captureImage(windowId: candidate.windowId, bounds: candidate.bounds)
         } else {
             self.image = nil
@@ -3791,7 +3797,7 @@ private struct WindowCapture {
         let alpha = info[kCGWindowAlpha as String] as? CGFloat ?? 1
         guard alpha > 0.01 else { return nil }
         let sharing = (info[kCGWindowSharingState as String] as? NSNumber).map { $0.intValue }
-        if sharing == 0 { return nil }
+        // Sharing blocks capture, not accessibility metadata.
         // Why: CoreGraphics omits the key for off-screen windows, and every window of an on-screen-only list is on screen.
         let isOnScreen = (info[kCGWindowIsOnscreen as String] as? Bool) ?? !includeOffScreen
         return WindowCandidate(
@@ -4456,6 +4462,24 @@ private enum PermissionKind: CaseIterable {
     case accessibility
     case screenshots
 
+    var appURL: URL {
+        let helper = Bundle.main.bundleURL
+        if self == .screenshots, #available(macOS 26.0, *) {
+            let containingApp = helper.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            if containingApp.pathExtension == "app", Bundle(url: containingApp) != nil {
+                return containingApp
+            }
+        }
+        return helper
+    }
+
+    var appName: String {
+        let bundle = Bundle(url: appURL)
+        return bundle?.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String
+            ?? bundle?.object(forInfoDictionaryKey: "CFBundleName") as? String
+            ?? appURL.deletingPathExtension().lastPathComponent
+    }
+
     static func parse(_ value: String?) -> PermissionKind? {
         switch value {
         case "accessibility":
@@ -4472,7 +4496,7 @@ private enum PermissionKind: CaseIterable {
         case .accessibility:
             copy.dragAccessibilityInstruction
         case .screenshots:
-            copy.dragScreenshotsInstruction
+            copy.dragScreenshotsInstruction.replacingOccurrences(of: "Orca Computer Use", with: appName)
         }
     }
 
@@ -4766,7 +4790,7 @@ private final class PermissionDragAssistantController: NSWindowController {
             backing: .buffered,
             defer: false
         )
-        window.title = copy.dragWindowTitle
+        window.title = copy.dragWindowTitle.replacingOccurrences(of: "Orca Computer Use", with: permission.appName)
         window.backgroundColor = .clear
         window.isOpaque = false
         window.isReleasedWhenClosed = false
@@ -4788,7 +4812,7 @@ private final class PermissionDragAssistantController: NSWindowController {
         window.contentView = PermissionDragAssistantView(
             permission: permission,
             copy: copy,
-            appURL: Bundle.main.bundleURL
+            appURL: permission.appURL
         ) { [weak self] in
             self?.dismissFromCloseButton()
         }
@@ -5191,7 +5215,11 @@ private final class DraggableAppTile: NSView, NSDraggingSource {
         icon.imageScaling = .scaleProportionallyUpOrDown
         icon.translatesAutoresizingMaskIntoConstraints = false
 
-        let title = NSTextField(labelWithString: "Orca Computer Use")
+        let bundle = Bundle(url: appURL)
+        let appName = bundle?.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String
+            ?? bundle?.object(forInfoDictionaryKey: "CFBundleName") as? String
+            ?? appURL.deletingPathExtension().lastPathComponent
+        let title = NSTextField(labelWithString: appName)
         title.font = NSFont.systemFont(ofSize: 15, weight: .semibold)
         title.textColor = PermissionPalette.primaryText
         title.translatesAutoresizingMaskIntoConstraints = false
