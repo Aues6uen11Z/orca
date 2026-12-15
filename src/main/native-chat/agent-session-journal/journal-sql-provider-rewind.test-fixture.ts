@@ -10,7 +10,7 @@ import {
   pendingAgentSessionOperationRow
 } from '../../../shared/agent-session/lifecycle/operations/agent-session-operation-ledger'
 import { agentSessionRecordFixture } from '../testing/agent-session-record-test-fixture'
-import { JOURNAL_ENDED_TURN_COUNTS_SCHEMA } from './database/journal-ended-turn-counts'
+import { installJournalEndedTurnCounts } from './database/journal-ended-turn-counts'
 import { messageFixture } from './journal-sql-message.test-fixture'
 import { planJournalDomainRewindCut } from './journal-domain-rewind-cut'
 import { JournalSqlScope } from './journal-sql-scope'
@@ -26,7 +26,7 @@ export const rewindMessage = (
 export function sqlRewindFixture(cleanups: (() => void)[]) {
   const f = messageFixture()
   cleanups.push(() => f.db.close())
-  f.db.exec(JOURNAL_ENDED_TURN_COUNTS_SCHEMA)
+  installJournalEndedTurnCounts(f.db)
   const sessionId = 'chat-rewind'
   const target = { sessionId, epoch: 'epoch', ownerToken: 'owner' }
   const handle = {

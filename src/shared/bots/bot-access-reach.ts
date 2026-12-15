@@ -65,7 +65,14 @@ export function botPermissionNotes(
   return notes
 }
 
-export type BotAccessConnector = 'linear' | 'slack' | 'github' | 'discord' | 'feishu-local'
+export type BotAccessConnector =
+  | 'linear'
+  | 'slack'
+  | 'github'
+  | 'discord'
+  | 'telegram'
+  | 'lark'
+  | 'feishu-local'
 
 export type BotReachLine =
   | { kind: 'computer' }
@@ -186,6 +193,8 @@ export const CONNECTOR_REACH_COPY: Record<BotAccessConnector, BotAccessCopyId> =
   slack: 'reachSlack',
   github: 'reachGitHub',
   discord: 'reachDiscord',
+  telegram: 'reachTelegram',
+  lark: 'reachLark',
   'feishu-local': 'reachFeishu'
 }
 

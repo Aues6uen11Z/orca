@@ -1,5 +1,6 @@
 import type * as Monaco from 'monaco-editor'
 import { useAppStore } from '@/store/index'
+import { subscribeAppStoreKeys } from '@/store/use-app-store-keys'
 import {
   resolveEditorModelOwner,
   resolvedEditorModelOwnerKey
@@ -73,10 +74,8 @@ export function installMonacoLanguageNavigation(monaco: typeof Monaco): () => vo
     openScopes.delete(key)
     void plugins.languageNavigationRelease?.(workspace).catch(() => undefined)
   }
-  const stopWatchingFiles = useAppStore.subscribe((state, previous) => {
-    if (state.openFiles === previous.openFiles) {
-      return
-    }
+  const stopWatchingFiles = subscribeAppStoreKeys(['openFiles'], () => {
+    const state = useAppStore.getState()
     for (const [key, { ownerKey, workspace }] of openScopes) {
       const hasOpenSource = state.openFiles.some(
         (file) =>

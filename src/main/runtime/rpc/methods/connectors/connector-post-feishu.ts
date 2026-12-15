@@ -136,7 +136,10 @@ export async function actInFeishu(
   { verb, ref, args }: { verb: string; ref: string | undefined; args: ConnectorActionArgs },
   context: RpcContext
 ): Promise<FeishuAct | null> {
-  const localTarget = runtime.getExternalConversationSeam()?.replyTarget(chatPaneKey(sessionId))
+  const localTarget =
+    verb === 'reply'
+      ? runtime.getExternalConversationSeam()?.replyTarget(chatPaneKey(sessionId))
+      : null
   if (verb === 'reply' && localTarget?.key.source === 'feishu-local') {
     if (
       !args.text ||

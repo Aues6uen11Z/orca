@@ -8,7 +8,6 @@ import {
   sessionOptionDispatchUnconfirmed,
   type SessionOptionDescriptor,
   type SessionOptionsCliUpdate,
-  type SessionOptionsSurface,
   type SessionOptionValue
 } from '../../../../../../../shared/native-chat/input/native-chat-session-options'
 import {
@@ -38,20 +37,8 @@ import type { NativeChatHarnessSwitchControl } from '../structured/use-native-ch
 import { isAgentSessionProviderSwitchReleased } from '../../../../../../../shared/agent-session/lifecycle/provider-switch/agent-session-provider-switch-release'
 import { useNativeChatViewGuard } from '../../../pane/ownership/native-chat-view-memory'
 
-export type NativeChatSessionOptionPickersProps = {
-  surface: SessionOptionsSurface | null
-  snapshot: SessionOptionDescriptor[]
-  isWorking: boolean
-  pickerRequest?: NativeChatOptionPickerRequest | null
-  /** Where focus lands after a visit that changed something; see `useNativeChatPickerFocusReturn`. */
-  focusComposer?: () => void
-  /** Present on structured chats that can switch harnesses in place. */
-  harnessSwitch?: NativeChatHarnessSwitchControl | null
-  /** Fixtures only: open the popover on initial mount. */
-  defaultOpen?: boolean
-  /** The chat's agent: Trae's model list shows each model's load and quota. */
-  agent?: string
-}
+import type { NativeChatSessionOptionPickersProps } from './native-chat-session-option-picker-props'
+export type { NativeChatSessionOptionPickersProps } from './native-chat-session-option-picker-props'
 
 /** A descriptor write in flight; its value shows until it settles. */
 type PendingPick = { id: string; value?: SessionOptionValue }
@@ -85,6 +72,7 @@ function withPendingValue(
 
 function SessionOptionPopover(props: {
   demandModelCatalog?: () => void
+  checkCliUpdate?: () => void
   cliUpdate?: SessionOptionsCliUpdate
   model: SessionOptionDescriptor
   options: readonly SessionOptionDescriptor[]
@@ -100,7 +88,7 @@ function SessionOptionPopover(props: {
   agent?: string
 }): React.JSX.Element {
   const t = useTranslate()
-  const { model, options, pendingIds, demandModelCatalog } = props
+  const { model, options, pendingIds, demandModelCatalog, checkCliUpdate } = props
   // Until released, the pill and picker stay as they were before switching: no agent icon or tabs.
   const harnessSwitch = isAgentSessionProviderSwitchReleased() ? props.harnessSwitch : null
   const canOpen =
@@ -127,9 +115,13 @@ function SessionOptionPopover(props: {
   useEffect(() => {
     if (open && !wasOpen.current) {
       demandModelCatalog?.()
+      // The agent switcher asks for the agent it shows, which a kept pick makes another one.
+      if (!harnessSwitch) {
+        checkCliUpdate?.()
+      }
     }
     wasOpen.current = open
-  }, [open, demandModelCatalog])
+  }, [open, demandModelCatalog, checkCliUpdate, harnessSwitch])
   const focusReturn = useNativeChatPickerFocusReturn(props.focusComposer)
   const modelTitle = t('components.native-chat.composer.model', 'Model')
   const liveModelLabel = nativeChatModelPillLabel(model, say)
@@ -153,19 +145,21 @@ function SessionOptionPopover(props: {
   const effortLabel = effortChoice
     ? nativeChatSessionChoiceLabel(effortChoice, say, 'effort')
     : null
-  const pendingSwitchHint = pendingSwitch
-    ? t(
-        'components.native-chat.harnessSwitch.pendingNextTurn',
-        'Switches to {{agent}} for your next message',
-        { agent: structuredAgentLabel(pendingSwitch.agent) }
-      )
-    : queuedSwitch
+  const pendingSwitchHint = harnessSwitch?.hidePendingSwitchNotice
+    ? null
+    : pendingSwitch
       ? t(
-          'components.native-chat.harnessSwitch.queuedMessageSwitchesTo',
-          'Queued message switches to {{agent}}',
-          { agent: structuredAgentLabel(queuedSwitch.agent) }
+          'components.native-chat.harnessSwitch.pendingNextTurn',
+          'Switches to {{agent}} for your next message',
+          { agent: structuredAgentLabel(pendingSwitch.agent) }
         )
-      : null
+      : queuedSwitch
+        ? t(
+            'components.native-chat.harnessSwitch.queuedMessageSwitchesTo',
+            'Queued message switches to {{agent}}',
+            { agent: structuredAgentLabel(queuedSwitch.agent) }
+          )
+        : null
   const {
     accessibleName,
     tooltipLabel: baseTooltipLabel,
@@ -300,6 +294,7 @@ function SessionOptionPopover(props: {
               options={options}
               pendingIds={pendingIds}
               cliUpdate={props.cliUpdate}
+              onActiveCliUpdated={demandModelCatalog}
               onSetOption={set}
               onClose={() => setOpen(false)}
               onNotePick={focusReturn.notePick}
@@ -391,6 +386,7 @@ function NativeChatSessionOptionPickersInner({
     <div className="flex min-w-0 items-center text-chat-foreground-faint">
       <SessionOptionPopover
         demandModelCatalog={surface.demandModelCatalog}
+        checkCliUpdate={surface.checkCliUpdate}
         cliUpdate={surface.cliUpdate}
         model={model}
         options={options}

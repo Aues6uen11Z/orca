@@ -15,10 +15,7 @@ import {
   onStructuredAgentSessionHostChanged
 } from '../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { SlackMirror } from './slack-mirror'
-import { connectorAskerImages } from './connector-asker-images'
-import { postConnectorAction } from '../connector-cloud/connector-actions'
-import { cloudConversation } from '../../shared/connectors/connector-cloud-contract'
-import { getAgentSessionAttachmentStore } from '../native-chat/agent-session-attachments/agent-session-attachment-store-registry'
+import { connectorTurnImages } from './connector-turn-images'
 import type { SlackMirrorCloud } from './slack-mirror-cloud'
 import { DeliveryReceipts, type DeliveryReceiptDb } from './external-conversation-delivery-receipts'
 import {
@@ -55,6 +52,8 @@ import type { RpcCallerScope } from '../runtime/rpc/callers/rpc-caller-scope'
 
 type ExternalConversationRuntime = {
   feishuLocal?: { repliesFilled(): void } | null
+  telegramHost?: { repliesFilled(): void } | null
+  larkHost?: { repliesFilled(): void } | null
   getOrchestrationDb: () => DeliveryReceiptDb & OrchestrationDb
   listAutomationRuns: BotConversationActsForSources['listAutomationRuns']
   showAutomation: BotConversationActsForSources['showAutomation']
@@ -157,34 +156,9 @@ export function installExternalConversations(
       readHookRow: (paneKey) => runtime.agentTransitions.latestRow(paneKey),
       onAgentPaneChange: (listener) => runtime.agentTransitions.subscribe(listener),
       onLinked: () => runtime.onConversationLinked?.(),
-      // Through the cloud a bot's own `read --download` goes through, into the attachment store.
-      askerImages: connectorAskerImages({
-        read: async ({ botId, ref, fileId, conversation }, imageSignal) => {
-          const cloud = runtime.getConnectorCloud?.()
-          const about = cloudConversation(conversation)
-          // A cloud that can't stream a file leaves it to the agent's own download.
-          if (!cloud?.cloudFeatures()?.has('files.direct' satisfies ConnectorCloudFeature)) {
-            return null
-          }
-          return await postConnectorAction(
-            cloud,
-            {
-              botId,
-              verb: 'read',
-              ref,
-              args: { download: fileId, stream: true },
-              ...(about ? { conversation: about } : {})
-            },
-            imageSignal
-          )
-        },
-        store: async (name, bytes) => {
-          const attachments = getAgentSessionAttachmentStore()
-          if (!attachments) {
-            throw new Error('no attachment store')
-          }
-          return await attachments.storeFile(name, bytes)
-        }
+      chatHost: getStructuredAgentSessionHost,
+      askerImages: connectorTurnImages({
+        cloud: () => runtime.getConnectorCloud?.() ?? null
       }),
       // An older cloud without refs names no channel; the row then shows Slack's name.
       nameChannel: async (botId, channelId) => {
@@ -240,7 +214,12 @@ function connectorReplyOutbox(
 ): { fill: ConversationReplyFill; admitted: (sessionId: string) => void } {
   const journal = () => getStructuredAgentSessionHost()?.deps.store.connectorReplies() ?? null
   const filled = () =>
-    [runtime.getConnectorCloud?.(), runtime.feishuLocal].forEach((cloud) => cloud?.repliesFilled())
+    [
+      runtime.getConnectorCloud?.(),
+      runtime.feishuLocal,
+      runtime.telegramHost,
+      runtime.larkHost
+    ].forEach((cloud) => cloud?.repliesFilled())
   const usageLimitDisposition = async (sessionId: string, turnItemId: string) =>
     getStructuredAgentSessionHost()?.usageLimitContinue.disposition(sessionId, turnItemId)
   const { retry, settleWith } = liveEmptyTurnRetry(journal, getStructuredAgentSessionHost, signal)
@@ -260,7 +239,10 @@ function connectorReplyOutbox(
     chat: getStructuredAgentSessionHost,
     hasSession: (id) => getStructuredAgentSessionHost()?.deps.store.getConversation(id) != null,
     isBot: (id) => findLinksForSession(store, id).some(({ link }) => Boolean(link.bot)),
-    agentOf: (sessionId) => findLinkForSession(store, sessionId)?.link.agent ?? '',
+    agentOf: (sessionId) =>
+      getStructuredAgentSessionHost()?.deps.store.getConversation(sessionId)?.provider ??
+      findLinkForSession(store, sessionId)?.link.agent ??
+      '',
     fillTurn: fill,
     filled,
     usageLimitDisposition,
@@ -284,12 +266,9 @@ function connectorReplyOutbox(
     // Every end of a usage-limit pause publishes the chat's status (its continue's state).
     unwatchStatus = host?.subscribeStatus({
       id: 'connector-reply-pauses',
-      emit: (event) => {
-        if (event.type === 'status') {
-          recovery.statusChanged(event.session.sessionId)
-        } else if (event.type === 'snapshot') {
-          event.sessions.forEach((session) => recovery.statusChanged(session.sessionId))
-        }
+      emit: (e) => {
+        const list = e.type === 'status' ? [e.session] : e.type === 'snapshot' ? e.sessions : []
+        list.forEach((s) => recovery.statusChanged(s.sessionId))
       }
     })
     if (host) {
@@ -298,9 +277,7 @@ function connectorReplyOutbox(
   }
   const stop = onStructuredAgentSessionHostChanged(boot)
   signal.addEventListener('abort', () => {
-    stop()
-    unwatchStatus?.()
-    unwatchPauses?.()
+    ;[stop, unwatchStatus, unwatchPauses].forEach((fn) => fn?.())
     setConnectorClaimSource(null)
     recovery.dispose()
   })

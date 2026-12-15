@@ -37,8 +37,14 @@ export type JournalConnectorReplyReader = {
   ): Promise<JournalConnectorReplyRow[]>
 }
 
+/** Slack, Discord, Telegram, Feishu/Lark and iMessage conversations are answered through the outbox; others keep their turn's end. */
 export const answersThroughOutbox = (source: string): boolean =>
-  source === 'slack' || source === 'discord' || source === 'telegram' || source === 'feishu-local'
+  source === 'slack' ||
+  source === 'discord' ||
+  source === 'telegram' ||
+  source === 'lark' ||
+  source === 'imessage' ||
+  source === 'feishu-local'
 
 /** Who may still settle a row (Phase 1): a cut a continuation is owed, and the committed
  *  continuation message that claimed it. A restart cut names a turn or a send; a usage-limit cut
@@ -67,6 +73,17 @@ export type JournalConnectorReplyFill = JournalConnectorReplyKey & {
   toolsRan?: true
   /** Quiet only because of a saved acknowledgement: one refused since the read owes the notice. */
   acknowledged?: true
+}
+
+/** A filled reply written directly into the outbox (e.g. a local connector's worker-report turn end). */
+export type JournalConnectorFilledReply = {
+  account: string
+  deliveryId: string
+  conversation: { source: string; externalId: string }
+  sessionId: string
+  prose: string
+  filledAt: number
+  turnStartedAt?: number
 }
 
 /** An outbox row not yet accepted by the cloud. */

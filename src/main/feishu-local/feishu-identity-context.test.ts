@@ -260,7 +260,7 @@ it('refreshes bounded background on every mention and deduplicates it per persis
       place: { kind: 'channel', id: 'oc_group' },
       text: 'My request',
       context: fresh
-    })
+    }).text
     expect(prompt).toContain('Dana (ou_dana), who does not have access')
     expect(prompt).toContain('2027-01-15T08:00:00.150Z')
     expect(

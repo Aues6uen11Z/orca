@@ -28,3 +28,16 @@ export function structuredAgentSessionAcceptedInputSources(
   }
   return sources
 }
+
+export function defaultedOptions(
+  saved: Readonly<Record<string, string>>,
+  current: { model?: string; defaulted?: readonly string[] },
+  selected: { defaulted?: readonly string[] },
+  displayDefault: string | undefined
+): ('model' | 'effort')[] {
+  const defaults = (key: 'model' | 'effort') =>
+    key === 'model' && !current.model
+      ? displayDefault !== undefined || selected.defaulted?.includes(key) === true
+      : current.defaulted?.includes(key)
+  return (['model', 'effort'] as const).filter((key) => saved[key] === undefined && defaults(key))
+}

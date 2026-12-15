@@ -3,8 +3,9 @@ import {
   withAgentModelCatalogVerification
 } from './agent-model-catalog-hydration'
 import {
-  independentAgentModelCatalog,
-  usesModelSpecificAcpEfforts
+  EXPIRING_AGENT_MODEL_LISTING_TTL_MS,
+  expiresAgentModelListing,
+  independentAgentModelCatalog
 } from '../../../shared/agent-session/options/model-catalog/agent-model-catalog-ownership'
 import { seenAgentModelRows, seenRowsTiebreak, withSeenRows } from './agent-model-catalog-seen-rows'
 import type { AgentModelCatalogFailures } from './agent-model-catalog-failures'
@@ -20,6 +21,14 @@ import {
   type AgentModelCatalogSource
 } from './agent-model-catalog-entry'
 
+function agentModelListingExpired(entry: AgentModelCatalogEntry, now: number): boolean {
+  if (!expiresAgentModelListing(entry.agent) || !entry.discovered) {
+    return false
+  }
+  const age = now - (entry.verifiedAt ?? entry.discovered.at)
+  return age < 0 || age >= EXPIRING_AGENT_MODEL_LISTING_TTL_MS
+}
+
 export function agentModelCatalogEntryIsStale(
   entry: AgentModelCatalogEntry,
   due: boolean,
@@ -29,37 +38,8 @@ export function agentModelCatalogEntryIsStale(
     due ||
     !entry.discovered ||
     now >= (entry.seen?.relistAfter ?? Infinity) ||
+    agentModelListingExpired(entry, now) ||
     (entry.agent === 'trae' && now - entry.discovered.at >= 30_000)
-  )
-}
-
-export function recordAgentModelCatalogPartialAttempt(
-  attempts: Map<string, { agent: string; at: number }>,
-  key: string,
-  agent: string,
-  now: number,
-  cap: number
-): void {
-  attempts.set(key, { agent, at: now })
-  while (attempts.size > cap) {
-    const oldest = attempts.keys().next().value
-    if (oldest !== undefined) {
-      attempts.delete(oldest)
-    }
-  }
-}
-
-export function agentModelEffortProbeDue(
-  entry: AgentModelCatalogEntry | undefined,
-  attempts: Map<string, { agent: string; at: number }>,
-  model: string | undefined
-): boolean {
-  if (!model || !entry || !usesModelSpecificAcpEfforts(entry.agent)) {
-    return false
-  }
-  return (
-    entry.models.some((row) => row.id === model && row.effortsKnown === false) &&
-    !attempts.has(JSON.stringify([entry.fingerprint, model]))
   )
 }
 
@@ -168,6 +148,27 @@ function writeAgentModelCatalogSuccess(
     state.now
   )
   const previous = state.entries.get(fingerprint)
+  const offlineFallback = settled && source === 'discovery' && success.offlineFallback === true
+  const recordOfflineFallback = (): void => {
+    state.dueEntries.add(fingerprint)
+    state.failures.probeFailed(
+      fingerprint,
+      agent,
+      new Error('codex model listing fell back to bundled catalog')
+    )
+  }
+  if (
+    offlineFallback &&
+    previous !== undefined &&
+    !state.retiredObservations.has(fingerprint) &&
+    (!independentAgentModelCatalog(agent) || previous.discovered?.complete === true)
+  ) {
+    if (independentAgentModelCatalog(agent)) {
+      state.efforts.catalogAttempted(fingerprint, agent, true)
+    }
+    recordOfflineFallback()
+    return null
+  }
   const observed =
     (unchanged ? previous : undefined) ??
     entryFromSuccess(fingerprint, agent, success, source, accountKnown)
@@ -192,10 +193,12 @@ function writeAgentModelCatalogSuccess(
       !factsChanged &&
       previous?.inputStamp === stamp &&
       previous !== undefined &&
+      !agentModelListingExpired(previous, now) &&
       isPersistedAgentModelCatalogEntryFresh(previous, now, state.persistenceTtlMs)
     const verified =
       settled &&
       accountKnown &&
+      !offlineFallback &&
       success.canPersistVerification !== false &&
       !success.unavailable &&
       (independentAgentModelCatalog(agent) ? success.complete === true : success.complete !== false)
@@ -204,6 +207,9 @@ function writeAgentModelCatalogSuccess(
       const last = keepPreviousVerification ? previous?.verifiedAt : undefined
       const verifiedAt = last !== undefined && now - last < state.persistenceTtlMs / 2 ? last : now
       entry = withAgentModelCatalogVerification(observed, stamp, verifiedAt)
+    } else if (!settled && observed === previous) {
+      // Progress that changed nothing (an expired list mid re-list) must not wake its waiters.
+      entry = observed
     } else if (!settled && keepPreviousVerification) {
       entry = withAgentModelCatalogVerification(observed, stamp, previous?.verifiedAt)
     } else {
@@ -215,15 +221,19 @@ function writeAgentModelCatalogSuccess(
   state.entries.set(fingerprint, entry)
   // Live listings cannot clear discovery failures or account-unavailability verdicts.
   if (source === 'discovery') {
-    if (settled) {
-      state.dueEntries.delete(fingerprint)
-    }
-    if (accountKnown || success.unavailable) {
-      state.failures.listed(fingerprint, agent, success.origin, success.unavailable)
+    if (offlineFallback) {
+      recordOfflineFallback()
+    } else {
+      if (settled) {
+        state.dueEntries.delete(fingerprint)
+      }
+      if ((settled && accountKnown) || success.unavailable) {
+        state.failures.listed(fingerprint, agent, success.origin, success.unavailable)
+      }
     }
   }
   if (settled && source === 'discovery' && independentAgentModelCatalog(agent)) {
-    state.efforts.catalogAttempted(fingerprint, agent, success.complete === true)
+    state.efforts.catalogAttempted(fingerprint, agent, offlineFallback || success.complete === true)
   }
   const sizeBeforeEvict = state.entries.size
   state.evict()

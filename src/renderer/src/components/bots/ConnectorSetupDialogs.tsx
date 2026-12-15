@@ -16,6 +16,7 @@ import { botErrorMessage } from './bot-presentation'
 import { handOffConnectorSetup } from './connector-setup-handoff'
 import { useOwnedDiscordSetup } from './discord/DiscordSetupMount'
 import { useOwnedSlackSetup } from './slack/slack-setup-request'
+import { openTelegramSetup } from './telegram/TelegramSetupMount'
 import type { Bot } from '../../../../shared/bot-types'
 import { googleBotConnectState } from '../../../../shared/google/google-bot-connect-state'
 
@@ -24,9 +25,15 @@ const BotFeishuSetup = lazy(() =>
     default: module.BotFeishuSetup
   }))
 )
+const IMessageSetupDialog = lazy(() => import('./imessage/IMessageSetupDialog'))
 const BotLinearSetupDialog = lazy(() =>
   import('./linear/BotLinearSetupDialog').then((module) => ({
     default: module.BotLinearSetupDialog
+  }))
+)
+const BotLarkSetupDialog = lazy(() =>
+  import('./lark/BotLarkSetupDialog').then((module) => ({
+    default: module.BotLarkSetupDialog
   }))
 )
 const GoogleAccountsDialog = lazy(() =>
@@ -101,6 +108,10 @@ export function useConnectorSetup(bot: Bot): {
       openDiscordSetup()
       return
     }
+    if (connector === 'telegram') {
+      openTelegramSetup(bot)
+      return
+    }
     setSetupOpen(connector)
   }
   const dialogs = (
@@ -108,11 +119,21 @@ export function useConnectorSetup(bot: Bot): {
       {setupOpen === 'feishu-local' ? (
         <BotFeishuSetup key={bot.id} bot={bot} onClose={() => setSetupOpen(null)} />
       ) : null}
+      {setupOpen === 'imessage' && (
+        <IMessageSetupDialog key={bot.hostId + bot.id} bot={bot} close={() => setSetupOpen(null)} />
+      )}
       {setupOpen === 'linear' ? (
         <BotLinearSetupDialog
           bot={bot}
           open
           onOpenChange={(next) => setSetupOpen(next ? 'linear' : null)}
+        />
+      ) : null}
+      {setupOpen === 'lark' ? (
+        <BotLarkSetupDialog
+          bot={bot}
+          open
+          onOpenChange={(next) => setSetupOpen(next ? 'lark' : null)}
         />
       ) : null}
       {setupOpen === 'google-accounts' ? (
