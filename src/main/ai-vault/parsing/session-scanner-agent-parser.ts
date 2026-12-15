@@ -3,6 +3,7 @@ import {
   waitForAiVaultScan
 } from '../scan-lifecycle/ai-vault-scan-cancellation'
 import { parseQoderSessionFile } from '../scanners/qoder/session-scanner-qoder-parser'
+import { parseDoubaoHistoryFile } from '../scanners/doubao/session-scanner-doubao-parser'
 import { parseCodebuddySessionFile } from '../scanners/codebuddy/session-scanner-codebuddy-parser'
 import type { AiVaultSession } from '../../../shared/ai-vault/contracts/ai-vault-types'
 import { parseDevinSessionFile } from '../scanners/devin/session-scanner-devin-parser'
@@ -93,6 +94,8 @@ export async function parseAgentSessionFile(
     })
   }
   switch (candidate.agent) {
+    case 'doubao':
+      return parseDoubaoHistoryFile(candidate.file, platform, messages, signal)
     case 'qoder':
       return parseQoderSessionFile(candidate.file, platform, messages)
     case 'codebuddy':

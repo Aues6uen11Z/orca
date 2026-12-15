@@ -51,6 +51,7 @@ const NATIVE_CHAT_AGENT_PROFILES: Record<NativeChatAgent, NativeChatAgentProfile
     textDrivenCommands: ['goal']
   },
   trae: { skillPrefix: '/', skillSourceOwner: 'trae' },
+  doubao: { skillPrefix: '/', skillSourceOwner: 'doubao' },
   // Claude Code loads `.claude` skill folders and plugins only; OpenClaude also reads ~/.agents/skills.
   claude: {
     skillPrefix: '/',

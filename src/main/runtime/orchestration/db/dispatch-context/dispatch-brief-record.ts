@@ -6,6 +6,7 @@ export type DispatchBriefRowFields = {
 }
 
 export type DispatchBriefContext = {
+  cliInvocation?: string
   extraSpec?: string
   /** Preserves stripped task spec when coordinator dispatch removed directives such as allow-stale-base. */
   taskSpecOverride?: string

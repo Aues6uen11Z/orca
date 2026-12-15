@@ -4,6 +4,7 @@ import type { TuiAgent } from '../catalog/tui-agent'
 export type AgentPermissionMode = 'yolo' | 'manual' | 'auto' | 'mixed'
 
 export const AUTO_TUI_AGENT_ARGS: Partial<Record<TuiAgent, string>> = {
+  doubao: '--permission-mode ask_risky',
   claude: '--permission-mode auto',
   'claude-agent-teams': '--permission-mode auto',
   codex: '--approve-for-me',
@@ -46,6 +47,7 @@ export const YOLO_TUI_AGENT_ARGS: Partial<Record<TuiAgent, string>> = {
   devin: '--permission-mode bypass --respect-workspace-trust false',
   ante: '--yolo',
   trae: '--yolo',
+  doubao: '--dangerously-bypass-approvals-and-sandbox',
   droid: '--auto high'
 }
 

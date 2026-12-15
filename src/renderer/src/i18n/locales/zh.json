@@ -2098,7 +2098,8 @@
           "dsh_label": "DeepSeek Harness",
           "qoder_label": "Qoder CLI",
           "qoder_cn_label": "Qoder CLI 中国版",
-          "minimax_code_label": "MiniMax Code"
+          "minimax_code_label": "MiniMax Code",
+          "doubao_label": "Doubao CLI"
         },
         "skill": {
           "cli": {

@@ -32,6 +32,11 @@ export const AGENT_SESSION_SETUP_COMMANDS = [
     remoteLoginCommand: ['grok', 'login', '--device-auth']
   },
   {
+    agent: 'doubao',
+    loginCommand: ['doubao', 'login'],
+    installCommand: 'npm install -g @bytedance/doubao-cli'
+  },
+  {
     agent: 'opencode',
     loginCommand: ['opencode', 'auth', 'login'],
     installCommand: 'curl -fsSL https://opencode.ai/install | bash'

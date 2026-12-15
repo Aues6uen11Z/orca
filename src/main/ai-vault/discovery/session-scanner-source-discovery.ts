@@ -1,4 +1,5 @@
 import { delimiter } from 'node:path'
+import { doubaoHistoryDiscoveries } from '../../doubao/doubao-session-history-discovery'
 import type {
   AiVaultAgent,
   AiVaultScanIssue
@@ -35,7 +36,8 @@ export async function discoverAiVaultSessionSources(args: {
       ...hermesDiscoveries(options, wslHomeDirs, limitPerAgent, issues),
       ...devinDatabaseDiscoveries(options, wslHomeDirs, limitPerAgent, issues),
       ...antigravityDiscoveries(options, wslHomeDirs, limitPerAgent, issues),
-      ...cursorAcpDiscoveries(options, wslHomeDirs, limitPerAgent, issues)
+      ...cursorAcpDiscoveries(options, wslHomeDirs, limitPerAgent, issues),
+      ...doubaoHistoryDiscoveries(options, limitPerAgent, issues)
     ]),
     Promise.all(
       Object.entries(AI_VAULT_AGENT_SOURCES).flatMap(([agent, source]) =>

@@ -46,6 +46,7 @@ const logFileResolvers = {
   qoder: jsonlLog,
   codex: jsonlLog,
   trae: jsonlLog,
+  doubao: () => null,
   hermes: () => null,
   pi: jsonlLog,
   omp: jsonlLog,

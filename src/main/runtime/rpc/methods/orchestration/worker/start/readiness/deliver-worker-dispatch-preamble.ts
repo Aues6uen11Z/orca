@@ -144,8 +144,12 @@ export async function deliverWorkerDispatchPreamble(args: {
     assertStarting()
   }
   const usesBriefPointer = shouldUseWindowsDispatchBriefPointer({
-    runsOnNativeWindows: cliTarget.runsOnNativeWindows
+    runsOnNativeWindows: cliTarget.runsOnNativeWindows,
+    cliInvocation: cliTarget.cliInvocation
   })
+  if (cliTarget.cliInvocation) {
+    args.db.recordDispatchBriefContext(args.dispatchId, { cliInvocation: cliTarget.cliInvocation })
+  }
   if (usesBriefPointer && cliTarget.runsInAntigravity !== undefined) {
     args.db.recordDispatchBriefContext(args.dispatchId, {
       runsInAntigravity: cliTarget.runsInAntigravity

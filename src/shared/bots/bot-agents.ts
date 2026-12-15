@@ -9,6 +9,7 @@ export const BOT_AGENTS = [
   'claude',
   'codex',
   'trae',
+  'doubao',
   'antigravity',
   'grok',
   'opencode',

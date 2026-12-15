@@ -22,6 +22,8 @@ import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 
 /** What a launch adds so the agent's own system prompt carries the instructions. */
 export type AcpInstructionsLaunch = {
+  /** Standing instructions carried as context with every prompt. */
+  promptContext?: string
   /** After the agent's own arguments. */
   args?: string[]
   env?: Record<string, string>
@@ -57,6 +59,7 @@ export async function withAcpSessionOpen<T>(
 }
 
 export type AcpInstructionsDelivery = {
+  always?: true
   /** Every start of the agent gives it the current text, a reopened conversation included;
    *  otherwise a reopened one keeps the text it began with. */
   eachStart: boolean
@@ -66,6 +69,7 @@ export type AcpInstructionsDelivery = {
 }
 
 type AcpInstructionsLaunchInput = (input: {
+  sessionId: string
   text: string
   /** Writes the text to a file only this host's user can read, and returns its path. */
   file: () => Promise<string>
@@ -372,14 +376,15 @@ export async function acpLaunchInstructions(
   }
 ): Promise<AcpInstructionsLaunch | null> {
   const { text } = input
-  if (!text) {
+  if (!text && !spec.instructions?.always) {
     return null
   }
   const delivered = await spec.instructions?.launch({
-    text,
+    sessionId: input.sessionId,
+    text: text ?? '',
     env: input.env,
     cwd: input.cwd,
-    file: () => writeAcpInstructionsFile(dataDirectory, input.sessionId, text),
+    file: () => writeAcpInstructionsFile(dataDirectory, input.sessionId, text ?? ''),
     folder: (path, content) =>
       writeAcpInstructionsFolder(dataDirectory, input.sessionId, path, content),
     emptyFolder: () => makeAcpInstructionsFolder(dataDirectory, input.sessionId),

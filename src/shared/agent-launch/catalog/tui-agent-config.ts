@@ -1,18 +1,9 @@
 import type { TuiAgent } from './tui-agent'
-import {
-  getOrcaCliCommandNameForPlatform,
-  skipsLinuxOrcaCliRename
-} from '../../cli/orca-cli-command-name'
+import { getOrcaCliCommandNameForPlatform } from '../../cli/orca-cli-command-name'
 import type { TuiAgentConfig, TuiAgentConfigSource } from './tui-agent-config-types'
 import { MINIMAX_CODE_SUBCOMMANDS } from '../../agent-status/process/minimax-code-non-interactive-command'
-
-function resolveTuiAgentConfig(source: TuiAgentConfigSource): TuiAgentConfig {
-  return {
-    ...source,
-    launchCmd: source.launchCmd ?? source.detectCmd,
-    expectedProcess: source.expectedProcess ?? source.detectCmd
-  }
-}
+import { resolveTuiAgentConfig } from './tui-agent-config-resolution'
+export { getTuiAgentLaunchCommand } from './tui-agent-config-resolution'
 
 const TUI_AGENT_CONFIG_SOURCE: Record<TuiAgent, TuiAgentConfigSource> = {
   claude: {
@@ -78,6 +69,12 @@ const TUI_AGENT_CONFIG_SOURCE: Record<TuiAgent, TuiAgentConfigSource> = {
     detectCmd: 'ante',
     // Why: `ante --prompt` is headless (runs once and exits), so launch the bare TUI and inject after startup.
     promptInjectionMode: 'stdin-after-start'
+  },
+  doubao: {
+    detectCmd: 'doubao',
+    promptInjectionMode: 'stdin-after-start',
+    draftPasteReadySignal: 'doubao-composer-ready',
+    composerReadyCaptures: ['doubao-composer-ready']
   },
   trae: {
     // Use TRAE CN’s unique traecli alias; unrelated bytedance/trae-agent also installs trae-cli.
@@ -361,15 +358,4 @@ export function agentSuppressesOscColorQueryReplies(agent: unknown): boolean {
 
 export function getTuiAgentDetectCommands(config: TuiAgentConfig): string[] {
   return [config.detectCmd, ...(config.detectCmdAliases ?? [])]
-}
-
-export function getTuiAgentLaunchCommand(
-  config: TuiAgentConfig,
-  platform: NodeJS.Platform,
-  opts?: { isRemote?: boolean }
-): string {
-  if (platform === 'linux' && skipsLinuxOrcaCliRename(opts?.isRemote)) {
-    return config.launchCmd
-  }
-  return config.launchCmdByPlatform?.[platform] ?? config.launchCmd
 }

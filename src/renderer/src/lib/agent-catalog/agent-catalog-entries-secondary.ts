@@ -4,6 +4,13 @@ import type { AgentCatalogEntry } from './agent-catalog'
 export function secondaryAgentCatalogEntries(): AgentCatalogEntry[] {
   return [
     {
+      id: 'doubao',
+      label: translate('auto.lib.agent.catalog.doubao_label', 'Doubao CLI'),
+      cmd: 'doubao',
+      searchAliases: ['豆包', '豆包工作', 'doubao cli'],
+      homepageUrl: 'https://www.doubao.com/work'
+    },
+    {
       id: 'aider',
       label: translate('auto.lib.agent.catalog.b32627f09b', 'Aider'),
       cmd: 'aider',

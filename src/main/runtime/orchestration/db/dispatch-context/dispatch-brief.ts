@@ -39,6 +39,7 @@ export function parseDispatchBriefContext(
     }
     const baseDrift = parseBaseDrift(parsed.baseDrift)
     return {
+      ...(typeof parsed.cliInvocation === 'string' ? { cliInvocation: parsed.cliInvocation } : {}),
       ...(typeof parsed.extraSpec === 'string' ? { extraSpec: parsed.extraSpec } : {}),
       ...(typeof parsed.taskSpecOverride === 'string'
         ? { taskSpecOverride: parsed.taskSpecOverride }
@@ -63,6 +64,7 @@ export function recordDispatchBriefContext(
   context: DispatchBriefContext
 ): void {
   const hasFields =
+    context.cliInvocation !== undefined ||
     context.extraSpec !== undefined ||
     context.taskSpecOverride !== undefined ||
     context.baseDrift !== undefined ||

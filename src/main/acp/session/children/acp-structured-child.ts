@@ -13,6 +13,7 @@ export type AcpStructuredChild = Pick<
   | 'acquisitionGeneration'
   | 'spec'
   | 'cwd'
+  | 'promptContext'
   | 'permissionModes'
   | 'permission'
   | 'launchArgsGrantFullAccess'

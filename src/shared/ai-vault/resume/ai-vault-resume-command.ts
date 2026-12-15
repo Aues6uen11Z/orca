@@ -236,6 +236,7 @@ function buildAgentResumeInvocation(
     case 'cline':
       return `${baseCommand} --id ${sessionArg}`
     case 'qoder':
+    case 'doubao':
     case 'codebuddy':
     case 'claude':
     case 'zcode':

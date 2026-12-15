@@ -125,7 +125,8 @@ async function imageBlock(
 export async function acpPromptBlocks(
   body: AgentJournalMessageItem,
   acceptsImages: boolean,
-  mentionRoot?: string
+  mentionRoot?: string,
+  leadingContext?: ContentBlock
 ): Promise<ContentBlock[]> {
   // Reserve later text and file references before allocating image capacity.
   const blocks: ContentBlock[] = body.blocks.map((block) => {
@@ -144,6 +145,9 @@ export async function acpPromptBlocks(
   const blockBytes = (block: ContentBlock): number => Buffer.byteLength(JSON.stringify(block))
   let encodedBytes =
     2 + Math.max(0, blocks.length - 1) + blocks.reduce((n, b) => n + blockBytes(b), 0)
+  if (leadingContext) {
+    encodedBytes += blockBytes(leadingContext) + (blocks.length > 0 ? 1 : 0)
+  }
   const signal = AbortSignal.timeout(READ_TIMEOUT_MS)
   let imageCount = 0
   let imageBytes = 0
@@ -189,7 +193,7 @@ export async function acpPromptBlocks(
   if (imageCount > 0 && encodedBytes > ACP_PROMPT_LINE_BUDGET) {
     throw attachmentProblem({ reason: 'totalTooLarge', limit: ACP_PROMPT_TOTAL_IMAGE_MAX_BYTES })
   }
-  return blocks
+  return leadingContext ? [leadingContext, ...blocks] : blocks
 }
 
 function withEscapedContext(
@@ -241,6 +245,7 @@ export async function acpDispatchPrompt(
     spec: Pick<AcpLaunchSpec, 'agent' | 'dialect'>
     connection: Pick<AcpStructuredConnection, 'initialize'>
     cwd: string
+    promptContext?: string
   },
   prependedContext?: AgentSessionPrependedContext
 ): Promise<ContentBlock[] | AgentJournalDispatchRejection> {
@@ -251,10 +256,17 @@ export async function acpDispatchPrompt(
     })
   }
   try {
+    const leadingContext: ContentBlock | undefined = session.promptContext
+      ? {
+          type: 'text',
+          text: `<orca_instructions>\n${session.promptContext}\n</orca_instructions>\n\n`
+        }
+      : undefined
     const blocks = await acpPromptBlocks(
       withEscapedContext(body, prependedContext, session.spec.dialect.escapeContextCommands),
       await acpSessionAcceptsImages(session),
-      session.spec.dialect.linksFileMentions ? session.cwd : undefined
+      session.spec.dialect.linksFileMentions ? session.cwd : undefined,
+      leadingContext
     )
     return session.spec.dialect.gluesTextBlocks
       ? separatedTextBlocks(

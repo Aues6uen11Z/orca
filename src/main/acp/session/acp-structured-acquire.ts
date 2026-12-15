@@ -224,6 +224,7 @@ export async function acquireAcpStructuredSession(input: {
     acquisitionGeneration: generation,
     spec,
     cwd: launch.cwd,
+    promptContext: spawnedLaunch.promptContext,
     ...launchPermission,
     connection,
     lane: null,

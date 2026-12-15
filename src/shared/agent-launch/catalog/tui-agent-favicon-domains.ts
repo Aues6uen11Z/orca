@@ -7,6 +7,7 @@ export const TUI_AGENT_FAVICON_DOMAINS: Partial<Record<TuiAgent, string>> = {
   'minimax-code': 'agent.minimax.io',
   ante: 'antigma.ai',
   trae: 'www.trae.cn',
+  doubao: 'www.doubao.com',
   muse: 'dev.meta.ai',
   qoder: 'qoder.com',
   'qoder-cn': 'qoder.cn',

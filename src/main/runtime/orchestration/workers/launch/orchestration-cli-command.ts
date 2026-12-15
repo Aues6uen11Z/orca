@@ -15,6 +15,10 @@ import {
   resolveStructuredWorkerIdentity,
   structuredWorkerSession
 } from '../../terminal-authority/structured-sessions/structured-worker-authority'
+import {
+  createDoubaoCliCaller,
+  doubaoTerminalCallerFolder
+} from '../../../../doubao/doubao-cli-caller'
 
 export type OrchestrationCliCommand = 'orca' | 'orca-dev' | 'orca-ide'
 
@@ -56,6 +60,8 @@ export function resolveTerminalOrchestrationCliCommand(args: {
 
 export type OrchestrationCliTarget = {
   cliCommand: OrchestrationCliCommand
+  cliInvocation?: string
+  nativeHost?: boolean
   runsOnNativeWindows: boolean
   /** Present when the target agent is known; absent when unresolved so launch callers can fall back. */
   runsInAntigravity?: boolean
@@ -93,11 +99,18 @@ export async function resolveDeliveryDispatchCliTarget(
   const observedAgent = options.recheckLiveForeground
     ? await runtime.identifyLiveTerminalAgent?.(handle)
     : null
-  return resolveDispatchCliTarget(
+  const target = resolveDispatchCliTarget(
     runtime.getTerminalOrchestrationCliTarget(handle),
     observedAgent,
     options.fallbackAgent
   )
+  if (target.agent !== 'doubao' || !target.nativeHost) {
+    return target
+  }
+  const caller = await createDoubaoCliCaller(doubaoTerminalCallerFolder(handle), {
+    ORCA_TERMINAL_HANDLE: handle
+  })
+  return { ...target, cliInvocation: caller.invocation }
 }
 
 const UNRESOLVED_TERMINAL_CLI_TARGET: OrchestrationCliTarget = {
@@ -177,6 +190,7 @@ export function resolveRuntimeTerminalOrchestrationCliTarget(
   const terminalAgent = pty.foregroundAgent ?? pty.launchAgent ?? pty.launchCommandAgent
   return {
     cliCommand,
+    nativeHost: !pty.connectionId && !pty.isWsl,
     // Native means this host, not SSH or WSL; dev builds name every pane orca-dev, so WSL is resolved without it.
     runsOnNativeWindows:
       process.platform === 'win32' &&

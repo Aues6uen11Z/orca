@@ -1,20 +1,11 @@
-import {
-  antigravityChatAuthEnvironment,
-  launchAntigravityChatAuth
-} from '../../antigravity/antigravity-chat-auth-environment'
 import { resolveAcpVersionedSpec } from './acp-launch-version'
 import type { McpServer } from '../generated/acp-protocol.generated'
 import { botToolsOffInstruction } from '../../bots/bot-launch-tools'
 import { withSessionMcpToolsEnv } from '../../mcp-servers/session-mcp-tools'
-import { acpSpecRelays } from '../process/acp-relay-work-markers'
 import * as launchMcp from './acp-structured-launch-mcp'
-import {
-  overlayEnvironmentVariables,
-  overlayLaunchEnvironment
-} from '../../../shared/shell/launch/environment-overlay'
+import { overlayLaunchEnvironment } from '../../../shared/shell/launch/environment-overlay'
 
 import {
-  assertStructuredAgentResolutionCurrent,
   resolveAgainAfterRefreshOnMissingProgram,
   type StructuredAgentCommand
 } from '../../native-chat/agent-launch/structured-agent-command-resolution'
@@ -28,8 +19,6 @@ import type { AgentCliVersionReader } from '../../agent-launch/preflight/agent-c
 import type { StructuredAgentLaunchPartResolver } from '../../runtime/agent-session/launch/structured-agent-launch-composition'
 import * as visualsEnv from '../../native-chat/conversation-files/native-chat-visuals-delivery'
 import type * as contract from './acp-launch-contract'
-import { acpLaunchSpecForAccount, resolveAcpLaunchCommand } from './acp-launch-command'
-import { keptRunningProviderRelayPid } from '../../provider-relay/app-provider-relays'
 import { homeBeforeFirstTurn } from './acp-launch-home-before-first-turn'
 import type { SavedProviderTurnReads } from '../../native-chat/agent-session-journal/journal-provider-turn-saved'
 import { resolveAcpLaunchResume } from '../session/start/acp-session-reopen-failure'
@@ -118,6 +107,7 @@ export type {
 } from './acp-launch-invocation'
 import {
   resolveAcpLaunchUserOverrides,
+  readAcpLaunchInvocation,
   type AcpLaunchInvocation,
   type AcpLaunchInvocationDeps
 } from './acp-launch-invocation'
@@ -134,54 +124,6 @@ export function resolveAcpLaunchInvocation(
     { env: ({ env }) => env, cwd: deps.resolveWorkingDirectory },
     deps.operation
   )
-}
-
-async function readAcpLaunchInvocation(
-  agentSpec: contract.AcpLaunchSpec,
-  accountHome: AgentSessionAccountHome,
-  deps: AcpLaunchInvocationDeps
-): Promise<AcpLaunchInvocation> {
-  const baseSpec = acpLaunchSpecForAccount(agentSpec, accountHome)
-  assertStructuredAgentResolutionCurrent(deps.operation)
-  const base = await deps.resolveEnvironment()
-  assertStructuredAgentResolutionCurrent(deps.operation)
-  const env: Record<string, string> = baseSpec.account.environment(
-    accountHome,
-    overlayEnvironmentVariables(base, deps.resolveLaunchEnv?.(baseSpec.agent), process.platform)
-  )
-  const commandSettings = deps.resolveCommandSettings?.()
-  const auth = launchAntigravityChatAuth(baseSpec, commandSettings?.antigravityChatAuth)
-  const spec = baseSpec.dialectForAuth
-    ? { ...baseSpec, dialect: baseSpec.dialectForAuth(auth) }
-    : baseSpec
-  const scrubbed = spec.scrubEnvironment?.(env, deps.inheritedEnv ?? process.env, auth) ?? []
-  const authEnv = auth ? await antigravityChatAuthEnvironment(auth, env) : undefined
-  if (auth) {
-    assertStructuredAgentResolutionCurrent(deps.operation)
-  }
-  const resolved = overlayLaunchEnvironment(
-    { env, envToDelete: scrubbed },
-    process.platform,
-    authEnv,
-    spec.env
-  )
-  const kept =
-    deps.chat !== undefined &&
-    acpSpecRelays(spec) &&
-    keptRunningProviderRelayPid(deps.chat) !== null
-  let invocation: StructuredAgentCommand & { version?: string; kept?: contract.AcpKeptLaunch }
-  try {
-    invocation = {
-      ...resolveAcpLaunchCommand(spec, resolved.env, { ...deps, commandSettings }),
-      ...(kept ? { kept: 'running' } : {})
-    }
-  } catch (error) {
-    if (!kept) {
-      throw error
-    }
-    invocation = { command: spec.command, prefixArgs: [], kept: 'only' }
-  }
-  return { ...invocation, ...resolved, spec, ...(auth ? { antigravityChatAuth: auth } : {}) }
 }
 
 export function acpStructuredLaunchPart(
@@ -247,6 +189,7 @@ export function acpStructuredLaunchPart(
       launchedVersion
     })
     const { tools, toolsOff } = mcp
+    const toolEnv = withSessionMcpToolsEnv(afterSkill.env, tools)
     const unloaded = linkedRoot && loaded.includes(linkedRoot) ? [] : linked.projects
     const own = await basis.instructions(linkedSkillsSection(linked.projects, unloaded))
     const delivered = await acpInstructionsWithVisuals(
@@ -255,7 +198,7 @@ export function acpStructuredLaunchPart(
       {
         sessionId: identity.sessionId,
         text: toolsOff ? [own, botToolsOffInstruction(toolsOff)].filter(Boolean).join('\n\n') : own,
-        env: skillRoots.childEnvironmentView(afterSkill.env, inherited, afterSkill.envToDelete),
+        env: skillRoots.childEnvironmentView(toolEnv, inherited, afterSkill.envToDelete),
         cwd,
         version: probedVersion
       },

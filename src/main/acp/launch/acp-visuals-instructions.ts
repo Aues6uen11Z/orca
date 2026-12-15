@@ -15,6 +15,7 @@ export function visualsByInstructions(spec: AcpLaunchSpec): boolean {
 
 export type AcpInstructionsLaunchFields = Pick<
   AcpInstructionsLaunch,
+  | 'promptContext'
   | 'sessionMeta'
   | 'resumeSessionMeta'
   | 'takesSessionMeta'
@@ -31,6 +32,7 @@ export function acpInstructionsLaunchFields(
     return {}
   }
   return {
+    ...(instructions.promptContext ? { promptContext: instructions.promptContext } : {}),
     ...(instructions.sessionMeta
       ? {
           sessionMeta: instructions.sessionMeta,

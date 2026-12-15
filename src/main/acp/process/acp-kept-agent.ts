@@ -88,6 +88,7 @@ export async function launchRelayedAcpAgent(
     AcpStructuredLaunch,
     | 'resume'
     | 'release'
+    | 'promptContext'
     | 'appBoundGrants'
     | 'fullAccess'
     | 'toolFree'
@@ -157,8 +158,8 @@ export async function launchRelayedAcpAgent(
     }
     return refuse(new Error('agent_kept_running_unrestorable'))
   }
-  // This launch's own files (a fresh config folder) go unused: the kept agent reads its first one.
-  if (relayed?.reattached) {
+  // Prompt context may reference this launch's files; config-only launches still use their first one.
+  if (relayed?.reattached && !launch.promptContext) {
     await launch.release?.().catch(() => undefined)
   }
   // The chat closed meanwhile: its agent ends here (during quit, a kept one goes back instead).

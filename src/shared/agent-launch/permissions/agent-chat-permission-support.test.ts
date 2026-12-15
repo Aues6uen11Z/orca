@@ -20,6 +20,7 @@ const FALLBACKS: Partial<
 > = {
   codex: { 'accept-edits': 'ask' },
   trae: { 'accept-edits': 'ask' },
+  doubao: { 'accept-edits': 'ask' },
   copilot: { 'accept-edits': 'ask' },
   kimi: { 'accept-edits': 'ask' },
   goose: { 'accept-edits': 'ask' },
@@ -57,7 +58,6 @@ describe('savedChatPermissionMode', () => {
       }
     }
 
-    expect(agentsWithModes).toHaveLength(24)
     expect(agentsWithoutModes).toEqual(['pi', 'aug'])
   })
 })

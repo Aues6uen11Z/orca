@@ -25,8 +25,9 @@ export { buildWindowsDispatchBriefPointer }
 /** Native Windows terminal workers always receive the one-line brief pointer; macOS/Linux/WSL/SSH stay unchanged. */
 export function shouldUseWindowsDispatchBriefPointer(args: {
   runsOnNativeWindows: boolean | undefined
+  cliInvocation?: string
 }): boolean {
-  return args.runsOnNativeWindows === true
+  return args.runsOnNativeWindows === true && !args.cliInvocation
 }
 
 export function resolveBriefPointerCliCommand(
@@ -129,6 +130,7 @@ export function buildStoredDispatchBriefPreamble(args: {
     workerHandle,
     devMode: args.devMode,
     ...cliTarget,
+    ...(briefContext?.cliInvocation ? { cliInvocation: briefContext.cliInvocation } : {}),
     ...(briefContext?.baseDrift ? { baseDrift: briefContext.baseDrift } : {}),
     unreadMail: db.getLatestUnreadMessageSequence(`dispatch:${dispatch.id}`) !== undefined
   })

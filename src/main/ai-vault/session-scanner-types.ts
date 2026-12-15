@@ -22,6 +22,8 @@ export type AiVaultScanOptions = {
   qoderProjectsDir?: string
   codexSessionsDir?: string
   traeSessionsDir?: string
+  /** Private snapshots exported from the execution host's native Doubao CLI. */
+  doubaoHistoryDir?: string
   additionalCodexSessionsDirs?: readonly string[]
   // Override the default Codex home to test unprefixed resume commands without reading user data.
   defaultCodexHomeDir?: string

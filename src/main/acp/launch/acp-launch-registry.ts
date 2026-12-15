@@ -1,4 +1,5 @@
 import { join } from 'node:path'
+import { DOUBAO_LAUNCH_SPEC } from '../../doubao/doubao-acp-launch-spec'
 import { GROK_ACP_DIALECT } from '../acp-dialects/grok-dialect'
 import { OMP_ACP_DIALECT } from '../acp-dialects/omp-dialect'
 import { OPENCODE_REACTIVE_ACP_DIALECT } from '../acp-dialects/opencode-dialect'
@@ -189,6 +190,7 @@ const OMP_LAUNCH_SPEC: AcpLaunchSpec = {
 }
 
 export const ACP_LAUNCH_SPECS: readonly AcpLaunchSpec[] = [
+  DOUBAO_LAUNCH_SPEC,
   GROK_LAUNCH_SPEC,
   OPENCODE_LAUNCH_SPEC,
   OPENCODE2_LAUNCH_SPEC,

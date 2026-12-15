@@ -19,6 +19,7 @@ import { fetchSshTargetSummaries, listSshTargets } from './hosts/host-selector-a
 import { describeRemoteServerSelection } from './hosts/remote-server-selection'
 import { reportCliError } from './output/cli-error'
 import { RuntimeClientError } from './runtime/connection/types'
+import { applyAgentSessionCallerFile } from './runtime/agent-session-caller-file'
 import { cliErrorExitCode } from './output/cli-exit-code'
 import { printHelp } from './discovery/help'
 import type { RuntimeClient } from './runtime/client'
@@ -112,6 +113,7 @@ export async function runCliMain(
   try {
     // Report invalid commands before runtime lookup can mask them with connection errors.
     validateCommandAndFlags(COMMAND_SPECS, parsed)
+    await applyAgentSessionCallerFile(process.env, parsed.flags.get('caller-file'))
     if (isInertAntigravityMcpConnect(parsed.commandPath, parsed.flags, process.env)) {
       const { serveNoTools } = await import('../main/mcp-servers/agent-files/mcp-connect-bridge.js')
       await serveNoTools(readOrcaCliVersion() ?? '0.0.0')
@@ -121,12 +123,14 @@ export async function runCliMain(
     configureExecutable?.(parsed.commandPath)
     const commandSpec = findCommandSpec(COMMAND_SPECS, parsed.commandPath)
     // A local client only: the token names a session on this host.
-    await adoptSessionToolCaller(process.env, async (token) =>
-      tradeSessionToolToken(
-        new (await loadRuntimeClientClass())(undefined, undefined, null, null),
-        token
+    if (!parsed.flags.has('caller-file')) {
+      await adoptSessionToolCaller(process.env, async (token) =>
+        tradeSessionToolToken(
+          new (await loadRuntimeClientClass())(undefined, undefined, null, null),
+          token
+        )
       )
-    )
+    }
     // Every client below uses the default profile; a foreign pane handle must not reach it.
     if (process.env.ORCA_TERMINAL_HANDLE) {
       const fence = await import('./runtime/connection/runtime-source-fence.js')
