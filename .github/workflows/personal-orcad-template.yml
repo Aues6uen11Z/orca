@@ -9,6 +9,9 @@ permissions:
   actions: read
   contents: read
 
+env:
+  ORCA_BACKGROUND_LAUNCH: '1'
+
 concurrency:
   group: personal-orcad-template-${{ github.ref }}
   cancel-in-progress: true
@@ -28,7 +31,24 @@ jobs:
     needs: qualify
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    outputs:
+      version: ${{ steps.identity.outputs.version }}
     steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: package.json
+          package-manager-cache: false
+      - name: Choose the shared desktop version
+        id: identity
+        shell: bash
+        run: |
+          node --input-type=module - <<'JS' >> "$GITHUB_OUTPUT"
+          import { getLocalBuildIdentity } from './config/scripts/desktop-distribution/local-build-identity.mjs'
+          console.log('version=' + getLocalBuildIdentity('personal').version)
+          JS
       - uses: actions/download-artifact@v8
         with:
           name: orcad-template
@@ -49,14 +69,15 @@ jobs:
   # secrets, so macOS keeps the app's Accessibility and Screen Recording grants across rebuilds.
   mac:
     needs: stamp
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 60
     permissions:
       actions: read
-      contents: write
+      contents: read
     env:
       NODE_OPTIONS: --max-old-space-size=4096
       CSC_NAME: ${{ secrets.CSC_NAME }}
+      ORCA_LOCAL_BUILD_VERSION: ${{ needs.stamp.outputs.version }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -131,23 +152,6 @@ jobs:
       - name: Verify the signature
         run: node config/scripts/personal-distribution/verify-personal-mac-permission-identity.cjs dist/mac-arm64/Orca.app
 
-      # The in-app updater of a personal build reads latest-mac.yml from the fork's latest release.
-      - name: Publish the release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          tag="personal-${GITHUB_SHA:0:12}"
-          version=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' dist/mac-arm64/Orca.app/Contents/Info.plist)
-          # The tag names the commit built: without a target GitHub tags the default branch's head,
-          # whose old commit date makes this release sort as the oldest below.
-          gh release create "$tag" --target "$GITHUB_SHA" dist/*-mac.zip dist/*-mac.zip.blockmap dist/latest-mac.yml dist/orca-macos-arm64.dmg \
-            --title "Orca $version" --notes "Personal build of ${GITHUB_SHA}." --latest
-          for old in $(gh release list --limit 50 --json tagName,createdAt,publishedAt,isDraft \
-            --jq '[.[] | select(.tagName | startswith("personal-")) | select(.isDraft != true) | select(.tagName != "'"$tag"'")] | sort_by(.publishedAt // .createdAt) | reverse | .[2:] | .[].tagName'); do
-            gh release delete "$old" --yes --cleanup-tag
-          done
-
       - uses: actions/upload-artifact@v7
         with:
           name: personal-mac-arm64
@@ -158,3 +162,116 @@ jobs:
             dist/latest-mac.yml
           if-no-files-found: error
           retention-days: 30
+
+  windows:
+    needs: stamp
+    runs-on: windows-2022
+    timeout-minutes: 90
+    env:
+      NODE_OPTIONS: --max-old-space-size=4096
+      ORCA_LOCAL_BUILD_VERSION: ${{ needs.stamp.outputs.version }}
+      ORCA_WINDOWS_SIGNING_PROVIDER: unsigned
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+      - uses: pnpm/setup@v2
+        with:
+          install: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: package.json
+          cache: pnpm
+          cache-dependency-path: |
+            pnpm-lock.yaml
+            mobile/pnpm-lock.yaml
+      - uses: actions/cache@v5
+        with:
+          path: |
+            ~\AppData\Local\electron\Cache
+            ~\AppData\Local\electron-builder\Cache
+          key: personal-windows-tools-${{ hashFiles('package.json') }}
+      - uses: nick-fields/retry@v4
+        with:
+          timeout_minutes: 10
+          max_attempts: 3
+          retry_wait_seconds: 30
+          command: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/install-mobile-dependencies
+      - name: Verify Trae model information
+        run: |
+          pnpm exec playwright install chromium
+          pnpm exec playwright test --config tests/playwright.fixtures.config.ts
+      - uses: actions/download-artifact@v8
+        with:
+          name: personal-orcad-template
+          path: out/orcad-template
+      - name: Build the personal Windows app
+        run: pnpm build:personal:win
+      - name: Verify the Windows update artifacts
+        shell: pwsh
+        run: |
+          foreach ($file in @('orca-windows-setup.exe', 'orca-windows-setup.exe.blockmap', 'stable.yml')) {
+            if (!(Test-Path "dist/$file") -or (Get-Item "dist/$file").Length -eq 0) {
+              throw "Missing or empty Windows artifact: $file"
+            }
+          }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: personal-windows-x64
+          path: |
+            dist/orca-windows-setup.exe
+            dist/orca-windows-setup.exe.blockmap
+            dist/stable.yml
+          if-no-files-found: error
+          retention-days: 30
+
+  publish:
+    needs: [stamp, mac, windows]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: personal-mac-arm64
+          path: dist
+      - uses: actions/download-artifact@v8
+        with:
+          name: personal-windows-x64
+          path: dist
+      - name: Publish the complete personal release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.stamp.outputs.version }}
+        run: |
+          set -euo pipefail
+          tag="personal-${GITHUB_SHA:0:12}"
+          for manifest in latest-mac.yml stable.yml; do
+            if ! grep -Fxq "version: $VERSION" "dist/$manifest"; then
+              echo "::error::$manifest does not describe the shared desktop version $VERSION"
+              exit 1
+            fi
+          done
+          cleanup_draft() {
+            draft_source="$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft,targetCommitish \
+              --jq 'select(.isDraft == true) | .targetCommitish' 2>/dev/null)" || return 0
+            if [ "$draft_source" = "$GITHUB_SHA" ]; then
+              gh release delete "$tag" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag || true
+            fi
+          }
+          trap cleanup_draft ERR
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            dist/*-mac.zip dist/*-mac.zip.blockmap dist/latest-mac.yml dist/orca-macos-arm64.dmg \
+            dist/orca-windows-setup.exe dist/orca-windows-setup.exe.blockmap dist/stable.yml \
+            --title "Orca $VERSION" --notes "Personal build of ${GITHUB_SHA}. Windows installer is unsigned." --draft
+          gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false --latest
+          trap - ERR
+          for old in $(gh release list --repo "$GITHUB_REPOSITORY" --limit 50 --json tagName,createdAt,publishedAt,isDraft \
+            --jq '[.[] | select(.tagName | startswith("personal-")) | select(.isDraft != true) | select(.tagName != "'"$tag"'")] | sort_by(.publishedAt // .createdAt) | reverse | .[2:] | .[].tagName'); do
+            gh release delete "$old" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag
+          done

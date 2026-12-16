@@ -15,7 +15,7 @@ on:
         type: boolean
         default: false
       personal_targets_only:
-        description: Qualify only the personal Mac ARM and Linux x64 runtime targets
+        description: Qualify the personal Mac ARM, Linux x64 and Windows x64 runtime targets
         type: boolean
         default: false
       disable_cache:
@@ -67,7 +67,7 @@ jobs:
         env:
           RUNNER_PROFILE: github-hosted
           ORCAD_RUNTIME_MODE: ${{ inputs.standalone_bun && 'bun' || 'node' }}
-          ORCAD_TARGET_PROFILE: ${{ inputs.personal_targets_only && 'personal-mac-linux' || 'all' }}
+          ORCAD_TARGET_PROFILE: ${{ inputs.personal_targets_only && 'personal-mac-linux-windows' || 'all' }}
         run: echo "key=orcad-qualified-template-v2-$ORCAD_TARGET_PROFILE-$ORCAD_RUNTIME_MODE-$RUNNER_PROFILE-$(git -C .build/workflow-policy rev-parse HEAD:.github)-$(git rev-parse HEAD)-$(date -u +%Y%m%d)" >> "$GITHUB_OUTPUT"
       - if: ${{ !inputs.disable_cache }}
         uses: actions/cache/restore@v5

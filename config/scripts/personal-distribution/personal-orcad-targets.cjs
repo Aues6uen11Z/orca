@@ -1,4 +1,8 @@
-const PERSONAL_ORCAD_TEMPLATE_TARGETS = Object.freeze(['darwin-arm64', 'linux-x64-glibc'])
+const PERSONAL_ORCAD_TEMPLATE_TARGETS = Object.freeze([
+  'darwin-arm64',
+  'linux-x64-glibc',
+  'win32-x64'
+])
 
 function isPersonalOrcadTemplate(env = process.env) {
   return env.ORCA_ORCAD_PERSONAL_TARGETS === '1' || env.ORCA_PERSONAL_BUILD === '1'
