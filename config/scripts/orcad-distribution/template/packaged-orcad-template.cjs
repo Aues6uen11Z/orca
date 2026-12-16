@@ -164,6 +164,34 @@ function resealOrcadTemplateManifest(templateDir, signedPaths) {
   writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`)
 }
 
+/** Windows signing rewrites every template .exe, so refresh those digests before verification. */
+function resealWindowsSignedOrcadTemplate(templateDir) {
+  const manifest = JSON.parse(
+    readFileSync(join(templateDir, ORCAD_TEMPLATE_MANIFEST_FILENAME), 'utf8')
+  )
+  const signedPaths = []
+  for (const [target, entry] of Object.entries(manifest.targets ?? {})) {
+    for (const filename of Object.keys(entry.files ?? {})) {
+      if (filename.endsWith('.exe')) {
+        signedPaths.push(`${ORCAD_TEMPLATE_TARGETS_DIR}/${target}/${filename}`)
+      }
+    }
+  }
+  for (const path of Object.keys(manifest.commonSha256 ?? {})) {
+    if (path.endsWith('.exe')) {
+      signedPaths.push(path)
+    }
+  }
+  const present = signedPaths.filter((path) => existsSync(join(templateDir, ...path.split('/'))))
+  if (present.length === 0) {
+    return
+  }
+  resealOrcadTemplateManifest(templateDir, present)
+  console.log(
+    `[packaged-orcad-template] resealed ${present.length} signed Windows template file(s)`
+  )
+}
+
 // Notarization requires Developer ID on nested Mach-O: afterPack signs, reseals and verifies exact shipped bytes.
 async function finalizePackagedOrcadTemplate(resourcesDir, options) {
   const { platform, env = process.env, signMacBinary } = options
@@ -177,6 +205,10 @@ async function finalizePackagedOrcadTemplate(resourcesDir, options) {
   }
   // Deduplicate byte-identical ripgrep (including darwin-*) before macOS signing rewrites Mach-O bytes.
   compactPackagedOrcadRipgrep(resourcesDir)
+  // Windows signing rewrites every template .exe while extraResources are copied, before this verification.
+  if (platform === 'win32') {
+    resealWindowsSignedOrcadTemplate(templateDir)
+  }
   let signedDarwinRipgrep = false
   if (platform === 'darwin') {
     for (const rgArch of ['darwin-x64', 'darwin-arm64']) {
@@ -248,7 +280,8 @@ module.exports = {
   orcadTemplateMacEntitlements,
   orcadTemplateMacSignIgnore,
   resealOrcadTemplateManifest,
-  resealSignedWindowsApp
+  resealSignedWindowsApp,
+  resealWindowsSignedOrcadTemplate
 }
 
 if (require.main === module) {
