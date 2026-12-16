@@ -79,6 +79,7 @@ export type MainChunkGraphSets = {
   watchdogWorkerIds: Set<string>
   sttWorkerIds: Set<string>
   sessionScannerIds: Set<string>
+  foreignSqliteStaticIds: Set<string>
   zodFreeWorkerIds: Set<string>
   zodLightWorkerIds: Set<string>
   zodIsolatedWorkerIds: Set<string>
@@ -142,7 +143,10 @@ export function classifyMainBuildModule(
   if (sets.sessionScannerIds.has(id) && sets.daemonIds.has(id)) {
     return `${UNPACKED_CHUNK_PREFIX}daemon-scanner-shared`
   }
-  if (sets.sessionScannerIds.has(id) && sets.zodFreeWorkerIds.has(id)) {
+  if (
+    sets.sessionScannerIds.has(id) &&
+    (sets.zodFreeWorkerIds.has(id) || sets.foreignSqliteStaticIds.has(id))
+  ) {
     return `${UNPACKED_CHUNK_PREFIX}scanner-zodfree-shared`
   }
   if (sets.sessionScannerIds.has(id)) {

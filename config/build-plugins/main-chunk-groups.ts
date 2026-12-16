@@ -160,6 +160,11 @@ export function createMainChunkGrouping(): MainChunkGrouping {
         watchdogWorkerIds: reachableFor(WATCHDOG_WORKER_ENTRY_NAMES),
         sttWorkerIds: reachableFor(STT_WORKER_ENTRY_NAMES),
         sessionScannerIds: reachableFor(SESSION_SCANNER_WORKER_ENTRY_NAMES),
+        foreignSqliteStaticIds: collectReachableModules(
+          idsFor(['foreign-sqlite-reader-entry']),
+          getModuleInfo,
+          false
+        ),
         zodFreeWorkerIds: reachableFor(ZOD_FREE_WORKER_ENTRY_NAMES),
         zodLightWorkerIds: reachableFor(ZOD_LIGHT_WORKER_ENTRY_NAMES),
         zodIsolatedWorkerIds: reachableFor(ZOD_ISOLATED_WORKER_ENTRY_NAMES),
