@@ -3,12 +3,14 @@ import { join } from 'node:path'
 import { getAppEnvironment, hasAppEnvironment } from '../../shared/app-lifecycle/app-environment'
 import type { GlobalSettings } from '../../shared/settings/global-settings-types'
 
-export type WindowsSigningProvider = 'signpath' | 'azure' | 'unsigned'
+export type WindowsSigningProvider = 'signpath' | 'azure' | 'unsigned' | 'self-signed'
 
 let memoizedRead: Promise<WindowsSigningProvider> | undefined
 
 export function parseWindowsSigningProvider(raw: unknown): WindowsSigningProvider {
-  return raw === 'signpath' || raw === 'azure' || raw === 'unsigned' ? raw : 'unsigned'
+  return raw === 'signpath' || raw === 'azure' || raw === 'unsigned' || raw === 'self-signed'
+    ? raw
+    : 'unsigned'
 }
 
 async function readMarker(appPath: string | null): Promise<WindowsSigningProvider> {

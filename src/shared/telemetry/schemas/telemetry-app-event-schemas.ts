@@ -26,7 +26,9 @@ import { workspaceCreatedTimingProperties } from './telemetry-workspace-create-s
 // Cohort signal (repo count at emit time); `.optional()` lets a fail-soft `undefined` validate. See docs/onboarding-funnel-cohort-addendum.md.
 export const nthRepoAddedSchema = lazyZodSchema(() => z.number().int().nonnegative().optional())
 
-export const signingProviderSchema = lazyZodSchema(() => z.enum(['signpath', 'azure', 'unsigned']))
+export const signingProviderSchema = lazyZodSchema(() =>
+  z.enum(['signpath', 'azure', 'unsigned', 'self-signed'])
+)
 
 export const appOpenedSchema = lazyZodSchema(() =>
   z

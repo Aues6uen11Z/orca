@@ -169,8 +169,10 @@ jobs:
     env:
       NODE_OPTIONS: --max-old-space-size=4096
       ORCA_LOCAL_BUILD_VERSION: ${{ needs.stamp.outputs.version }}
-      ORCA_WINDOWS_SIGNING_PROVIDER: unsigned
+      ORCA_WINDOWS_SIGNING_PROVIDER: self-signed
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      WIN_CSC_LINK: ${{ secrets.PERSONAL_WIN_CSC_LINK }}
+      CSC_KEY_PASSWORD: ${{ secrets.PERSONAL_WIN_CSC_KEY_PASSWORD }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -208,14 +210,39 @@ jobs:
           path: out/orcad-template
       - name: Build the personal Windows app
         run: pnpm build:personal:win
-      - name: Verify the Windows update artifacts
+      - name: Verify the Windows signature and update artifacts
         shell: pwsh
         run: |
+          $pfx = Join-Path $env:RUNNER_TEMP 'personal-signing.pfx'
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WIN_CSC_LINK))
+          $password = ConvertTo-SecureString -String $env:CSC_KEY_PASSWORD -Force -AsPlainText
+          $certificate = Get-PfxCertificate -FilePath $pfx -Password $password
+          Remove-Item $pfx -Force
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Export-Certificate -Cert $certificate -FilePath 'dist/personal-windows-codesign.cer' -Force | Out-Null
+          # Trust the owner certificate the same way the installing machine must, so a bad chain fails here.
+          foreach ($store in @('Root', 'TrustedPublisher')) {
+            Import-Certificate -FilePath 'dist/personal-windows-codesign.cer' -CertStoreLocation "Cert:\LocalMachine\$store" | Out-Null
+          }
           foreach ($file in @('orca-windows-setup.exe', 'orca-windows-setup.exe.blockmap', 'stable.yml')) {
             if (!(Test-Path "dist/$file") -or (Get-Item "dist/$file").Length -eq 0) {
               throw "Missing or empty Windows artifact: $file"
             }
           }
+          foreach ($file in @('orca-windows-setup.exe', 'win-unpacked/Orca.exe')) {
+            $signature = Get-AuthenticodeSignature "dist/$file"
+            if ($signature.Status -ne 'Valid') {
+              throw "$file is not validly signed: $($signature.Status) $($signature.StatusMessage)"
+            }
+            if ($signature.SignerCertificate.Thumbprint -ne $certificate.Thumbprint) {
+              throw "$file is signed by $($signature.SignerCertificate.Subject), not the owner certificate"
+            }
+          }
+          $publisher = Select-String -Path 'dist/win-unpacked/resources/app-update.yml' -Pattern '^publisherName:' -Raw
+          if ($publisher -notmatch 'Orca Personal') {
+            throw "app-update.yml publisherName does not match the owner certificate: $publisher"
+          }
+          Write-Host "Verified $($certificate.Subject) signature on the installer, app and update manifest."
       - uses: actions/upload-artifact@v7
         with:
           name: personal-windows-x64
@@ -223,6 +250,7 @@ jobs:
             dist/orca-windows-setup.exe
             dist/orca-windows-setup.exe.blockmap
             dist/stable.yml
+            dist/personal-windows-codesign.cer
           if-no-files-found: error
           retention-days: 30
 
@@ -267,7 +295,9 @@ jobs:
           gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             dist/*-mac.zip dist/*-mac.zip.blockmap dist/latest-mac.yml dist/orca-macos-arm64.dmg \
             dist/orca-windows-setup.exe dist/orca-windows-setup.exe.blockmap dist/stable.yml \
-            --title "Orca $VERSION" --notes "Personal build of ${GITHUB_SHA}. Windows installer is unsigned." --draft
+            dist/personal-windows-codesign.cer \
+            --title "Orca $VERSION" --draft \
+            --notes "Personal build of ${GITHUB_SHA}. The Windows installer is signed with a self-signed certificate: trust personal-windows-codesign.cer once before installing or auto-updating."
           gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false --latest
           trap - ERR
           for old in $(gh release list --repo "$GITHUB_REPOSITORY" --limit 50 --json tagName,createdAt,publishedAt,isDraft \

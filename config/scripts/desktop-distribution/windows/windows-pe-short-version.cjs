@@ -17,7 +17,7 @@ function deriveWindowsShortVersionMetadata(version) {
   }
 }
 
-const WINDOWS_SIGNING_PROVIDERS = new Set(['signpath', 'azure', 'unsigned'])
+const WINDOWS_SIGNING_PROVIDERS = new Set(['signpath', 'azure', 'unsigned', 'self-signed'])
 
 function resolveWindowsSigningProvider(rawValue) {
   if (rawValue === undefined || rawValue === null) {
@@ -29,7 +29,7 @@ function resolveWindowsSigningProvider(rawValue) {
   }
   if (!WINDOWS_SIGNING_PROVIDERS.has(normalized)) {
     throw new Error(
-      `Invalid ORCA_WINDOWS_SIGNING_PROVIDER "${rawValue}"; expected signpath, azure, or unsigned`
+      `Invalid ORCA_WINDOWS_SIGNING_PROVIDER "${rawValue}"; expected signpath, azure, self-signed, or unsigned`
     )
   }
   return normalized

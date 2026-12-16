@@ -14,6 +14,13 @@ if (process.argv[1] && resolve(process.argv[1]) === resolve(import.meta.filename
     encoding: 'utf8'
   }).trim()
   assertPersonalOrcadTemplate(commit)
+  const cscLink = process.env.WIN_CSC_LINK || process.env.CSC_LINK
+  const cscKeyPassword = process.env.CSC_KEY_PASSWORD
+  if (!cscLink || !cscKeyPassword) {
+    throw new Error(
+      'Personal Windows builds must be code signed: set WIN_CSC_LINK (base64 PFX) and CSC_KEY_PASSWORD.'
+    )
+  }
   const identity = getLocalBuildIdentity('personal')
   const pnpm = resolvePnpmCliInvocation()
   const env = {
@@ -22,8 +29,10 @@ if (process.argv[1] && resolve(process.argv[1]) === resolve(import.meta.filename
     ORCA_REQUIRE_ORCAD_TEMPLATE: '1',
     ORCA_LOCAL_BUILD_VERSION: identity.version,
     ORCA_BUILD_COMMIT: identity.commit,
-    ORCA_WINDOWS_SIGNING_PROVIDER: 'unsigned',
-    CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    ORCA_WINDOWS_SIGNING_PROVIDER: 'self-signed',
+    CSC_IDENTITY_AUTO_DISCOVERY: 'false',
+    // No timestamp authority dependency: the signature is valid for the owner certificate's own lifetime.
+    ELECTRON_BUILDER_OFFLINE: 'true'
   }
   for (const args of [
     ['run', 'build:desktop'],

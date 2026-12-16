@@ -182,7 +182,8 @@ const rootPackageVersion = JSON.parse(
 ).version
 const isWindowsBuild = isWindowsElectronBuilderTarget()
 const isPersonalBuild = process.env.ORCA_PERSONAL_BUILD === '1'
-const isUnsignedWindowsBuild = isWinDevChannel || (isWindowsBuild && isPersonalBuild)
+const isPersonalWindowsBuild = isWindowsBuild && isPersonalBuild
+const isUnsignedWindowsBuild = isWinDevChannel
 const extraMetadata = buildElectronBuilderExtraMetadata({
   versionOverride: devChannelBuildVersion ?? localBuildVersion,
   packageVersion: rootPackageVersion,
@@ -885,9 +886,12 @@ module.exports = {
     // SignPath signs Windows installers after packaging, so set release publisherName explicitly.
     // Unsigned dev channels omit it or updater signature checks reject dev updates and return to stable.
     // Sign hook signs nothing: it relays transient NSIS uninstaller files to CI SignPath; unset relay env leaves local/dev builds inert.
+    // Personal builds sign every PE with the owner certificate, so they keep the default signtool path and let the cert supply publisherName.
     signtoolOptions: {
-      sign: signWindowsUninstallerViaSignPath,
-      ...(isUnsignedWindowsBuild ? {} : { publisherName: WINDOWS_RELEASE_PUBLISHER_NAMES })
+      ...(isPersonalWindowsBuild ? {} : { sign: signWindowsUninstallerViaSignPath }),
+      ...(isUnsignedWindowsBuild || isPersonalWindowsBuild
+        ? {}
+        : { publisherName: WINDOWS_RELEASE_PUBLISHER_NAMES })
     },
     ...(isUnsignedWindowsBuild ? { verifyUpdateCodeSignature: false } : {}),
     extraResources: [
