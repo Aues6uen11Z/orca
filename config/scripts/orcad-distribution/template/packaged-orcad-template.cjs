@@ -203,12 +203,12 @@ async function finalizePackagedOrcadTemplate(resourcesDir, options) {
     console.log('[packaged-orcad-template] skipped: this build ships no orcad template')
     return { signedDarwinRipgrep: false }
   }
-  // Deduplicate byte-identical ripgrep (including darwin-*) before macOS signing rewrites Mach-O bytes.
-  compactPackagedOrcadRipgrep(resourcesDir)
   // Windows signing rewrites every template .exe while extraResources are copied, before this verification.
   if (platform === 'win32') {
     resealWindowsSignedOrcadTemplate(templateDir)
   }
+  // Deduplicate byte-identical ripgrep (including darwin-*) before macOS signing rewrites Mach-O bytes.
+  compactPackagedOrcadRipgrep(resourcesDir)
   let signedDarwinRipgrep = false
   if (platform === 'darwin') {
     for (const rgArch of ['darwin-x64', 'darwin-arm64']) {
