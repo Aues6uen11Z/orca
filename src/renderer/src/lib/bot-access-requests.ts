@@ -45,8 +45,8 @@ function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener)
 }
 
-function openBotWhoCanAsk(botId: string): void {
-  openBotSettings(botId, 'who-can-ask')
+function openBotConnectors(botId: string): void {
+  openBotSettings(botId, 'connectors')
 }
 
 function sameRequest(a: HostAccessRequest, b: HostAccessRequest): boolean {
@@ -60,7 +60,7 @@ export function reviewAccessRequest(request: HostAccessRequest): void {
     requests = [request, ...requests]
   }
   publish()
-  openBotWhoCanAsk(request.botId)
+  openBotConnectors(request.botId)
 }
 
 // One toast for what this window had not listed before: the request itself, or how many asked.
@@ -81,7 +81,7 @@ function announce(fresh: readonly HostAccessRequest[]): void {
       {
         action: {
           label: translate('bots.accessRequest.review', 'Review'),
-          onClick: () => openBotWhoCanAsk(first.botId)
+          onClick: () => openBotConnectors(first.botId)
         }
       }
     )

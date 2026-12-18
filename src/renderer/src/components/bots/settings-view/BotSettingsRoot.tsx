@@ -14,17 +14,15 @@ import {
   Shield,
   Smile,
   Trash2,
-  Users,
   Wrench
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
-import { useAccessRequests } from '@/lib/bot-access-requests'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useBotPermissionRowValue } from '../../settings/bots/BotGeneralSettings'
-import { botMembersFrom, tidyUpSupported, type Bot } from '../../../../../shared/bot-types'
+import { tidyUpSupported, type Bot } from '../../../../../shared/bot-types'
 import { botLookAround, lookAroundSupported } from '../../../../../shared/bots/bot-look-around'
 import { botTidyUp } from '../../../../../shared/bots/bot-tidy-up'
 import type { BotUpdateParams } from '../../../../../shared/rpc-contract/bots-params'
@@ -36,15 +34,9 @@ import { botSkillSourceNames, useBotOwnSkills } from '../../settings/bots/use-bo
 import { useBotPictureSetting } from '../../settings/bots/use-bot-picture-setting'
 import { BotNameInlineEdit } from '../BotNameInlineEdit'
 import { BotPictureButton } from '../BotPictureButton'
-import { ACCOUNT_CONNECTORS, useBotConnectorState } from '../bot-connectors'
+import { useBotConnectorState } from '../bot-connectors'
 import { botAgentLabel } from '../bot-presentation'
-import {
-  countValue,
-  lookAroundValue,
-  memoryValue,
-  tidyUpValue,
-  whoCanAskValue
-} from '../bot-settings-row-states'
+import { countValue, lookAroundValue, memoryValue, tidyUpValue } from '../bot-settings-row-states'
 import { useBotTools } from '../bot-tool-checks'
 import { useDeleteBot } from '../use-delete-bot'
 import { useTeamSharingOffered } from '@/runtime/hosts/shared-bot-hosts/shared-bot-host-catalog'
@@ -65,18 +57,9 @@ function BotSettingsSwitch(props: React.ComponentProps<typeof Switch>): React.JS
   return <Switch {...props} size="compact" className="after:absolute after:-inset-2" />
 }
 
-function useAccessValues(bot: Bot): { connectors: string; whoCanAsk: string } {
+function useAccessValues(bot: Bot): { connectors: string } {
   const state = useBotConnectorState(bot)
-  const requests = useAccessRequests().filter(
-    (request) => request.botId === bot.id && request.hostId === bot.hostId
-  ).length
-  const people = ACCOUNT_CONNECTORS.filter(
-    (connector) => connector.id !== 'google' && connector.id !== 'feishu-local'
-  ).reduce((sum, connector) => sum + botMembersFrom(bot.members, connector.id).length, 0)
-  return {
-    connectors: countValue(state.catalog.filter(state.added).length),
-    whoCanAsk: whoCanAskValue(people, requests)
-  }
+  return { connectors: countValue(state.catalog.filter(state.added).length) }
 }
 
 function ScheduleGroup({
@@ -185,13 +168,6 @@ function AccessGroup({
         value={values.connectors}
         page="connectors"
         onOpen={() => open('connectors')}
-      />
-      <SettingsInsetRow
-        icon={<Users />}
-        title={t('bots.settingsView.whoCanAsk', 'Who can ask')}
-        value={values.whoCanAsk}
-        page="who-can-ask"
-        onOpen={() => open('who-can-ask')}
       />
       <SettingsInsetRow
         icon={<Wrench />}

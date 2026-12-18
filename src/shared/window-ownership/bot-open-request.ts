@@ -12,7 +12,6 @@ export const BOT_OPEN_SETTINGS_PLACES = [
   'memory',
   'memory-history',
   'connectors',
-  'who-can-ask',
   'tools',
   'skills',
   'sharing'

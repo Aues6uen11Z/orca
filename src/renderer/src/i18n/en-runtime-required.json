@@ -1676,6 +1676,7 @@
       "reachComputer": "Your files, commands and accounts on {{computer}}",
       "reachComputerDetail": "As you, as far as the permission below allows.",
       "reachDiscord": "Post in Discord as {{name}}",
+      "reachFeishu": "Post in Feishu as {{name}}",
       "reachGitHub": "Comment, review and push on GitHub as you",
       "reachGoogleCalendar": "Use your calendar",
       "reachGoogleDocs": "Read and edit your Docs",
@@ -1705,8 +1706,7 @@
       "undo": "Undo",
       "whoCanAsk": "Who can ask {{name}}",
       "whoeverAskedApproves": "If it asks, whoever asked can approve.",
-      "yourComputer": "your computer",
-      "reachFeishu": "Post in Feishu as {{name}}"
+      "yourComputer": "your computer"
     },
     "accessRequest": {
       "decideFailed": "Couldn’t save your answer. Try again.",
@@ -1886,6 +1886,10 @@
       "toolValueMissing": "Enter a value for each row, or remove the row.",
       "toolValuesUnmoved": "A tool still holds its saved values. Reopen the bot’s tools to move them."
     },
+    "feishu": {
+      "directAccessHint": "Private chats are closed to others by default. People listed here can message the bot privately; this grants no group access.",
+      "groupAccessHint": "Only the people listed here can ask in this group. Every message, including topic replies, must @mention the bot."
+    },
     "github": {
       "pill": {
         "addedRepositories_one": "Added {{count}} repository",
@@ -2015,9 +2019,7 @@
     },
     "settingsView": {
       "memoryFiles_one": "{{count}} file",
-      "memoryFiles_other": "{{count}} files",
-      "youAndOthers_one": "You and {{count}} other",
-      "youAndOthers_other": "You and {{count}} others"
+      "memoryFiles_other": "{{count}} files"
     },
     "share": {
       "ownersComputer": "{{name}}’s computer",
@@ -2075,10 +2077,6 @@
       "moreAgents": "{{count}} more agents",
       "moreAgents_one": "{{count}} more agent",
       "moreAgents_other": "{{count}} more agents"
-    },
-    "feishu": {
-      "directAccessHint": "Private chats are closed to others by default. People listed here can message the bot privately; this grants no group access.",
-      "groupAccessHint": "Only the people listed here can ask in this group. Every message, including topic replies, must @mention the bot."
     }
   },
   "browser": {

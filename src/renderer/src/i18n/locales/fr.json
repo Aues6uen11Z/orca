@@ -1916,7 +1916,6 @@
       },
       "noGitHubBots": "Aucun bot sur GitHub pour l'instant",
       "connectorPeopleCount": "{{count}} avec accès",
-      "whoCanAsk": "Qui peut solliciter {{bot}}",
       "addConnector": "Ajouter un connecteur",
       "connectorRequests": "{{count}} demandes",
       "connectorRequests_one": "{{count}} demande",
@@ -31473,8 +31472,7 @@
       "lastLooked": "dernier tour d’horizon {{when}}",
       "lastTidied": "dernier rangement {{when}}",
       "toolsFrom": "{{count}} de {{agent}}",
-      "toolsMore": "{{agent}} : {{count}} de plus",
-      "onlyYou": "Vous seul"
+      "toolsMore": "{{agent}} : {{count}} de plus"
     },
     "page": {
       "serverDownTitle": "Impossible de joindre {{host}}",
@@ -33690,7 +33688,6 @@
       "schedule": "Planification",
       "soulAndMemory": "Âme et mémoire",
       "access": "Accès",
-      "whoCanAsk": "Qui peut solliciter le bot",
       "name": "Nom du bot",
       "rename": "Renommer {{name}}",
       "agent": "Agent et modèle",
@@ -33724,9 +33721,6 @@
         "twiceDaily": "Deux fois par jour",
         "mornings": "Le matin"
       },
-      "youAndOthers_one": "Vous et {{count}} autre personne",
-      "youAndOthers_other": "Vous et {{count}} autres personnes",
-      "youAndOthers_many": "Vous et {{count}} autres personnes",
       "shareAction": "Partager",
       "sharingOn": "Activé",
       "tidyUpShort": {

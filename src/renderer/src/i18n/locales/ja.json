@@ -1315,7 +1315,6 @@
       },
       "noGitHubBots": "GitHub 上のボットはまだありません",
       "connectorPeopleCount": "アクセス権のあるユーザー {{count}} 人",
-      "whoCanAsk": "{{bot}} に質問できる人",
       "addConnector": "コネクターを追加",
       "connectorRequests": "リクエスト {{count}} 件",
       "connectorRequests_other": "リクエスト {{count}} 件",
@@ -31190,8 +31189,7 @@
       "lastLooked": "最後の見回り {{when}}",
       "lastTidied": "最後の整理 {{when}}",
       "toolsFrom": "{{agent}} から {{count}} 件",
-      "toolsMore": "{{agent}} からさらに {{count}} 件",
-      "onlyYou": "自分のみ"
+      "toolsMore": "{{agent}} からさらに {{count}} 件"
     },
     "page": {
       "serverDownTitle": "{{host}} に接続できません",
@@ -33735,7 +33733,6 @@
       "schedule": "スケジュール",
       "soulAndMemory": "ソウルとメモリー",
       "access": "アクセス",
-      "whoCanAsk": "質問できる人",
       "name": "ボット名",
       "rename": "{{name}} の名前を変更",
       "agent": "Agent とモデル",
@@ -33768,8 +33765,6 @@
         "twiceDaily": "1 日 2 回",
         "mornings": "毎朝"
       },
-      "youAndOthers_one": "あなたと他 {{count}} 人",
-      "youAndOthers_other": "あなたと他 {{count}} 人",
       "shareAction": "共有",
       "sharingOn": "オン",
       "tidyUpShort": {

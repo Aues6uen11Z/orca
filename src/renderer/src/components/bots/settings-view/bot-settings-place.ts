@@ -12,7 +12,6 @@ export type BotSettingsPage =
   | 'soul'
   | 'memory'
   | 'connectors'
-  | 'who-can-ask'
   | 'tools'
   | 'skills'
   | 'sharing'
@@ -68,8 +67,6 @@ export function botSettingsPageTitle(page: BotSettingsPage): string {
       return translate('settings.bots.memory', 'Memory')
     case 'connectors':
       return translate('settings.bots.connectors', 'Connectors')
-    case 'who-can-ask':
-      return translate('bots.settingsView.whoCanAsk', 'Who can ask')
     case 'tools':
       return translate('settings.bots.tools.title', 'Tools')
     case 'skills':

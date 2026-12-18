@@ -109,20 +109,3 @@ export function toolsLine(
 export function namesLine(names: readonly string[], intlLocale?: string): string {
   return names.length > 0 ? nameList(names, intlLocale) : none()
 }
-
-/** "Only you", "You and 4 others", "You and 4 others · 1 request". */
-export function whoCanAskValue(people: number, requests: number): string {
-  const who =
-    people > 0
-      ? translate('bots.settingsView.youAndOthers', 'You and {{count}} others', {
-          count: people,
-          defaultValue_one: 'You and {{count}} other'
-        })
-      : translate('bots.settingsPage.onlyYou', 'Only you')
-  return requests > 0
-    ? `${who} · ${translate('settings.bots.connectorRequests', '{{count}} requests', {
-        count: requests,
-        defaultValue_one: '{{count}} request'
-      })}`
-    : who
-}

@@ -2122,7 +2122,6 @@
       },
       "noGitHubBots": "Ботов в GitHub пока нет",
       "connectorPeopleCount": "С доступом: {{count}}",
-      "whoCanAsk": "Кто может обращаться к боту {{bot}}",
       "addConnector": "Добавить коннектор",
       "connectorRequests": "Запросов: {{count}}",
       "connectorRequests_one": "{{count}} запрос",
@@ -34050,7 +34049,6 @@
       "schedule": "Расписание",
       "soulAndMemory": "Личность и память",
       "access": "Доступ",
-      "whoCanAsk": "Кто может обращаться",
       "name": "Имя бота",
       "rename": "Переименовать {{name}}",
       "agent": "Агент и модель",
@@ -34087,10 +34085,6 @@
       "unreadOffline": "{{file}} откроется, когда {{host}} снова будет доступен.",
       "items": "Элементы",
       "sharingOn": "Включено",
-      "youAndOthers_one": "Вы и ещё {{count}} человек",
-      "youAndOthers_other": "Вы и ещё {{count}} человека",
-      "youAndOthers_few": "Вы и ещё {{count}} человека",
-      "youAndOthers_many": "Вы и ещё {{count}} человек",
       "tidyUpShort": {
         "day": "Каждый день",
         "sevenDays": "Каждые 7 дней"
@@ -35041,8 +35035,7 @@
       "lastLooked": "последний просмотр {{when}}",
       "lastTidied": "последнее упорядочивание {{when}}",
       "toolsFrom": "{{count}} из {{agent}}",
-      "toolsMore": "ещё {{count}} из {{agent}}",
-      "onlyYou": "Только вы"
+      "toolsMore": "ещё {{count}} из {{agent}}"
     },
     "page": {
       "serverDownTitle": "Не удаётся связаться с {{host}}",

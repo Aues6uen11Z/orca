@@ -1374,7 +1374,6 @@
       },
       "noGitHubBots": "GitHub 上还没有 bots",
       "connectorPeopleCount": "{{count}} 人有访问权限",
-      "whoCanAsk": "谁可以向 {{bot}} 提问",
       "addConnector": "添加连接器",
       "connectorRequests": "{{count}} 个请求",
       "connectorRequests_one": "{{count}} 个请求",
@@ -32713,8 +32712,7 @@
       "lastLooked": "上次巡视：{{when}}",
       "lastTidied": "上次整理：{{when}}",
       "toolsFrom": "来自 {{agent}} 的 {{count}} 个",
-      "toolsMore": "另有 {{count}} 个来自 {{agent}}",
-      "onlyYou": "仅你"
+      "toolsMore": "另有 {{count}} 个来自 {{agent}}"
     },
     "waits": {
       "cancel": "取消",
@@ -32851,7 +32849,6 @@
       "schedule": "计划",
       "soulAndMemory": "灵魂与记忆",
       "access": "访问权限",
-      "whoCanAsk": "谁可以提问",
       "name": "Bot 名称",
       "rename": "重命名 {{name}}",
       "agent": "智能体和模型",
@@ -32883,11 +32880,9 @@
         "twiceDaily": "每天两次",
         "mornings": "每天早上"
       },
-      "youAndOthers_other": "你和另外 {{count}} 人",
       "shareAction": "分享",
       "sharingOn": "已开启",
       "memoryFiles_one": "{{count}} 个文件",
-      "youAndOthers_one": "你和另外 {{count}} 人",
       "tidyUpShort": {
         "day": "每天",
         "sevenDays": "每 7 天"
@@ -34631,8 +34626,17 @@
       "allowGroup": "允许本群所有成员提问",
       "allGroupHint": "本群所有成员均可提问，包括后续入群的人。每条消息必须 @机器人，私聊权限单独设置。",
       "connectorDescription": "通过飞书私聊和群聊与机器人对话",
+      "statusConnecting": "连接中",
+      "statusPairing": "等待配对",
+      "statusExpired": "配对已过期",
+      "statusVerificationFailed": "验证失败",
+      "statusReview": "需要检查",
+      "statusRetrying": "正在重试",
+      "statusUploadPermission": "缺少上传权限",
+      "statusCredentialsRequired": "凭据不可读",
+      "statusDisconnectFailed": "断开失败",
+      "statusPaused": "已暂停",
       "howToAsk": "私聊 <code>{{app}}</code>，或在群里 <code>@{{name}}</code> 提问。群聊中每条消息（包括话题内续聊）都必须 @机器人。",
-      "statusNeedsAttention": "需要处理",
       "defaultModelTitle": "新会话默认模型",
       "defaultModelFollowBot": "跟随机器人设置",
       "defaultModelHint": "从飞书新开的会话将使用此模型，与你的主聊天模型相互独立；已有会话保持原模型。",

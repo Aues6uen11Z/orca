@@ -2429,7 +2429,6 @@
       },
       "noGitHubBots": "GitHub’da henüz bot yok",
       "connectorPeopleCount": "{{count}} kişinin erişimi var",
-      "whoCanAsk": "{{bot}} botuna kim soru sorabilir?",
       "addConnector": "Bağlayıcı ekle",
       "connectorRequests": "{{count}} istek",
       "connectorRequests_one": "{{count}} istek",
@@ -32253,8 +32252,6 @@
       "shareAction": "Paylaş",
       "sharing": "Paylaşım",
       "sharingOn": "Açık",
-      "youAndOthers_one": "Siz ve {{count}} kişi daha",
-      "youAndOthers_other": "Siz ve {{count}} kişi daha",
       "pathCopied": "Yol kopyalandı",
       "computerOnHostFoot": "Bağlayıcıları, araçları ve dosyaları {{host}} üzerinde bulunur. {{host}} üzerindeki tüm botların ayarları Ayarlar › Botlar bölümündedir.",
       "computerFoot": "Bağlayıcıları, araçları ve dosyaları bu bilgisayarda bulunur.",
@@ -32267,7 +32264,6 @@
       "schedule": "Zamanlama",
       "soulAndMemory": "Kişilik ve hafıza",
       "access": "Erişim",
-      "whoCanAsk": "Kimler sorabilir",
       "name": "Bot adı",
       "rename": "{{name}} adını değiştir",
       "agent": "Ajan ve model",
@@ -33810,8 +33806,7 @@
       "lastLooked": "son göz atma {{when}}",
       "lastTidied": "son toparlama {{when}}",
       "toolsFrom": "{{agent}} ajanından {{count}}",
-      "toolsMore": "{{agent}} ajanından {{count}} tane daha",
-      "onlyYou": "Yalnızca siz"
+      "toolsMore": "{{agent}} ajanından {{count}} tane daha"
     },
     "page": {
       "serverDownTitle": "{{host}} adresine ulaşılamıyor",

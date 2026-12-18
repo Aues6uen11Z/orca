@@ -216,7 +216,7 @@ function at(
   })
 }
 
-// On Linear in Acme with two people, one asking: Linear's whole list on the Who can ask page.
+// On Linear in Acme with two people.
 const withPeople: Bot = {
   ...builder,
   linear: { workspaceId: 'org-1', workspaceName: 'Acme' },
@@ -259,7 +259,6 @@ export const tidyUp = at('panel', 'tidy-up')
 export const soul = at('panel', 'soul')
 export const memory = at('panel', 'memory')
 export const connectors = at('panel', 'connectors')
-export const whoCanAsk = at('panel', 'who-can-ask')
 export const tools = at('panel', 'tools')
 // The tools it gets from its agent, open: each with its brand's logo where one is known.
 export const toolsInherited = {
@@ -308,13 +307,6 @@ function sharedLink(): void {
 export const sharingShared = at('panel', 'sharing', 380, builder, sharedLink)
 export const rootShared = at('panel', null, 380, builder, sharedLink)
 export const memoryPage = at('page', 'memory', 900)
-export const whoCanAskEmpty = at('panel', 'who-can-ask', 380, {
-  ...builder,
-  slack: null,
-  linear: null,
-  github: null
-})
-export const whoCanAskPeople = at('panel', 'who-can-ask', 380, withPeople, linkedLinear)
 
 // Made from Dara's link: who shared it and when, with its original a click away.
 const fromLink: Bot = {

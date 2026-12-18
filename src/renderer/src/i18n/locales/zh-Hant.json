@@ -2237,7 +2237,6 @@
         "notLoaded": "沒有代理程式載入此技能",
         "count_one": "{{count}} 個技能"
       },
-      "whoCanAsk": "誰可以向 {{bot}} 提問",
       "addConnector": "新增連接器",
       "connectorRequests": "{{count}} 個請求",
       "connectorRequests_other": "{{count}} 個請求",
@@ -31049,8 +31048,7 @@
       "lastLooked": "上次檢視 {{when}}",
       "lastTidied": "上次整理 {{when}}",
       "toolsFrom": "來自 {{agent}} 的 {{count}} 個",
-      "toolsMore": "來自 {{agent}} 的另外 {{count}} 個",
-      "onlyYou": "僅你自己"
+      "toolsMore": "來自 {{agent}} 的另外 {{count}} 個"
     },
     "page": {
       "serverDownTitle": "無法連線至 {{host}}",
@@ -33576,11 +33574,8 @@
         "twiceDaily": "每天兩次",
         "mornings": "每天早上"
       },
-      "youAndOthers_one": "你和另外 {{count}} 人",
-      "youAndOthers_other": "你和另外 {{count}} 人",
       "shareAction": "分享",
       "sharingOn": "開啟",
-      "whoCanAsk": "誰可以提問",
       "name": "機器人名稱",
       "rename": "重新命名 {{name}}",
       "agent": "代理程式與模型",

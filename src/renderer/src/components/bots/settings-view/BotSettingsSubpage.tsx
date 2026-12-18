@@ -16,7 +16,6 @@ import { BotComputerPage } from './BotComputerPage'
 import { BotMemoryTopicFiles } from './BotMemoryTopicFiles'
 import type { BotSettingsPlace } from './bot-settings-place'
 import { BotSharingPage } from './BotSharingPage'
-import { BotWhoCanAskPage } from './BotWhoCanAskPage'
 
 type Update = (updates: BotUpdateParams['updates']) => Promise<Bot | null>
 
@@ -77,8 +76,6 @@ export function BotSettingsSubpage({
       )
     case 'connectors':
       return <BotConnectorsSection bot={bot} />
-    case 'who-can-ask':
-      return <BotWhoCanAskPage bot={bot} />
     case 'tools':
       return <BotToolsSection bot={bot} />
     case 'skills':

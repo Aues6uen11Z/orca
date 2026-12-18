@@ -3599,7 +3599,6 @@
       },
       "noGitHubBots": "Nenhum bot no GitHub ainda",
       "connectorPeopleCount": "{{count}} com acesso",
-      "whoCanAsk": "Quem pode perguntar ao {{bot}}",
       "addConnector": "Adicionar um conector",
       "connectorRequests": "{{count}} solicitações",
       "connectorRequests_one": "{{count}} solicitação",
@@ -33470,9 +33469,6 @@
       "shareAction": "Compartilhar",
       "sharing": "Compartilhamento",
       "sharingOn": "Ativado",
-      "youAndOthers_one": "Você e mais {{count}} pessoa",
-      "youAndOthers_other": "Você e mais {{count}} pessoas",
-      "youAndOthers_many": "Você e mais {{count}} pessoas",
       "pathCopied": "Caminho copiado",
       "computerOnHostFoot": "Os conectores, as ferramentas e os arquivos dele ficam em {{host}}. As configurações de todos os bots de {{host}} estão em Configurações › Bots.",
       "computerFoot": "Os conectores, as ferramentas e os arquivos dele ficam neste computador.",
@@ -33485,7 +33481,6 @@
       "schedule": "Agenda",
       "soulAndMemory": "Alma e memória",
       "access": "Acesso",
-      "whoCanAsk": "Quem pode perguntar",
       "name": "Nome do bot",
       "rename": "Renomear {{name}}",
       "agent": "Agente e modelo",
@@ -34568,8 +34563,7 @@
       "lastLooked": "última olhada {{when}}",
       "lastTidied": "última arrumação {{when}}",
       "toolsFrom": "{{count}} de {{agent}}",
-      "toolsMore": "mais {{count}} de {{agent}}",
-      "onlyYou": "Só você"
+      "toolsMore": "mais {{count}} de {{agent}}"
     },
     "page": {
       "serverDownTitle": "Não é possível acessar {{host}}",

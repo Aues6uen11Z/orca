@@ -1113,7 +1113,6 @@
       },
       "noGitHubBots": "아직 GitHub에 봇 없음",
       "connectorPeopleCount": "접근 가능한 사람 {{count}}명",
-      "whoCanAsk": "{{bot}}에게 요청할 수 있는 사람",
       "addConnector": "커넥터 추가",
       "connectorRequests": "요청 {{count}}개",
       "connectorRequests_other": "요청 {{count}}개",
@@ -31132,8 +31131,7 @@
       "lastLooked": "마지막 둘러보기 {{when}}",
       "lastTidied": "마지막 정리 {{when}}",
       "toolsFrom": "{{agent}}에서 {{count}}개",
-      "toolsMore": "{{agent}}에서 {{count}}개 더",
-      "onlyYou": "나만"
+      "toolsMore": "{{agent}}에서 {{count}}개 더"
     },
     "page": {
       "serverDownTitle": "{{host}}에 연결할 수 없음",
@@ -33672,7 +33670,6 @@
       "schedule": "일정",
       "soulAndMemory": "소울과 메모리",
       "access": "접근",
-      "whoCanAsk": "요청할 수 있는 사람",
       "name": "봇 이름",
       "rename": "{{name}} 이름 바꾸기",
       "agent": "에이전트 및 모델",
@@ -33705,8 +33702,6 @@
         "twiceDaily": "하루 두 번",
         "mornings": "매일 아침"
       },
-      "youAndOthers_one": "나 외 {{count}}명",
-      "youAndOthers_other": "나 외 {{count}}명",
       "shareAction": "공유",
       "sharingOn": "켜짐",
       "project": "프로젝트",
