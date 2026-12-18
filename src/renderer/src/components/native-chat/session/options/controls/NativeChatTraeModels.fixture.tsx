@@ -16,14 +16,12 @@ const choices = [
   {
     value: 'GPT-6.1-Sol',
     label: 'GPT-6.1-Sol',
-    description:
-      'Model load: 52%. Model multiplier: 7.5x. Daily quota: 15% left (85% used); resets 06:00.'
+    description: '7.5x · Model load: 52% · Daily quota: 15% left (85% used); resets 06:00'
   },
   {
     value: 'GPT-6-Astra',
     label: 'GPT-6-Astra',
-    description:
-      'Model load: 352%. Model multiplier: 45.0x. Weekly quota: 70% left (30% used); resets 00:00.'
+    description: '45.0x · Model load: 352% · Weekly quota: 70% left (30% used); resets 00:00'
   },
   { value: 'Seed-Code', label: 'Seed-Code' }
 ]
@@ -147,8 +145,7 @@ const longOptionsSnapshot = (): SessionOptionDescriptor[] => [
         { value: 'high', label: 'High' },
         {
           value: 'quota',
-          label:
-            'Model load: 113%. Model multiplier: 7.5x. Daily quota: 50% left (50% used); resets 06:00.'
+          label: '7.5x · Model load: 113% · Daily quota: 50% left (50% used); resets 06:00'
         }
       ]
     }

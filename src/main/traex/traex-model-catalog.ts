@@ -55,7 +55,7 @@ function quotaDescription(name: 'Daily' | 'Weekly', value: unknown): string | nu
     reset == null
       ? ''
       : `; resets ${new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(reset * 1000))}`
-  return `${name} quota: ${100 - percent}% left (${percent}% used)${resets}.`
+  return `${name} quota: ${100 - percent}% left (${percent}% used)${resets}`
 }
 
 function accountWeeklyQuota(value: unknown): Record<string, unknown> | null {
@@ -87,15 +87,13 @@ export function traexModelOptions(
         ? (quotas.usage ?? metadata.internal_usage)
         : accountWeekly
       const description = [
-        metadata?.load ? `Model load: ${metadata.load.load_percent}%.` : null,
-        metadata?.agent_plan_multiplier
-          ? `Model multiplier: ${metadata.agent_plan_multiplier}.`
-          : null,
+        metadata?.agent_plan_multiplier,
+        metadata?.load ? `Model load: ${metadata.load.load_percent}%` : null,
         quotaDescription('Daily', dailyQuota),
         quotaDescription('Weekly', weeklyQuota)
       ]
         .filter(Boolean)
-        .join(' ')
+        .join(' · ')
       return {
         id: model.id,
         resolvedModel: model.model,

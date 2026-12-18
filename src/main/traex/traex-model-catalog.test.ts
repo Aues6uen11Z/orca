@@ -34,7 +34,7 @@ it('preserves live load and quota values through catalog parsing and the chat op
   })
   expect(catalog.models).toHaveLength(1)
   expect(catalog.models[0].description).toBe(
-    'Model load: 352%. Model multiplier: 7.5x. Daily quota: 15% left (85% used). Weekly quota: 70% left (30% used).'
+    '7.5x · Model load: 352% · Daily quota: 15% left (85% used) · Weekly quota: 70% left (30% used)'
   )
   const seed = { models: [], modelApply: {} }
   const state = applyStructuredAgentSessionOptions(
@@ -52,7 +52,7 @@ it('preserves live load and quota values through catalog parsing and the chat op
     expect.objectContaining({
       value: 'load-model',
       description:
-        'Model load: 352%. Model multiplier: 7.5x. Daily quota: 15% left (85% used). Weekly quota: 70% left (30% used).'
+        '7.5x · Model load: 352% · Daily quota: 15% left (85% used) · Weekly quota: 70% left (30% used)'
     })
   ])
 })
@@ -80,6 +80,6 @@ it('keeps catalog metadata when optional quota endpoints are unavailable', async
     }
   })
   expect(catalog.models[0].description).toBe(
-    'Model load: 0%. Model multiplier: 1.0x. Daily quota: 75% left (25% used). Weekly quota: 30% left (70% used).'
+    '1.0x · Model load: 0% · Daily quota: 75% left (25% used) · Weekly quota: 30% left (70% used)'
   )
 })
