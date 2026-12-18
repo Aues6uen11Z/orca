@@ -16,12 +16,14 @@ const choices = [
   {
     value: 'GPT-6.1-Sol',
     label: 'GPT-6.1-Sol',
-    description: 'Model load: 52%. Daily quota: 15% left (85% used); resets 06:00.'
+    description:
+      'Model load: 52%. Model multiplier: 7.5x. Daily quota: 15% left (85% used); resets 06:00.'
   },
   {
     value: 'GPT-6-Astra',
     label: 'GPT-6-Astra',
-    description: 'Model load: 352%. Weekly quota: 70% left (30% used); resets 00:00.'
+    description:
+      'Model load: 352%. Model multiplier: 45.0x. Weekly quota: 70% left (30% used); resets 00:00.'
   },
   { value: 'Seed-Code', label: 'Seed-Code' }
 ]
@@ -128,6 +130,48 @@ export const medium = defineFixture({
   interact: models.interact
 })
 export const wide = defineFixture({ width: 720, render: models.render, interact: models.interact })
+
+const longOptionsSnapshot = (): SessionOptionDescriptor[] => [
+  ...modelSnapshot('GPT-6.1-Sol'),
+  {
+    id: 'effort',
+    category: 'thought_level',
+    label: 'Reasoning effort',
+    transport: 'agent-session',
+    settable: true,
+    valueSource: 'reported',
+    kind: {
+      type: 'select',
+      currentValue: 'quota',
+      choices: [
+        { value: 'high', label: 'High' },
+        {
+          value: 'quota',
+          label:
+            'Model load: 113%. Model multiplier: 7.5x. Daily quota: 50% left (50% used); resets 06:00.'
+        }
+      ]
+    }
+  }
+]
+
+export const longOptions = defineFixture({
+  width: 520,
+  render: () => (
+    <div className="native-chat-appearance p-4">
+      <NativeChatSessionOptionPickers
+        snapshot={longOptionsSnapshot()}
+        isWorking={false}
+        surface={{
+          getSnapshot: longOptionsSnapshot,
+          subscribe: () => () => {},
+          invokeAction: async () => ({ snapshot: longOptionsSnapshot() }),
+          setOption: async () => ({ snapshot: longOptionsSnapshot() })
+        }}
+      />
+    </div>
+  )
+})
 
 function ContextPicker({
   mode,

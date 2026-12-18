@@ -28,6 +28,7 @@ const modelSchema = lazyZodSchema(() =>
     businessMetadata: z
       .looseObject({
         load: z.looseObject({ load_percent: z.number() }).nullish(),
+        agent_plan_multiplier: z.string().nullish(),
         is_internal_usage_limit: z.boolean().optional(),
         internal_usage: quotaSchema.nullish(),
         internal_daily_quota_key: z.string().nullish(),
@@ -87,6 +88,9 @@ export function traexModelOptions(
         : accountWeekly
       const description = [
         metadata?.load ? `Model load: ${metadata.load.load_percent}%.` : null,
+        metadata?.agent_plan_multiplier
+          ? `Model multiplier: ${metadata.agent_plan_multiplier}.`
+          : null,
         quotaDescription('Daily', dailyQuota),
         quotaDescription('Weekly', weeklyQuota)
       ]

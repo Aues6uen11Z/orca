@@ -64,7 +64,9 @@ export function NativeChatSessionOptionPickerTrigger({
                 </span>
               ) : null}
               <span className="truncate text-chat-foreground">{props.modelLabel}</span>
-              {props.optionsLabel ? <span className="shrink-0">{props.optionsLabel}</span> : null}
+              {props.optionsLabel ? (
+                <span className="min-w-0 flex-1 truncate">{props.optionsLabel}</span>
+              ) : null}
               <ChevronDown className="size-3 shrink-0" />
             </span>
             <SlidersHorizontal data-composer-compact-icon className="hidden size-3.5" />
