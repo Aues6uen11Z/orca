@@ -1030,9 +1030,12 @@ module.exports = {
         to: 'MacOS/orca-provider-exec'
       }
     ],
-    // A personal build serves its owner's Apple Silicon Mac with only the dmg installer.
+    // A personal build serves its owner's Apple Silicon Mac; dmg installs and zip keeps in-app updates working.
     target: isPersonalBuild
-      ? [{ target: 'dmg', arch: ['arm64'] }]
+      ? [
+          { target: 'dmg', arch: ['arm64'] },
+          { target: 'zip', arch: ['arm64'] }
+        ]
       : [
           { target: 'dmg', arch: ['x64', 'arm64'] },
           { target: 'zip', arch: ['x64', 'arm64'] }

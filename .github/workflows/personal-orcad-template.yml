@@ -154,7 +154,11 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: personal-mac-arm64
-          path: dist/orca-macos-arm64.dmg
+          path: |
+            dist/orca-macos-arm64.dmg
+            dist/*-mac.zip
+            dist/*-mac.zip.blockmap
+            dist/latest-mac.yml
           if-no-files-found: error
           retention-days: 30
 
@@ -274,16 +278,12 @@ jobs:
         run: |
           set -euo pipefail
           tag="personal-${GITHUB_SHA:0:12}"
-          for artifact in dist/orca-macos-arm64.dmg dist/orca-windows-setup.exe; do
-            if [ ! -s "$artifact" ]; then
-              echo "::error::Missing or empty release artifact: $artifact"
+          for manifest in latest-mac.yml stable.yml; do
+            if ! grep -Fxq "version: $VERSION" "dist/$manifest"; then
+              echo "::error::$manifest does not describe the shared desktop version $VERSION"
               exit 1
             fi
           done
-          if ! grep -Fxq "version: $VERSION" dist/stable.yml; then
-            echo "::error::stable.yml does not describe the shared desktop version $VERSION"
-            exit 1
-          fi
           cleanup_draft() {
             draft_source="$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft,targetCommitish \
               --jq 'select(.isDraft == true) | .targetCommitish' 2>/dev/null)" || return 0
@@ -293,8 +293,8 @@ jobs:
           }
           trap cleanup_draft ERR
           gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            dist/orca-macos-arm64.dmg dist/orca-windows-setup.exe \
-            dist/orca-windows-setup.exe.blockmap dist/stable.yml \
+            dist/*-mac.zip dist/*-mac.zip.blockmap dist/latest-mac.yml dist/orca-macos-arm64.dmg \
+            dist/orca-windows-setup.exe dist/orca-windows-setup.exe.blockmap dist/stable.yml \
             dist/personal-windows-codesign.cer \
             --title "Orca $VERSION" --draft \
             --notes "Personal build of ${GITHUB_SHA}. The Windows installer is signed with a self-signed certificate: trust personal-windows-codesign.cer once before installing or auto-updating."
