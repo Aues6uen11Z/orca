@@ -153,6 +153,7 @@ const { generateNodeCompileCache } = require('./scripts/generate-node-compile-ca
 
 // Accept both the current SignPath certificate and Azure Artifact Signing so every release is a valid bridge.
 const WINDOWS_RELEASE_PUBLISHER_NAMES = ['SignPath Foundation', 'Lovecast Inc. d/b/a Stably AI']
+const PERSONAL_WINDOWS_PUBLISHER_NAME = 'Orca Personal'
 
 // Dev channels need release bundle ID/signature/notarization so Squirrel.Mac accepts updates and macOS retains app identity.
 const isMacHourly = process.env.ORCA_MAC_HOURLY === '1'
@@ -886,12 +887,14 @@ module.exports = {
     // SignPath signs Windows installers after packaging, so set release publisherName explicitly.
     // Unsigned dev channels omit it or updater signature checks reject dev updates and return to stable.
     // Sign hook signs nothing: it relays transient NSIS uninstaller files to CI SignPath; unset relay env leaves local/dev builds inert.
-    // Personal builds sign every PE with the owner certificate, so they keep the default signtool path and let the cert supply publisherName.
+    // Personal builds sign every PE with the owner certificate and pin its publisher name for the updater.
     signtoolOptions: {
       ...(isPersonalWindowsBuild ? {} : { sign: signWindowsUninstallerViaSignPath }),
-      ...(isUnsignedWindowsBuild || isPersonalWindowsBuild
+      ...(isUnsignedWindowsBuild
         ? {}
-        : { publisherName: WINDOWS_RELEASE_PUBLISHER_NAMES })
+        : isPersonalWindowsBuild
+          ? { publisherName: PERSONAL_WINDOWS_PUBLISHER_NAME }
+          : { publisherName: WINDOWS_RELEASE_PUBLISHER_NAMES })
     },
     ...(isUnsignedWindowsBuild ? { verifyUpdateCodeSignature: false } : {}),
     extraResources: [
@@ -1027,17 +1030,13 @@ module.exports = {
         to: 'MacOS/orca-provider-exec'
       }
     ],
-    // A personal build serves its owner's Apple Silicon Mac; the x64 slice's PTY probe needs Rosetta and times out on CI.
-    target: [
-      {
-        target: 'dmg',
-        arch: process.env.ORCA_PERSONAL_BUILD === '1' ? ['arm64'] : ['x64', 'arm64']
-      },
-      {
-        target: 'zip',
-        arch: process.env.ORCA_PERSONAL_BUILD === '1' ? ['arm64'] : ['x64', 'arm64']
-      }
-    ]
+    // A personal build serves its owner's Apple Silicon Mac with only the dmg installer.
+    target: isPersonalBuild
+      ? [{ target: 'dmg', arch: ['arm64'] }]
+      : [
+          { target: 'dmg', arch: ['x64', 'arm64'] },
+          { target: 'zip', arch: ['x64', 'arm64'] }
+        ]
   },
   // Why: release builds should fail if signing is unavailable instead of
   // silently downgrading to ad-hoc artifacts that look shippable in CI logs.
