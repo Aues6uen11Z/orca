@@ -5,7 +5,8 @@ import {
   FeishuLocalBot,
   FeishuLocalMembers,
   FeishuGeneratedFile,
-  FeishuLocalConnect
+  FeishuLocalConnect,
+  FeishuLocalDefaultModel
 } from '../../../../shared/rpc-contract/bots-feishu-local-params'
 import { defineMethod, type RpcContext } from '../core'
 
@@ -76,6 +77,13 @@ export const BOT_FEISHU_LOCAL_METHODS = [
     share: 'not-shared',
     params: FeishuLocalBot,
     handler: ({ botId }, context) => ownerHost(context).state(botId)
+  }),
+  defineMethod({
+    name: 'bots.feishuLocal.setDefaultModel',
+    permission: 'accounts-admin',
+    share: 'not-shared',
+    params: FeishuLocalDefaultModel,
+    handler: ({ botId, model }, context) => ownerHost(context).setDefaultModel(botId, model)
   }),
   defineMethod({
     name: 'bots.feishuLocal.register',

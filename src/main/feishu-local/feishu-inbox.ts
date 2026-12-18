@@ -32,7 +32,7 @@ export class FeishuInbox {
   constructor(path: string) {
     this.db = new Database(path)
     this.db.exec(`PRAGMA foreign_keys=ON;
-      CREATE TABLE IF NOT EXISTS bindings(account TEXT PRIMARY KEY, scope TEXT NOT NULL,bot TEXT NOT NULL,profile TEXT NOT NULL,app TEXT NOT NULL UNIQUE,owner TEXT,chat TEXT,pairedAt INTEGER,UNIQUE(scope,bot));
+      CREATE TABLE IF NOT EXISTS bindings(account TEXT PRIMARY KEY, scope TEXT NOT NULL,bot TEXT NOT NULL,profile TEXT NOT NULL,app TEXT NOT NULL UNIQUE,owner TEXT,chat TEXT,pairedAt INTEGER,defaultModel TEXT,UNIQUE(scope,bot));
       CREATE TABLE IF NOT EXISTS inbox(account TEXT NOT NULL REFERENCES bindings(account) ON DELETE CASCADE,mid TEXT NOT NULL,event TEXT NOT NULL,body TEXT,first_post INTEGER,review INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(account,mid),UNIQUE(account,event));
       CREATE INDEX IF NOT EXISTS pending_feishu_messages ON inbox(account) WHERE body IS NOT NULL AND review=0;
       CREATE TABLE IF NOT EXISTS reply_files(account TEXT NOT NULL,mid TEXT NOT NULL,name TEXT NOT NULL,bytes BLOB,file_key TEXT,posted INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(account,mid),FOREIGN KEY(account,mid) REFERENCES inbox(account,mid) ON DELETE CASCADE);
@@ -131,6 +131,8 @@ export class FeishuInbox {
   credential = (account: string) => this.accounts.credential(account)
   remove = (...args: Parameters<FeishuBindingStore['remove']>) => this.accounts.remove(...args)
   pair = (...args: Parameters<FeishuBindingStore['pair']>) => this.accounts.pair(...args)
+  setDefaultModel = (...args: Parameters<FeishuBindingStore['setDefaultModel']>) =>
+    this.accounts.setDefaultModel(...args)
   claimCommand(account: string, mid: string, event: string): boolean {
     return Boolean(
       this.db

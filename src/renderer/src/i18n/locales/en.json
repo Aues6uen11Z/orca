@@ -34665,7 +34665,13 @@
       "qrAlt": "Feishu app QR code",
       "scanHint": "Scan with Feishu, then confirm the app. The code expires in {{minutes}} minutes.",
       "openLink": "Open in browser",
-      "manual": "Use credentials from an existing app"
+      "manual": "Use credentials from an existing app",
+      "statusNeedsAttention": "Needs attention",
+      "howToAsk": "Send a direct message to <code>{{app}}</code>, or mention <code>@{{name}}</code> in a group. Every group message, including topic replies, must mention the bot.",
+      "connectorDescription": "Direct messages and group mentions with your Feishu bot",
+      "defaultModelTitle": "Default model for new chats",
+      "defaultModelFollowBot": "Follow the bot’s model",
+      "defaultModelHint": "New conversations opened from Feishu start on this model. It is separate from your chat model; existing conversations keep theirs."
     }
   },
   "plugins": {

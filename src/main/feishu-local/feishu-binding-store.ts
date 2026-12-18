@@ -7,7 +7,9 @@ export class FeishuBindingStore {
   constructor(private readonly db: Database.Database) {}
   bindings(scope: string): Binding[] {
     return this.db
-      .prepare('SELECT account,bot,app,owner,chat,pairedAt FROM bindings WHERE scope=?')
+      .prepare(
+        'SELECT account,bot,app,owner,chat,pairedAt,defaultModel FROM bindings WHERE scope=?'
+      )
       .all(scope)
       .map((row) => binding.parse(row))
   }
@@ -21,7 +23,8 @@ export class FeishuBindingStore {
       app: setup.appId,
       owner: null,
       chat: null,
-      pairedAt: null
+      pairedAt: null,
+      defaultModel: null
     }
     // The NOT NULL profile column predates the SDK-only connector and keeps the app ID.
     this.db
@@ -41,6 +44,13 @@ export class FeishuBindingStore {
     this.db
       .prepare('DELETE FROM bindings WHERE scope=? AND bot=? AND account=?')
       .run(scope, bot, account)
+  }
+  setDefaultModel(scope: string, bot: string, model: string | null): boolean {
+    return Boolean(
+      this.db
+        .prepare('UPDATE bindings SET defaultModel=? WHERE scope=? AND bot=?')
+        .run(model, scope, bot).changes
+    )
   }
   pair(scope: string, b: Binding, m: FeishuMessage): boolean {
     this.db.exec('BEGIN IMMEDIATE')

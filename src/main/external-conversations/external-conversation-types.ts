@@ -20,6 +20,8 @@ export type ConversationOpener = {
   key: ConversationKey
   asker?: ConnectorAsker
   memorySource?: string
+  /** A channel's default model for a conversation this start opens. */
+  model?: string
 }
 
 export type ConversationPane = {
@@ -159,6 +161,8 @@ export type ConnectorStartInput = Pick<
   agent: string
   target: ExternalConversationBot
   prompt: string
+  /** A channel's default model for the chat this start opens; absent keeps the bot's own choice. */
+  model?: string
 }
 
 export type ConversationStart = { conversation: ConversationKey; initial: Delivery }

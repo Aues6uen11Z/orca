@@ -31,6 +31,7 @@ const OPS = [
   'add',
   'remove',
   'pair',
+  'setDefaultModel',
   'claimCommand',
   'accept',
   'next',

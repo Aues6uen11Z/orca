@@ -82,6 +82,7 @@ it('isolates recalled replies across pages and restart, and does not mark failed
     add: async (...args) => inbox.add(...args),
     remove: async (...args) => inbox.remove(...args),
     pair: async (...args) => inbox.pair(...args),
+    setDefaultModel: async (...args) => inbox.setDefaultModel(...args),
     claimCommand: async (...args) => inbox.claimCommand(...args),
     accept: async (...args) => inbox.accept(...args),
     next: async (...args) => inbox.next(...args),

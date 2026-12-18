@@ -25,6 +25,17 @@ export const FeishuLocalConnect = lazyZodSchema(() =>
   })
 )
 
+export const FeishuLocalDefaultModel = lazyZodSchema(() =>
+  FeishuLocalBot.extend({
+    model: z
+      .string()
+      .min(1)
+      .max(200)
+      .refine((value) => !value.includes('\0'))
+      .nullable()
+  })
+)
+
 export const FeishuGeneratedFile = lazyZodSchema(() =>
   z.strictObject({
     sessionId: z.string().min(1),

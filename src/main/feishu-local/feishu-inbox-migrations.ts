@@ -8,13 +8,12 @@ export function migrateFeishuInbox(db: Database.Database): void {
   ) {
     db.exec('ALTER TABLE reply_files ADD COLUMN sha256 TEXT')
   }
-  if (
-    !db
-      .prepare('PRAGMA table_info(bindings)')
-      .all()
-      .some((c) => c.name === 'sealed_secret')
-  ) {
+  const bindingColumns = db.prepare('PRAGMA table_info(bindings)').all()
+  if (!bindingColumns.some((c) => c.name === 'sealed_secret')) {
     db.exec('ALTER TABLE bindings ADD COLUMN sealed_secret TEXT')
+  }
+  if (!bindingColumns.some((c) => c.name === 'defaultModel')) {
+    db.exec('ALTER TABLE bindings ADD COLUMN defaultModel TEXT')
   }
   const columns = db.prepare('PRAGMA table_info(inbox)').all()
   if (!columns.some((c) => c.name === 'reply_done')) {

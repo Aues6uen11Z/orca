@@ -196,7 +196,8 @@ it('opens a legacy profile grant without a secret and reserves each app once', a
         app: 'cli_old',
         owner: 'ou_one',
         chat: 'oc_one',
-        pairedAt: 42
+        pairedAt: 42,
+        defaultModel: null
       }
       expect(store.bindings('scope')).toEqual([oldGrant])
       expect(store.credential(oldGrant.account)).toBeNull()
@@ -212,6 +213,8 @@ it('opens a legacy profile grant without a secret and reserves each app once', a
         store.add('another', 'another', { appId: 'cli_new', sealedSecret: 'x' })
       ).toThrow()
       expect(new Set(store.bindings('scope'))).toEqual(new Set([oldGrant, sdk]))
+      expect(store.setDefaultModel('scope', 'old-bot', 'model-x')).toBe(true)
+      expect(store.bindings('scope').find((b) => b.bot === 'old-bot')?.defaultModel).toBe('model-x')
     } finally {
       store.close()
     }

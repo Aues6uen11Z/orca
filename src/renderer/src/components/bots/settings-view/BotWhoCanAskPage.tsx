@@ -1,6 +1,5 @@
 // Who can ask the bot, every connector at once: each Slack workspace, Linear workspace, Discord server and GitHub org's own whole list.
 import type { Bot, BotDiscordServer, BotLinear } from '../../../../../shared/bot-types'
-import { FeishuWhoCanAsk } from '../feishu/FeishuWhoCanAsk'
 import type { ConnectorGitHubInstallation } from '../../../../../shared/connector-bot-github-contract'
 import { BotNoConnectors } from '../../settings/bots/BotConnectorsSection'
 import { type BotConnectorEntry, useBotConnectorEntries } from '../bot-connector-entries'
@@ -12,10 +11,7 @@ import { useGitHubCard } from '../github/BotGitHubCard'
 import { useLinearCard } from '../linear/BotLinearCard'
 import { useSlackWhoCanAsk } from '../slack/use-slack-who-can-ask'
 
-type PeopleEntry = Extract<
-  BotConnectorEntry,
-  { kind: 'slack' | 'linear' | 'discord' | 'github' | 'feishu-local' }
->
+type PeopleEntry = Extract<BotConnectorEntry, { kind: 'slack' | 'linear' | 'discord' | 'github' }>
 
 function ConnectorPeople({
   bot,
@@ -82,32 +78,19 @@ function GitHubPeople({
   )
 }
 
-function FeishuPeople({
-  bot,
-  entry
-}: {
-  bot: Bot
-  entry: PeopleEntry & { kind: 'feishu-local' }
-}): React.JSX.Element {
-  return <FeishuWhoCanAsk bot={bot} state={entry.state} />
-}
-
 export function BotWhoCanAskPage({ bot }: { bot: Bot }): React.JSX.Element {
-  const all = useBotConnectorEntries(bot)
-  const feishu = all.find((entry) => entry.kind === 'feishu-local')
-  const entries = all.filter(
-    (entry): entry is Exclude<PeopleEntry, { kind: 'feishu-local' }> =>
+  const entries = useBotConnectorEntries(bot).filter(
+    (entry): entry is PeopleEntry =>
       entry.kind === 'slack' ||
       entry.kind === 'linear' ||
       entry.kind === 'discord' ||
       entry.kind === 'github'
   )
-  if (entries.length === 0 && !feishu) {
+  if (entries.length === 0) {
     return <BotNoConnectors bot={bot} />
   }
   return (
     <>
-      {feishu ? <FeishuPeople bot={bot} entry={feishu} /> : null}
       {entries.map((entry) => {
         switch (entry.kind) {
           case 'slack':

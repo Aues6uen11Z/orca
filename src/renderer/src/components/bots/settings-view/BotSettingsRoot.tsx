@@ -70,10 +70,9 @@ function useAccessValues(bot: Bot): { connectors: string; whoCanAsk: string } {
   const requests = useAccessRequests().filter(
     (request) => request.botId === bot.id && request.hostId === bot.hostId
   ).length
-  const people = ACCOUNT_CONNECTORS.filter((connector) => connector.id !== 'google').reduce(
-    (sum, connector) => sum + botMembersFrom(bot.members, connector.id).length,
-    0
-  )
+  const people = ACCOUNT_CONNECTORS.filter(
+    (connector) => connector.id !== 'google' && connector.id !== 'feishu-local'
+  ).reduce((sum, connector) => sum + botMembersFrom(bot.members, connector.id).length, 0)
   return {
     connectors: countValue(state.catalog.filter(state.added).length),
     whoCanAsk: whoCanAskValue(people, requests)

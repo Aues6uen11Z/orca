@@ -8,7 +8,8 @@ export const binding = lazyZodSchema(() =>
     app: z.string(),
     owner: z.string().nullable(),
     chat: z.string().nullable(),
-    pairedAt: z.number().int().nullable()
+    pairedAt: z.number().int().nullable(),
+    defaultModel: z.string().nullable().optional()
   })
 )
 export type Binding = z.infer<typeof binding>

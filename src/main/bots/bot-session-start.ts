@@ -5,6 +5,8 @@ import type { BotRunFields } from './bot-run-message-body'
 
 export type BotSessionStart = {
   sessionId?: string
+  /** A channel's default model for this new conversation, overriding the bot's launch model. */
+  model?: string
   message?: { text: string; clientMessageId: string; run?: BotRunFields }
   /** Background work that cancels instead of installing the host once it is shutting down. */
   refuseDuringShutdown?: true

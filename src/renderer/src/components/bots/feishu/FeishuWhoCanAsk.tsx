@@ -15,6 +15,7 @@ import type { Bot } from '../../../../../shared/bot-types'
 import type { FeishuLocalState, FeishuPlaces } from '../../../../../shared/bots/feishu-local'
 import { FEISHU_ALL_MEMBERS, feishuMembersOf } from '../../../../../shared/bots/feishu-members'
 import { BotWhoCanAskList } from '../BotWhoCanAskList'
+import { BotConnectorSection } from '../bot-connector-people'
 import { useConfirmBotAccess } from '../bot-access-confirm'
 import { botErrorMessage } from '../bot-presentation'
 import { feishuCall } from './feishu-local-client'
@@ -140,14 +141,8 @@ export function FeishuWhoCanAsk({ bot, state }: { bot: Bot; state: FeishuLocalSt
       !member.direct
   )
   return (
-    <section className="flex min-w-0 flex-col gap-3">
-      <h3 className="text-xs font-medium text-muted-foreground">
-        {t('bots.feishu.name', 'Feishu')}
-      </h3>
-      <div className="rounded-md border border-border bg-card p-3">
-        <h4 className="mb-2 text-sm font-medium">
-          {t('bots.feishu.groupPermissions', 'Group permissions')}
-        </h4>
+    <>
+      <BotConnectorSection title={t('bots.feishu.groupPermissions', 'Group permissions')}>
         {!state.ownerId ? (
           <p className="text-xs text-muted-foreground">{direct.notYet}</p>
         ) : failed ? (
@@ -193,13 +188,10 @@ export function FeishuWhoCanAsk({ bot, state }: { bot: Bot; state: FeishuLocalSt
             )}
           </p>
         ) : null}
-      </div>
-      <div className="rounded-md border border-border bg-card p-3">
-        <h4 className="mb-2 text-sm font-medium">
-          {t('bots.feishu.directPermissions', 'Private-chat permissions')}
-        </h4>
+      </BotConnectorSection>
+      <BotConnectorSection title={t('bots.feishu.directPermissions', 'Private-chat permissions')}>
         <BotWhoCanAskList bot={bot} service={direct} />
-      </div>
-    </section>
+      </BotConnectorSection>
+    </>
   )
 }

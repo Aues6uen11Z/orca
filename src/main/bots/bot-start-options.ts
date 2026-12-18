@@ -20,9 +20,14 @@ type LaunchSettings = Parameters<typeof explicitStructuredLaunchSeedOptions>[0]
 export function botStartOptions(
   settings: () => LaunchSettings,
   bot: Pick<Bot, 'agent' | 'launch'>,
-  background: boolean
+  background: boolean,
+  channelModel?: string
 ): Record<string, string> {
   const own = botLaunchSeedOptions(bot.launch)
+  if (channelModel) {
+    // A channel's own default replaces the bot's model; its options only fit the same model.
+    return { ...(own?.model === channelModel ? own : {}), model: channelModel }
+  }
   if (!background || own?.model) {
     return own ?? {}
   }

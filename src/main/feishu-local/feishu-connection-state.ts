@@ -23,6 +23,7 @@ export async function feishuConnectionState(
   return {
     appId: binding.app,
     ownerId: binding.owner ?? undefined,
+    defaultModel: binding.defaultModel ?? null,
     status,
     ...((status === 'pairing' || status === 'verification-failed') && pairing
       ? { pairingText: pairing.text }

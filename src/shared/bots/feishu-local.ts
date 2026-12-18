@@ -23,5 +23,7 @@ export type FeishuLocalState = {
     | 'expired'
   ownerId?: string
   appId?: string
+  /** Default model for new conversations opened from Feishu; null follows the bot's own model. */
+  defaultModel?: string | null
   pairingText?: string
 }

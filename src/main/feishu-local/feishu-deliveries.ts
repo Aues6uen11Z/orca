@@ -152,7 +152,8 @@ export async function deliverFeishuMessages(
             ...message,
             agent: bot.agent,
             target: { kind: 'bot', botId: bot.id },
-            prompt
+            prompt,
+            ...(b.defaultModel ? { model: b.defaultModel } : {})
           })
         ).initial
     if (signal.aborted) {

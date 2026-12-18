@@ -22,7 +22,7 @@ export function botConversations(deps: {
   /** The bot's Chat, created on first use. */
   ensureChat: (botId: string) => Promise<string>
   /** A new native chat in the bot's home, acting for whom it is opened for. */
-  startSession: (bot: Bot, actsFor: BotRequestAsker[]) => Promise<string>
+  startSession: (bot: Bot, actsFor: BotRequestAsker[], model?: string) => Promise<string>
   /** Live provider of an existing session; absent falls back to `bot.agent`. */
   sessionProvider?: (sessionId: string) => string | undefined
   botWork: Pick<BotWorkRecord, 'pullRequests'>
@@ -44,7 +44,7 @@ export function botConversations(deps: {
       const sessionId =
         kind === 'bot-chat'
           ? await deps.ensureChat(botId)
-          : await deps.startSession(bot, connectorOpenerActsFor(opener))
+          : await deps.startSession(bot, connectorOpenerActsFor(opener), opener.model)
       const agent = botSessionAgent(bot.agent, deps.sessionProvider?.(sessionId))
       return { worktreeId: folderWorkspaceKey(bot.folderWorkspaceId), sessionId, agent }
     },
@@ -82,8 +82,12 @@ export function runtimeBotConversations(runtime: OrcaRuntimeService): Conversati
     bots: runtime.bots,
     ensureChat: (botId) => chats.ensure(botId, 'owner'),
     // Stamped as it is made, so whose its work is never waits on its first message being read.
-    startSession: (bot, actsFor) =>
-      startBotSession(runtime, bot, { background: true, actsFor: { actsFor } }),
+    startSession: (bot, actsFor, model) =>
+      startBotSession(runtime, bot, {
+        background: true,
+        actsFor: { actsFor },
+        ...(model ? { model } : {})
+      }),
     sessionProvider: (sessionId) =>
       getStructuredAgentSessionHost()?.deps.store.getConversation(sessionId)?.provider,
     botWork: runtime.botWork,

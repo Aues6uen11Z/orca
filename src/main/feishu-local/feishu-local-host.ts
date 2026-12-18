@@ -1,15 +1,16 @@
-import { sealFeishuCredential, unsealFeishuCredential } from './feishu-credential'
+import { sealFeishuCredential } from './feishu-credential'
 import { feishuReplyAllowed } from './feishu-control-access'
-import { access, open } from 'node:fs/promises'
+import { open } from 'node:fs/promises'
 import { join, relative, sep } from 'node:path'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import type { FeishuLocalState, FeishuSetup } from '../../shared/bots/feishu-local'
 import { dmKey, type Binding } from './feishu-binding'
 import { feishuStore, type FeishuStore } from './feishu-store-ops'
-import { errnoCodeOrUnknown } from '../../shared/errors/errno-code'
 import { FeishuConnection } from './feishu-connection'
 import { FeishuPostRefused } from './feishu-post'
 import { FeishuAppRegistrations, type FeishuAppQr } from './feishu-app-registration'
+import { applyFeishuDefaultModel } from './feishu-default-model'
+import { restoreFeishuBindings } from './feishu-restore'
 
 export class FeishuLocalHost {
   private readonly inbox: FeishuStore
@@ -51,32 +52,15 @@ export class FeishuLocalHost {
       }
     })
   }
-  private async restore(): Promise<void> {
-    try {
-      await access(this.file)
-    } catch (error) {
-      if (errnoCodeOrUnknown(error) === 'ENOENT') {
-        return
-      }
-      throw error
-    }
-    if (this.stopping) {
-      return
-    }
-    for (const b of await this.inbox.bindings(this.scope)) {
-      if (this.stopping) {
-        return
-      }
-      const secret = unsealFeishuCredential(await this.inbox.credential(b.account))
-      if (this.stopping) {
-        return
-      }
-      if (this.runtime.bots.list().some((bot) => bot.id === b.bot)) {
-        this.launch(b, secret, false)
-      } else {
-        await this.inbox.remove(this.scope, b.bot, b.account)
-      }
-    }
+  private restore(): Promise<void> {
+    return restoreFeishuBindings({
+      file: this.file,
+      scope: this.scope,
+      stopping: () => this.stopping,
+      inbox: this.inbox,
+      hasBot: (bot) => this.runtime.bots.list().some((b) => b.id === bot),
+      launch: (b, secret) => this.launch(b, secret, false)
+    })
   }
   private launch(b: Binding, secret: string | null, pair: boolean): void {
     const c = new FeishuConnection(this.runtime, this.inbox, this.scope, b)
@@ -100,6 +84,14 @@ export class FeishuLocalHost {
       throw new Error('Feishu is not connected')
     }
     return connection.people(query, chatId)
+  }
+  async setDefaultModel(bot: string, model: string | null): Promise<FeishuLocalState> {
+    await this.opening
+    if (this.restoreFailed) {
+      throw new Error('Could not read Feishu bindings')
+    }
+    const { runtime, inbox, active, scope } = this
+    return applyFeishuDefaultModel(runtime, inbox, active, scope, bot, model, () => this.state(bot))
   }
   async connect(bot: string, setup: FeishuSetup): Promise<void> {
     const pending = this.connectBot(bot, setup)
@@ -189,9 +181,6 @@ export class FeishuLocalHost {
     const c = this.active.get(botId)
     return Boolean(c && (await this.inbox.laneRoute(c.binding.account, external))?.group)
   }
-  private mayReply(b: Binding, external: string, mid: string): Promise<boolean> {
-    return feishuReplyAllowed(this.inbox, this.runtime.bots.list(), b, external, mid)
-  }
   async stageFile(
     botId: string,
     externalId: string,
@@ -208,7 +197,9 @@ export class FeishuLocalHost {
     ) {
       throw new Error('This Feishu conversation cannot receive files')
     }
-    if (!(await this.mayReply(c.binding, externalId, mid))) {
+    if (
+      !(await feishuReplyAllowed(this.inbox, this.runtime.bots.list(), c.binding, externalId, mid))
+    ) {
       throw new Error('not_this_bots_conversation')
     }
     await this.inbox.stageFile(c.binding.account, mid, name, bytes)
@@ -236,7 +227,9 @@ export class FeishuLocalHost {
     ) {
       throw new Error('not_this_bots_conversation')
     }
-    if (!(await this.mayReply(c.binding, externalId, mid))) {
+    if (
+      !(await feishuReplyAllowed(this.inbox, this.runtime.bots.list(), c.binding, externalId, mid))
+    ) {
       throw new Error('not_this_bots_conversation')
     }
     if (choices?.length) {
@@ -279,11 +272,10 @@ export class FeishuLocalHost {
     return act(c)
   }
   rewatch(): void {
-    if (this.stopping) {
-      return
-    }
-    for (const c of this.active.values()) {
-      c.watch()
+    if (!this.stopping) {
+      for (const c of this.active.values()) {
+        c.watch()
+      }
     }
   }
   async stop(): Promise<void> {

@@ -243,6 +243,7 @@ import {
   FeishuGeneratedFile,
   FeishuLocalBot,
   FeishuLocalConnect,
+  FeishuLocalDefaultModel,
   FeishuLocalMembers
 } from './bots-feishu-local-params'
 import { BotImportDoneCard, BotImportPlanCard, BotImportSources } from './bots-import-params'
@@ -1539,6 +1540,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.feishuLocal.registerCancel': FeishuLocalBot,
   'bots.feishuLocal.registerWait': FeishuLocalBot,
   'bots.feishuLocal.remove': FeishuLocalBot,
+  'bots.feishuLocal.setDefaultModel': FeishuLocalDefaultModel,
   'bots.feishuLocal.stageFile': FeishuGeneratedFile,
   'bots.feishuLocal.state': FeishuLocalBot,
   'bots.github.setDefaultBot': BotGitHubDefaultBot,
