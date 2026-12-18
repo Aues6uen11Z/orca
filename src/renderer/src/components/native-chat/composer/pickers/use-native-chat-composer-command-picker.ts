@@ -12,6 +12,7 @@ import {
 } from './use-native-chat-resume-command'
 import type { NativeChatStructuredComposerTransport } from '../submit/native-chat-structured-composer-transport'
 import { useNativeChatSideChatCommand } from './use-native-chat-side-chat-command'
+import { useNativeChatBotNewCommand } from './use-native-chat-bot-new-command'
 import { useNativeChatMentionNameMatches } from '../../native-chat-composer-room'
 import type { NativeChatComposerRoom } from '../native-chat-composer-types'
 import type { NativeChatPickerItem } from '../../../../../../shared/native-chat/input/composer/native-chat-picker-items'
@@ -125,20 +126,41 @@ export function useNativeChatComposerCommandPicker(
     setNotice
   })
   const side = useNativeChatSideChatCommand({ structuredTransport, picker, editor })
-  // `/btw` and `/resume` never collide, so each draft and pick has at most one owner.
+  const botNew = useNativeChatBotNewCommand({
+    structuredTransport,
+    picker,
+    editor,
+    setNotice
+  })
+  // `/btw`, `/resume` and `/new` never collide, so each draft and pick has at most one owner.
   const { consume: sideConsume, matchesDraft: sideMatches, interceptPick: sideIntercept } = side
   const {
     consume: resumeConsume,
     matchesDraft: resumeMatches,
     interceptPick: resumeIntercept
   } = resume
+  const {
+    consume: botNewConsume,
+    matchesDraft: botNewMatches,
+    interceptPick: botNewIntercept
+  } = botNew
   const orcaCommands = useMemo(
     (): NativeChatResumeCommand => ({
-      matchesDraft: (draft) => sideMatches(draft) || resumeMatches(draft),
-      consume: (draft) => sideConsume(draft) || resumeConsume(draft),
-      interceptPick: (pick) => sideIntercept(resumeIntercept(pick))
+      matchesDraft: (draft) => sideMatches(draft) || resumeMatches(draft) || botNewMatches(draft),
+      consume: (draft) => sideConsume(draft) || resumeConsume(draft) || botNewConsume(draft),
+      interceptPick: (pick) => botNewIntercept(sideIntercept(resumeIntercept(pick)))
     }),
-    [resumeConsume, resumeIntercept, resumeMatches, sideConsume, sideIntercept, sideMatches]
+    [
+      botNewConsume,
+      botNewIntercept,
+      botNewMatches,
+      resumeConsume,
+      resumeIntercept,
+      resumeMatches,
+      sideConsume,
+      sideIntercept,
+      sideMatches
+    ]
   )
   return {
     picker,

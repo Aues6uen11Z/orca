@@ -24198,6 +24198,10 @@
         "replaceDescription": "Resuming “{{title}}” here will stop what {{agent}} is doing in this chat.",
         "replace": "Replace"
       },
+      "botNewCommand": {
+        "description": "Start a new Home Chat",
+        "commandTakesNoText": "Send /new on its own, then write in the new chat."
+      },
       "hostPermission": {
         "checkAgain": "Check again",
         "launchRefused": "Orca did not start a {{value0}} chat",

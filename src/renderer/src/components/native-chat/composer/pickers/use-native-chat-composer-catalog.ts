@@ -9,6 +9,8 @@ import { nativeChatSessionSkills } from '../../../../../../shared/native-chat/in
 import { structuredSessionSlashCommands } from '../../../../../../shared/agent-session/view/structured-agent-session-slash-menu'
 import { withNativeChatResumeCommand } from '@/components/native-chat/composer/pickers/use-native-chat-resume-command'
 import { withNativeChatSideChatRows } from '@/components/native-chat/composer/pickers/use-native-chat-side-chat-command'
+import { withNativeChatBotNewCommand } from '../../../../../../shared/native-chat/input/commands/native-chat-bot-new-command'
+import { translate } from '@/i18n/i18n'
 import type { NativeChatStructuredComposerTransport } from '@/components/native-chat/composer/submit/native-chat-structured-composer-transport'
 
 export type NativeChatComposerCatalog = {
@@ -32,6 +34,7 @@ export function useNativeChatComposerCatalog(
   const threadGoalSupported = structuredTransport?.threadGoal !== undefined
   const mcpPanel = structuredTransport?.mcpPanel !== undefined
   const fork = structuredTransport?.fork !== undefined
+  const newHomeChat = structuredTransport?.newHomeChat !== undefined
   const sideChat = structuredTransport?.sideChat !== undefined
   const btwAnswered = structuredTransport?.btw !== undefined
   const sideChatNotReady = structuredTransport?.sideChat?.notReadyReason ?? null
@@ -50,14 +53,21 @@ export function useNativeChatComposerCatalog(
       accountUsage,
       fork
     )
-    return sideChat || btwAnswered
-      ? withNativeChatSideChatRows(commands, sideChatNotReady, btwAnswered)
+    const withNew = newHomeChat
+      ? withNativeChatBotNewCommand(
+          commands,
+          translate('components.native-chat.botNewCommand.description', 'Start a new Home Chat')
+        )
       : commands
+    return sideChat || btwAnswered
+      ? withNativeChatSideChatRows(withNew, sideChatNotReady, btwAnswered)
+      : withNew
   }, [
     accountUsage,
     agent,
     menuAgent,
     fork,
+    newHomeChat,
     sideChat,
     sideChatNotReady,
     btwAnswered,

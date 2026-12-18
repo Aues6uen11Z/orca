@@ -28,7 +28,11 @@ import type { Bot } from '../../../../shared/bot-types'
 import type { BotChatTreeChat } from '../../../../shared/bots/bot-chat-tree'
 import { openAgentSessionHistoryModal } from '../right-sidebar/ai-vault/panel/agent-session-history-modal'
 import { openBotAutomation } from './bot-automation-open'
-import { openWorkspaceHomeChatRow, resolveWorkspaceAction } from './workspace-agent-target'
+import {
+  openWorkspaceHomeChatRow,
+  newWorkspaceHomeChat,
+  resolveWorkspaceAction
+} from './workspace-agent-target'
 import { isBotGroupMemberSession } from '../../../../shared/bots/bot-group'
 import { folderWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
 
@@ -163,16 +167,41 @@ export async function openBotChatTab(
 
 /** Starts a bot chat on its host from the user's click, then opens it here. A move to another
  *  workspace while the host starts it keeps the window where the user put it. */
+export async function startAndOpenBotChatAsync(
+  bot: BotHome,
+  start: () => Promise<string>
+): Promise<void> {
+  const intent = clickBotOpen()
+  try {
+    const sessionId = await start()
+    await openBotChatTab(bot, sessionId, intent)
+  } finally {
+    intent.stop()
+  }
+}
+
 export function startAndOpenBotChat(
   bot: BotHome,
   start: () => Promise<string>,
   onError: (error: unknown) => void
 ): void {
-  const intent = clickBotOpen()
-  void start()
-    .then((sessionId) => openBotChatTab(bot, sessionId, intent))
-    .catch(onError)
-    .finally(intent.stop)
+  void startAndOpenBotChatAsync(bot, start).catch(onError)
+}
+
+/** Starts a fresh Home Chat in `workspaceId` and opens it as a focused tab. */
+export async function newBotHomeChat(bot: Bot, workspaceId?: string): Promise<void> {
+  const resolved = resolveWorkspaceAction(bot, workspaceId)
+  const start = (): Promise<string> => newWorkspaceHomeChat(resolved.agent, resolved.workspaceId)
+  if (resolved.isOwnWorkspace) {
+    await startAndOpenBotChatAsync(resolved.agent, start)
+    return
+  }
+  const sessionId = await start()
+  await activateAiVaultStructuredSession(
+    { structuredSession: { workspaceId: resolved.workspaceId, sessionId } },
+    undefined,
+    resolved.activationTarget
+  )
 }
 
 /** Opening a chat without a tab reveals it, which marks its thread seen; activating its open tab here
