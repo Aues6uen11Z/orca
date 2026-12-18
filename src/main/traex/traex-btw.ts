@@ -11,6 +11,7 @@ type Flight = {
 /** The thread's side questions: one at a time, each a single answer without tools that never
  *  enters the thread's history, so it may be asked while a turn runs. */
 export class TraexBtw {
+  private starting = false
   private flight: Flight | null = null
   constructor(private readonly session: TraexSession) {}
 
@@ -41,7 +42,7 @@ export class TraexBtw {
   }
 
   async ask(question: string, signal?: AbortSignal): Promise<AgentSessionBtwResult> {
-    if (this.flight) {
+    if (this.starting || this.flight) {
       return { refused: 'A side question is already being answered.' }
     }
     const session = this.session
@@ -49,18 +50,36 @@ export class TraexBtw {
     if (session.ended || !threadId) {
       return { refused: 'Send a message in this chat before asking a side question.' }
     }
-    let turnId: string | undefined
+    let answer: Promise<AgentSessionBtwResult> | undefined
+    this.starting = true
     try {
-      const reply = traexRecord(
-        await session.connection.request('turn/btw', { threadId, question }, { timeoutMs: null })
+      await session.connection.request(
+        'turn/btw',
+        { threadId, question },
+        {
+          timeoutMs: null,
+          onReply: (reply) => {
+            const turnId = traexText(traexRecord(reply).turnId)
+            // Side-question frames may follow the reply in the same stdout chunk.
+            if (turnId) {
+              answer = this.collect(threadId, turnId, signal)
+            }
+          }
+        }
       )
-      turnId = traexText(reply.turnId)
     } catch (error) {
       return { refused: error instanceof Error ? error.message : String(error) }
+    } finally {
+      this.starting = false
     }
-    if (!turnId) {
-      return { refused: 'TRAE CLI did not start the side question.' }
-    }
+    return answer ?? { refused: 'TRAE CLI did not start the side question.' }
+  }
+
+  private collect(
+    threadId: string,
+    turnId: string,
+    signal: AbortSignal | undefined
+  ): Promise<AgentSessionBtwResult> {
     return new Promise<AgentSessionBtwResult>((resolve) => {
       const settle = (result: AgentSessionBtwResult): void => {
         clearTimeout(timer)
@@ -72,7 +91,7 @@ export class TraexBtw {
       }
       const flight: Flight = { turnId, text: '', settle }
       const onAbort = (): void => {
-        void session.connection
+        void this.session.connection
           .request('turn/btw/cancel', { threadId, turnId })
           .catch(() => undefined)
         settle({ refused: 'The side question was cancelled.' })

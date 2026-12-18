@@ -4,6 +4,8 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
 
 permissions:
   actions: read
@@ -17,8 +19,24 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  qualify:
+  regressions:
     if: github.repository != 'stablyai/orca'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/install-node-dependencies
+        with:
+          native-runtime: node
+      - uses: ./.github/actions/install-mobile-dependencies
+      - run: pnpm test:personal:contracts
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm test:personal:fixtures
+
+  qualify:
+    if: github.repository != 'stablyai/orca' && github.event_name != 'pull_request'
     permissions:
       actions: read
       contents: read
@@ -28,7 +46,7 @@ jobs:
       personal_targets_only: true
 
   stamp:
-    needs: qualify
+    needs: [qualify, regressions]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     outputs:
@@ -110,12 +128,12 @@ jobs:
 
       - uses: ./.github/actions/install-mobile-dependencies
 
-      - name: Verify Trae model information
+      - name: Verify Trae chat picker
         env:
           ORCA_BACKGROUND_LAUNCH: '1'
         run: |
           pnpm exec playwright install chromium
-          pnpm exec playwright test --config tests/playwright.fixtures.config.ts
+          pnpm test:personal:fixtures
 
       - uses: actions/download-artifact@v8
         with:
@@ -200,10 +218,10 @@ jobs:
           retry_wait_seconds: 30
           command: pnpm install --frozen-lockfile
       - uses: ./.github/actions/install-mobile-dependencies
-      - name: Verify Trae model information
+      - name: Verify Trae chat picker
         run: |
           pnpm exec playwright install chromium
-          pnpm exec playwright test --config tests/playwright.fixtures.config.ts
+          pnpm test:personal:fixtures
       - uses: actions/download-artifact@v8
         with:
           name: personal-orcad-template

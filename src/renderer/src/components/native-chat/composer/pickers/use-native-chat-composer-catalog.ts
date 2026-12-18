@@ -10,7 +10,7 @@ import { structuredSessionSlashCommands } from '../../../../../../shared/agent-s
 import { withNativeChatResumeCommand } from '@/components/native-chat/composer/pickers/use-native-chat-resume-command'
 import { withNativeChatSideChatRows } from '@/components/native-chat/composer/pickers/use-native-chat-side-chat-command'
 import { withNativeChatBotNewCommand } from '../../../../../../shared/native-chat/input/commands/native-chat-bot-new-command'
-import { translate } from '@/i18n/i18n'
+import { useTranslate } from '@/i18n/use-translate'
 import type { NativeChatStructuredComposerTransport } from '@/components/native-chat/composer/submit/native-chat-structured-composer-transport'
 
 export type NativeChatComposerCatalog = {
@@ -25,6 +25,7 @@ export function useNativeChatComposerCatalog(
   menuAgent: AgentType,
   reported: NativeChatStructuredComposerTransport['sessionCommands']
 ): NativeChatComposerCatalog {
+  const t = useTranslate()
   const structured = Boolean(structuredTransport)
   const conversationCommands = structuredTransport?.conversationCommands
   const compactInstructions = structuredTransport?.compactInstructions
@@ -56,7 +57,7 @@ export function useNativeChatComposerCatalog(
     const withNew = newHomeChat
       ? withNativeChatBotNewCommand(
           commands,
-          translate('components.native-chat.botNewCommand.description', 'Start a new Home Chat')
+          t('components.native-chat.botNewCommand.description', 'Start a new Home Chat')
         )
       : commands
     return sideChat || btwAnswered
@@ -77,7 +78,8 @@ export function useNativeChatComposerCatalog(
     structured,
     interactionModeSupported,
     mcpPanel,
-    threadGoalSupported
+    threadGoalSupported,
+    t
   ])
   const sessionSkills = useMemo(
     () => nativeChatSessionSkills(menuAgent, reported),

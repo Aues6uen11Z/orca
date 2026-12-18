@@ -243,3 +243,24 @@ it('claims commands durably without creating agent work or replaying an older gr
     await rm(dir, { recursive: true, force: true })
   }
 })
+
+it('keeps a Feishu default model scoped to its binding after restart', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'feishu-default-model-'))
+  const path = join(dir, 'inbox.sqlite')
+  let inbox = new FeishuInbox(path)
+  try {
+    inbox.add('primary', 'bot', app)
+    inbox.add('other', 'bot', { ...app, appId: 'cli_other' })
+    inbox.setDefaultModel('primary', 'bot', 'channel-model')
+    inbox.close()
+    inbox = new FeishuInbox(path)
+
+    expect(inbox.bindings('primary')[0]?.defaultModel).toBe('channel-model')
+    expect(inbox.bindings('other')[0]?.defaultModel).toBeNull()
+    inbox.setDefaultModel('primary', 'bot', null)
+    expect(inbox.bindings('primary')[0]?.defaultModel).toBeNull()
+  } finally {
+    inbox.close()
+    await rm(dir, { recursive: true, force: true })
+  }
+})

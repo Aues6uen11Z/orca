@@ -1,4 +1,4 @@
-import { expect, test } from '@stablyai/playwright-test'
+import { expect, test, type Page } from '@stablyai/playwright-test'
 import { execFileSync } from 'node:child_process'
 import { resolve } from 'node:path'
 
@@ -33,6 +33,16 @@ test.beforeAll(() => {
   fixtureUrl = JSON.parse(output).url
 })
 
+async function renderTraePicker(page: Page, variant: string, theme: 'light' | 'dark') {
+  await page.goto(`${fixtureUrl}/fixtures.html?worker=1`)
+  await page.waitForFunction(() => Boolean(window.__orcaComponentFixtureHost))
+  await page.evaluate(
+    ([id, appearance]) => window.__orcaComponentFixtureHost!.render(id, appearance),
+    [`native-chat/session/options/controls/NativeChatTraeModels:${variant}`, theme] as const
+  )
+  await expect(page.locator('html')).toHaveAttribute('data-fixture-state', 'ready')
+}
+
 for (const [width, variant] of [
   [320, 'narrow'],
   [390, 'medium'],
@@ -43,19 +53,7 @@ for (const [width, variant] of [
       page
     }) => {
       await page.setViewportSize({ width, height: 900 })
-      await page.goto(`${fixtureUrl}/fixtures.html?worker=1`)
-      await page.waitForFunction(() => Boolean(window.__orcaComponentFixtureHost))
-      await page.evaluate(
-        ([id, appearance]) => {
-          const host = window.__orcaComponentFixtureHost
-          if (!host) {
-            throw new Error('Component fixture host is unavailable')
-          }
-          return host.render(id, appearance)
-        },
-        [`native-chat/session/options/controls/NativeChatTraeModels:${variant}`, theme] as const
-      )
-      await expect(page.locator('html')).toHaveAttribute('data-fixture-state', 'ready')
+      await renderTraePicker(page, variant, theme)
       const rows = page.locator('[cmdk-item]')
       const first = rows.filter({ hasText: 'GPT-6.1-Sol' })
       const second = rows.filter({ hasText: 'GPT-6-Astra' })
@@ -84,3 +82,22 @@ for (const [width, variant] of [
     })
   }
 }
+
+test('Trae context choices carry through the chat model picker', async ({ page }) => {
+  await page.setViewportSize({ width: 720, height: 900 })
+  await renderTraePicker(page, 'standardContext', 'light')
+  const frame = page.locator('#component-fixture-frame')
+  const context = page.getByRole('radiogroup', { name: 'Context' })
+  const standard = context.getByRole('radio', { name: 'Standard' })
+  const max = context.getByRole('radio', { name: 'Max' })
+  await expect(standard).toBeChecked()
+  await max.click()
+  const maxPill = frame.getByRole('button', { name: /Large model.*Max/ })
+  await expect(maxPill).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(context).toBeHidden()
+  await maxPill.click()
+  await expect(max).toBeChecked()
+  await standard.click()
+  await expect(frame.getByRole('button', { name: /Large model.*Standard/ })).toBeVisible()
+})

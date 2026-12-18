@@ -12,6 +12,7 @@ import { agentJournalTurnBody } from '../../shared/agent-session/lifecycle/recor
 import { dispatchTraexMessage } from './traex-message-dispatch'
 import { TraexSession } from './traex-session'
 import { cancelTraexTurn } from './traex-turn-cancel'
+import { askTraexBtw } from './traex-btw-adapter'
 import { observeTraexModelQueue } from './traex-model-queue'
 import type { AgentSessionTurnActivity } from '../../shared/agent-session/agent-session-wire'
 import type { TraexLaunch } from './traex-launch-resolution'
@@ -497,4 +498,33 @@ it('restores the CLI context mode and keeps picks out of the running turn', asyn
     })
   ).rejects.toThrow('TRAE CLI model changes apply to the next turn')
   expect(session.readOptions().current.contextMode).toBe('standard')
+})
+
+it('answers a side question without replacing or writing into the running turn', async () => {
+  session = createSession()
+  await session.open(new AbortController().signal)
+  await dispatchTraexMessage(session, {
+    sessionId: 'trae-controls',
+    fence: 1,
+    clientMessageId: 'running',
+    body: {
+      kind: 'message',
+      role: 'user',
+      blocks: [{ type: 'text', text: 'context-mode-wait' }]
+    }
+  })
+  await drained()
+  const before = await readTestJournalItems(journal)
+  await expect(
+    askTraexBtw(session, {
+      sessionId: 'trae-controls',
+      question: 'What is the context mode?'
+    })
+  ).resolves.toEqual({ answer: 'Context mode sets the context size.' })
+  await drained()
+  expect(await readTestJournalItems(journal)).toEqual(before)
+  expect(await journal.reads.newestTurn()).toMatchObject({
+    turnId: 'p:thread-trae-contract:turn-1',
+    state: 'running'
+  })
 })

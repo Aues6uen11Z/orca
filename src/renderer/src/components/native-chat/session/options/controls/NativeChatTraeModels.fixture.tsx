@@ -170,6 +170,43 @@ export const longOptions = defineFixture({
   )
 })
 
+const contextEntry = {
+  ...traeEntry,
+  structured: {},
+  catalog: {
+    origin: 'probe',
+    fetchedAt: 1,
+    models: [
+      {
+        id: 'large',
+        label: 'Large model',
+        isDefault: true,
+        defaultEffort: 'high',
+        efforts: [
+          { value: 'low', label: 'Low' },
+          { value: 'medium', label: 'Medium' },
+          { value: 'high', label: 'High' }
+        ],
+        supportsMaxMode: true
+      },
+      {
+        id: 'small',
+        label: 'Standard model',
+        isDefault: false,
+        efforts: [],
+        supportsMaxMode: false
+      },
+      {
+        id: 'single',
+        label: 'Fixed effort model',
+        isDefault: false,
+        efforts: [{ value: 'high', label: 'High' }],
+        supportsMaxMode: false
+      }
+    ]
+  }
+} satisfies AgentPickerEntry
+
 function ContextPicker({
   mode,
   currentEffort = 'high',
@@ -185,34 +222,7 @@ function ContextPicker({
       createStructuredAgentSessionOptionState('trae', seed),
       seed,
       {
-        models: [
-          {
-            id: 'large',
-            label: 'Large model',
-            isDefault: true,
-            defaultEffort: 'high',
-            efforts: [
-              { value: 'low', label: 'Low' },
-              { value: 'medium', label: 'Medium' },
-              { value: 'high', label: 'High' }
-            ],
-            supportsMaxMode: true
-          },
-          {
-            id: 'small',
-            label: 'Standard model',
-            isDefault: false,
-            efforts: [],
-            supportsMaxMode: false
-          },
-          {
-            id: 'single',
-            label: 'Fixed effort model',
-            isDefault: false,
-            efforts: [{ value: 'high', label: 'High' }],
-            supportsMaxMode: false
-          }
-        ],
+        models: contextEntry.catalog.models,
         current: {
           model: initialModel,
           effort: currentEffort,
@@ -226,8 +236,17 @@ function ContextPicker({
   return (
     <div className="native-chat-appearance p-4">
       <NativeChatSessionOptionPickers
+        agent="trae"
         snapshot={snapshot}
         isWorking={false}
+        harnessSwitch={{
+          activeAgent: 'trae',
+          selectedAgent: 'trae',
+          switching: false,
+          pendingSwitch: null,
+          entries: [contextEntry],
+          switchTo: async () => true
+        }}
         surface={{
           getSnapshot: () => snapshot,
           subscribe: () => () => {},

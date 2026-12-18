@@ -1,6 +1,7 @@
 import { createInterface } from 'node:readline'
 import { assertTraexBotLaunch } from './traex-scripted-bot-launch.mjs'
 import { models } from './traex-scripted-model-catalog.mjs'
+import { answerTraexSideQuestion } from './traex-scripted-side-questions.mjs'
 
 const threadId = 'thread-trae-contract'
 let turnId
@@ -112,6 +113,8 @@ createInterface({ input: process.stdin })
     } else if (method === 'thread/backgroundTerminals/stop') {
       backgroundCommand = false
       reply(id, { outcome: 'terminationRequested' })
+    } else if (method === 'turn/btw') {
+      process.stdout.write(answerTraexSideQuestion(id, params, threadId))
     } else if (method === 'turn/start') {
       const selected = models.find((model) => model.model === params.model)
       if (!selected) {

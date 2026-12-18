@@ -1,0 +1,29 @@
+import { spawnSync } from 'node:child_process'
+import { resolvePnpmCliInvocation } from '../tool-invocation/pnpm-cli-invocation.mjs'
+
+const tests = [
+  'src/main/traex',
+  'src/main/doubao',
+  'src/main/feishu-local',
+  'src/main/bots/bot-chat-session.test.ts',
+  'src/main/bots/bot-start-options.test.ts',
+  'src/main/external-conversations/external-conversation-bots.test.ts',
+  'src/main/acp/options/acp-permission-option.test.ts',
+  'src/cli/runtime/agent-session-caller-file.test.ts',
+  'src/main/managed-server/lifecycle/orcad-managed-update-force.test.ts',
+  'src/renderer/src/components/native-chat/conversation/slots/native-chat-running-turn-fold.test.ts',
+  'src/shared/native-chat/input/commands/native-chat-bot-new-command.test.ts',
+  'src/shared/updater/personal-update-feed.test.ts',
+  'config/scripts/orcad-distribution/template/stamp-packaged-orcad-app-version.test.mjs'
+]
+
+const { command, prefixArgs, shell } = resolvePnpmCliInvocation()
+const result = spawnSync(command, [...prefixArgs, 'test', ...tests, '--maxWorkers=2'], {
+  env: { ...process.env, ORCA_BACKGROUND_LAUNCH: '1' },
+  stdio: 'inherit',
+  shell
+})
+if (result.error) {
+  throw result.error
+}
+process.exitCode = result.status ?? 1

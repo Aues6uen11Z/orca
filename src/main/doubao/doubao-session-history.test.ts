@@ -2,7 +2,8 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
-import { parseDoubaoHistoryFile } from '../ai-vault/scanners/doubao/session-scanner-doubao-parser'
+import { parseAgentSessionFile } from '../ai-vault/parsing/session-scanner-agent-parser'
+import { acpLaunchSpecFor } from '../acp/launch/acp-launch-registry'
 import {
   parseDoubaoCloudSessionList,
   selectDoubaoCloudSessions,
@@ -42,11 +43,11 @@ it('preserves cloud IDs and transcript bytes while rejecting non-string or unsaf
       })
     )
     const messages: { role: string; text: string }[] = []
-    const parsed = await parseDoubaoHistoryFile(
+    const parsed = await parseAgentSessionFile(
       {
-        path,
-        mtimeMs: Date.parse(session.updated_at),
-        modifiedAt: session.updated_at
+        agent: 'doubao',
+        codexHome: null,
+        file: { path, mtimeMs: Date.parse(session.updated_at), modifiedAt: session.updated_at }
       },
       'linux',
       { active: true, push: (message) => messages.push({ role: message.role, text: message.text }) }
@@ -61,6 +62,29 @@ it('preserves cloud IDs and transcript bytes while rejecting non-string or unsaf
   } finally {
     await rm(root, { recursive: true, force: true })
   }
+})
+
+it('exposes the Doubao CLI model list to native chat with the model’s effort levels', () => {
+  const discovery = acpLaunchSpecFor('doubao')?.modelDiscovery
+  if (discovery?.kind !== 'command') {
+    throw new Error('Doubao CLI model discovery is missing')
+  }
+  expect(
+    discovery.parse(
+      '{"result":{"type":"model_list","models":[{"id":"seed","name":"Seed","is_default":true,"efforts":["medium","high"],"default_effort":"high"}]}}'
+    )
+  ).toEqual([
+    {
+      id: 'seed',
+      label: 'Seed',
+      isDefault: true,
+      defaultEffort: 'high',
+      efforts: [
+        { value: 'medium', label: 'medium' },
+        { value: 'high', label: 'high' }
+      ]
+    }
+  ])
 })
 
 it('keeps older workspace conversations outside the global recency limit', () => {
