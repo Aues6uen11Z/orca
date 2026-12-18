@@ -43,14 +43,6 @@ Choose **Vim** under [Settings → General → Editor keybindings](/docs/setting
 
 JSON and JSONC files can use their `$schema` or a matching SchemaStore schema for validation, completions, and hover information. Open the problems popover to inspect validation issues.
 
-## TypeScript navigation
-
-In **Settings → Plugins**, enable **TypeScript Navigation** to search your TypeScript project from a desktop editor. Use **Go to References** (`Shift+F12`) to find uses in `.ts` and `.tsx` files. Use **Go to Implementations** (`Cmd+F12` on macOS, `Ctrl+F12` on Windows and Linux) on an interface or abstract member. Double-click a Peek result to open the file at that symbol.
-
-Cmd+Click (Ctrl+Click on Windows and Linux) jumps to the definition. Using it on the definition opens its references.
-
-The language server uses the project's `tsconfig.json` and the current text in open editor buffers. Without a config, TypeScript uses an inferred project. SSH and paired workspaces need a server version that ships the TypeScript language server.
-
 ## Git blame
 
 The Git blame status item shows the author and date for the line at your cursor. In a repository workspace, select it to open the commit. Turn on **Inline git blame** under **Settings → Editor** to show annotations beside your code.

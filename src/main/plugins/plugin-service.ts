@@ -58,7 +58,6 @@ export class PluginService {
   readonly panelBridge: LazyPluginPanelBridge
   private readonly hostCall: PluginServiceHostCall
   private readonly changeListeners = new Set<(event: PluginChangeEvent) => void>()
-  disposeLanguageNavigation?: () => Promise<void>
   private readonly housekeeping = new PluginServiceHousekeeping()
   private runtimeDelegate: PluginRuntimeDelegate | null = null
   private initPromise: Promise<void> | null = null
@@ -212,7 +211,9 @@ export class PluginService {
     this.notifyChanged(false)
   }
 
-  readonly getDiscovered = (): readonly DiscoveredPlugin[] => this.installed.discovered
+  getDiscovered(): readonly DiscoveredPlugin[] {
+    return this.installed.discovered
+  }
 
   recordApprovalAudit(entry: PluginAuditEntry): Promise<void> {
     return this.audit.record(entry)
@@ -246,7 +247,6 @@ export class PluginService {
 
   private isRuntimeApproved(plugin: ValidDiscoveredPlugin, allowRefreshPause = false): boolean {
     return (
-      !this.disposed &&
       (!plugin.isDev || this.options.getDevPluginPaths().includes(plugin.rootDir)) &&
       this.activationState(plugin) === 'approved' &&
       !this.contentPacks.error(plugin.pluginKey) &&
@@ -338,6 +338,6 @@ export class PluginService {
     this.panelBridge.dispose()
     // Why stop workers first: a refresh may be waiting on a worker slot only shutdown releases.
     await Promise.all([this.workerController.dispose(), this.refreshChain.catch(() => undefined)])
-    await Promise.all([this.audit.flush(), this.disposeLanguageNavigation?.()])
+    await this.audit.flush()
   }
 }

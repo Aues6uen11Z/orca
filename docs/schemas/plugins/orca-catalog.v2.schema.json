@@ -575,8 +575,7 @@
             "newFiles",
             "settings",
             "statusBarItems",
-            "mcpServers",
-            "languageServers"
+            "mcpServers"
           ],
           "description": "Contribution point.",
           "x-orca-since": "1.4.245",

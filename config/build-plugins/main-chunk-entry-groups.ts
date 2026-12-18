@@ -119,7 +119,7 @@ export const MAIN_LAZY_DOMAIN_RULES: readonly { chunk: string; pattern: RegExp }
   {
     chunk: `${PACKED_LAZY_CHUNK_PREFIX}plugins`,
     pattern:
-      /\/src\/(?:main|shared)\/(?:plugins|skills|language-navigation|startup\/plugin-startup|ipc\/(?:plugins|skills|skill-delete)|rpc-contract\/(?:plugins|skills)|runtime\/integrations\/skill|runtime\/rpc\/methods\/(?:plugins|skills|language-navigation))\//
+      /\/src\/(?:main|shared)\/(?:plugins|skills|startup\/plugin-startup|ipc\/(?:plugins|skills|skill-delete)|rpc-contract\/(?:plugins|skills)|runtime\/integrations\/skill|runtime\/rpc\/methods\/(?:plugins|skills))\//
   },
   {
     chunk: `${PACKED_LAZY_CHUNK_PREFIX}dictation-words`,

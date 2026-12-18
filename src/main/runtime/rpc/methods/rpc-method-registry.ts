@@ -74,7 +74,6 @@ import { WORKSPACE_CLEANUP_SCAN_METHODS } from './workspaces/workspace-cleanup-s
 import { WORKTREE_ARCHIVE_METHODS } from './workspaces/worktree-archive-methods'
 import { AGENT_CONVERSATION_METHODS } from './agent-conversations/agent-conversation-methods'
 import { NOTIFICATION_METHODS } from './notifications/notifications'
-import { LANGUAGE_NAVIGATION_METHODS } from './language-navigation/language-navigation'
 import { SESSION_TAB_OPEN_FILE_METHOD } from './session-tabs/session-tab-open-file-method'
 import { FILE_METHODS } from './files/files'
 import { GIT_METHODS } from './source-control/git/git'
@@ -188,7 +187,6 @@ const SERVICE_RPC_METHODS = [
   ...GITHUB_METHODS,
   ...NOTIFICATION_METHODS,
   ...FILE_METHODS,
-  ...LANGUAGE_NAVIGATION_METHODS,
   ...GIT_METHODS,
   ...CLIPBOARD_METHODS,
   ...TERMINAL_ORPHAN_METHODS,

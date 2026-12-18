@@ -1,4 +1,5 @@
 import type { PluginCatalogType } from '../../../../../shared/plugins/catalog/plugin-catalog-release'
+import { PLUGIN_LANGUAGE_PACK_MIN_COVERAGE } from '../../../../../shared/plugins/languages/plugin-language-pack-coverage'
 import type { PluginContributionSummaryItem } from '../../../../../shared/plugins/contributions/plugin-contribution-summary'
 import {
   PLUGIN_CONTRIBUTION_POINT_POLICY,
@@ -13,7 +14,6 @@ import { customEditorTakeover } from './plugin-custom-editor-takeover'
 import { fileList } from './plugin-contribution-file-list'
 import {
   fontContributionRows,
-  languageDetail,
   mcpServerContributionRows,
   statusBarContributionRows,
   vmRecipeContributionRows,
@@ -66,7 +66,6 @@ export type PluginContributionSource = {
   statusBarItems: readonly string[]
   /** Each server's name with its URL or the command line that starts it. */
   mcpServers: readonly { name: string; detail: string }[]
-  languageServers?: readonly { id: string; extensions: readonly string[] }[]
 }
 
 export const EMPTY_CONTRIBUTION_SOURCE: PluginContributionSource = {
@@ -117,11 +116,7 @@ export function manifestContributionSource(manifest: PluginManifest): PluginCont
     vmRecipes: contributes.vmRecipes.map((recipe) => nameFromContributionPath(recipe.path)),
     newFiles: contributes.newFiles,
     statusBarItems: statusBarItemTitles(contributes.statusBarItems),
-    mcpServers: contributes.mcpServers.map(pluginMcpServerListing),
-    languageServers: contributes.languageServers.map(({ id, documents }) => ({
-      id,
-      extensions: Object.keys(documents)
-    }))
+    mcpServers: contributes.mcpServers.map(pluginMcpServerListing)
   }
 }
 
@@ -164,11 +159,38 @@ export function summaryContributionSource(
     statusBarItems: of('statusBarItems').map((item) => item.name),
     // Why no detail: install checks a summary's names, not its details, so a catalog's address or
     // command line could differ from what runs.
-    mcpServers: of('mcpServers').map((item) => ({ name: item.name, detail: '' })),
-    languageServers: of('languageServers').map(({ name, detail }) => ({
-      id: name,
-      extensions: detail?.split(', ') ?? []
-    }))
+    mcpServers: of('mcpServers').map((item) => ({ name: item.name, detail: '' }))
+  }
+}
+
+function languageDetail(
+  coverage: number | undefined,
+  t: Translate = translate
+): Pick<PluginContribution, 'detail' | 'tone'> {
+  const label = t(
+    'auto.components.settings.PluginDetailSections.typeLanguagePack',
+    'Interface language'
+  )
+  if (coverage === undefined) {
+    return { detail: label, tone: 'default' }
+  }
+  if (coverage < PLUGIN_LANGUAGE_PACK_MIN_COVERAGE) {
+    return {
+      detail: t(
+        'auto.components.settings.pluginContributions.languageIncomplete',
+        '{{value0}}% translated, too incomplete to use as Orca’s language',
+        { value0: coverage }
+      ),
+      tone: 'warning'
+    }
+  }
+  return {
+    detail: t(
+      'auto.components.settings.pluginContributions.languageCoverage',
+      'Interface language · {{value0}}% translated',
+      { value0: coverage }
+    ),
+    tone: 'default'
   }
 }
 
@@ -276,19 +298,6 @@ export function describePluginContributions(
       kind: 'newFiles',
       title: newFile.title,
       detail: newFile.extension ? `${label} · ${newFile.extension}` : label,
-      tone: 'default'
-    })
-  }
-  for (const { id, extensions } of source.languageServers ?? []) {
-    const label = t(
-      'auto.components.settings.pluginContributions.languageServer',
-      'Language server'
-    )
-    rows.push({
-      key: `languageServers:${id}`,
-      kind: 'languageServers',
-      title: id,
-      detail: [label, extensions.join(', ')].filter(Boolean).join(' · '),
       tone: 'default'
     })
   }

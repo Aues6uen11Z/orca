@@ -165,7 +165,6 @@ export async function registerCoreHandlers(
     if (pluginService || lifecycleOptions.ensurePluginsInitialized) {
       registerLazyPluginHandlers({
         store,
-        runtime,
         getPluginService: resolvePluginService,
         isPluginInitializationInFlight: lifecycleOptions.isPluginInitializationInFlight,
         ensurePluginsInitialized: lifecycleOptions.ensurePluginsInitialized,

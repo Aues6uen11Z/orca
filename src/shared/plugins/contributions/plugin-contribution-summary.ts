@@ -104,13 +104,7 @@ export function pluginContributionSummary(
     ),
     // Each item's text, or its id when it shows only an icon.
     ...named('statusBarItems', c.statusBarItems, (item) => item.text || item.id),
-    ...named('mcpServers', c.mcpServers, (server) => server.name, pluginMcpServerSummaryDetail),
-    ...named(
-      'languageServers',
-      c.languageServers,
-      (server) => server.id,
-      (server) => Object.keys(server.documents).join(', ').slice(0, 160)
-    )
+    ...named('mcpServers', c.mcpServers, (server) => server.name, pluginMcpServerSummaryDetail)
   ].slice(0, PLUGIN_CONTRIBUTION_SUMMARY_LIMIT)
 }
 

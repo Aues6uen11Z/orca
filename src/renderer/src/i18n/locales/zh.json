@@ -15366,7 +15366,6 @@
           "pageGone": "此插件已不再安装或列出"
         },
         "pluginContributions": {
-          "languageServer": "语言服务器",
           "dark": "深色",
           "light": "浅色",
           "languageIncomplete": "已翻译 {{value0}}%，不够完整，无法用作 Orca 的语言",
@@ -26835,12 +26834,6 @@
         "stoppedBySignal": "已因信号 {{signal}} 停止。",
         "timedOut": "已超时。"
       }
-    },
-    "languageNavigation": {
-      "goplsMissing": "请在此工作区的主机上安装 gopls，然后重试代码跳转。",
-      "goMissing": "请在此工作区的主机上安装 Go，然后重试代码跳转。",
-      "pyrightMissing": "请在此工作区的主机上安装 pyright（npm i -g pyright），然后重试代码跳转。",
-      "serverUnavailable": "无法在此工作区的主机上完成代码跳转，请检查语言服务器后重试。"
     }
   },
   "featureTips": {

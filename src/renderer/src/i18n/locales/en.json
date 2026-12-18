@@ -1088,12 +1088,6 @@
         "stoppedBySignal": "Stopped by {{signal}}.",
         "timedOut": "Timed out."
       }
-    },
-    "languageNavigation": {
-      "goplsMissing": "Install gopls on this workspace’s host, then retry code navigation.",
-      "goMissing": "Install Go on this workspace’s host, then retry code navigation.",
-      "pyrightMissing": "Install pyright on this workspace’s host (npm i -g pyright), then retry code navigation.",
-      "serverUnavailable": "Code navigation could not complete on this workspace’s host. Check its language server and retry."
     }
   },
   "githubChecks": {
@@ -16403,7 +16397,6 @@
           "pageGone": "This plugin is no longer installed or listed."
         },
         "pluginContributions": {
-          "languageServer": "Language server",
           "dark": "Dark",
           "light": "Light",
           "languageIncomplete": "{{value0}}% translated, too incomplete to use as Orca’s language",

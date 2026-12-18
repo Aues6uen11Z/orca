@@ -1,9 +1,3 @@
-import {
-  ORCAD_HOST_LANGUAGE_PLUGIN_MANIFESTS,
-  ORCAD_TYPESCRIPT_PLUGIN_COMMON_ARTIFACTS,
-  orcadLanguagePluginTargetArtifacts
-} from './orcad-language-plugin-artifacts.ts'
-
 /** Build, hash and install probe share this manifest; order determines the hash. Keep erasable-only TypeScript:
  * Node build scripts import via type stripping, which rejects enums, namespaces and parameter properties. */
 // Bun-era slots only: kept so a client can still launch one for rollback (design D7.1 R5).
@@ -28,7 +22,7 @@ export const orcadTargetShipsTerminalHost = (target: string): boolean =>
 
 /** Files every install path must mark executable; SFTP and plain copies drop the mode. */
 export const isOrcadExecutableArtifact = (filename: string): boolean =>
-  /(?:^|\/)(?:orcad|rg|spawn-helper|orca-provider-exec|journal-file-lock|orca-terminal-host|orca-sidecar|tsc)$/.test(
+  /(?:^|\/)(?:orcad|rg|spawn-helper|orca-provider-exec|journal-file-lock|orca-terminal-host|orca-sidecar)$/.test(
     filename
   )
 
@@ -314,8 +308,6 @@ export const ORCAD_ARTIFACTS: readonly OrcadArtifact[] = [
   ...ORCAD_NODE_PTY_JS_ARTIFACTS.map((filename) => ({ filename })),
   ...ORCAD_RIPGREP_LICENSE_ARTIFACTS.map((filename) => ({ filename })),
   ...ORCAD_NATIVE_CHAT_VISUALS_ARTIFACTS.map((filename) => ({ filename })),
-  ...ORCAD_TYPESCRIPT_PLUGIN_COMMON_ARTIFACTS.map((filename) => ({ filename })),
-  ...ORCAD_HOST_LANGUAGE_PLUGIN_MANIFESTS.map((filename) => ({ filename })),
   // Missing page suppresses mobileWeb.bundle.v1, leaving paired phones without a page.
   { filename: ORCAD_MOBILE_WEB_MANIFEST }
 ]
@@ -325,7 +317,22 @@ export const ORCAD_VERSION_FILENAME = '.version'
 export const ORCAD_TEMPLATE_MANIFEST_FILENAME = 'orcad-template.json'
 export const ORCAD_TEMPLATE_TARGETS_DIR = 'targets'
 
-export { isSafeOrcadPackagedCommonPath } from './orcad-packaged-common-path.ts'
+const PACKAGED_COMMON_ALLOWED_PREFIXES = [
+  'app.asar.unpacked/out/mobile-web/',
+  'app.asar.unpacked/out/cli/',
+  'node_modules/'
+] as const
+
+/** Validates a Resources/-relative path used by schemaVersion 5 `packagedCommonPaths`. */
+export function isSafeOrcadPackagedCommonPath(value: unknown): value is string {
+  if (typeof value !== 'string' || !value || /[\\\0:]/.test(value)) {
+    return false
+  }
+  return (
+    PACKAGED_COMMON_ALLOWED_PREFIXES.some((prefix) => value.startsWith(prefix)) &&
+    value.split('/').every((s) => s !== '' && !/[. ]$/.test(s))
+  )
+}
 
 /** Written last by the installer; its absence means a torn install. */
 export const ORCAD_INSTALL_COMPLETE_FILENAME = '.install-complete'
@@ -351,7 +358,6 @@ export function orcadArtifactFilenames(
     ...orcadNodePtyNativeArtifacts(target),
     orcadRipgrepArtifact(target),
     ...platformFiles,
-    ...orcadLanguagePluginTargetArtifacts(target),
     ...mobileWebAssets
   ]
 }

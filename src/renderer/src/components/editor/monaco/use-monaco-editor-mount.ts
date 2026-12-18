@@ -2,7 +2,6 @@ import { useCallback, useLayoutEffect, useRef } from 'react'
 import type { OnMount } from '@monaco-editor/react'
 import { useAppStore } from '@/store/index'
 import { registerFileSearchSelectedTextProvider } from '@/lib/files/search/file-search-selection'
-import { registerNavigationView } from '@/lib/editor/monaco/monaco-language-navigation-scope'
 import { syncContentOnMount } from '../model-lifetime/buffer-text/monaco-content-sync'
 import { getModelText } from '../model-lifetime/buffer-text/monaco-model-file-text'
 import { toEditorModelUri } from '../model-lifetime/identity/editor-model-uri'
@@ -83,7 +82,6 @@ export function useMonacoEditorMount(params: MonacoEditorMountParams): OnMount {
       editorRef.current = editorInstance
       setMountedEditor(editorInstance)
       const uninstallE2EProbe = installMonacoE2EProbe(editorInstance, filePath)
-      registerNavigationView(editorInstance, viewStateId, passiveMirror ? null : fileIdRef)
       let autoHeightSub: { dispose: () => void } | null = null
       let autoHeightFrame: number | null = null
       const updateAutoHeight = (): void => {

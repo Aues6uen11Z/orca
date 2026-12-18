@@ -32,7 +32,6 @@ import { smokeProfileStateWorkers } from './profile-state-worker-smoke.mjs'
 import { smokeForeignSqliteReaderWorker } from './foreign-sqlite-reader-worker-smoke.mjs'
 import { smokeSessionScannerService } from './session-scanner-service-smoke.mjs'
 import { materializeWatcherPackage } from './orcad-watcher-package.mjs'
-import { stageBundledLanguagePlugins } from '../../plugin-build/packaging/stage-bundled-language-plugins.mjs'
 import { stageOrcadWindowsProcessTree } from './orcad-windows-process-tree.mjs'
 import { stageOrcadWindowsCliLauncher } from './orcad-windows-cli-launcher.mjs'
 import { stageOrcadWindowsSecurity } from './orcad-windows-security.mjs'
@@ -59,7 +58,6 @@ import {
   orcadNodePtySlotFiles,
   orcadRipgrepArtifact
 } from '../../../../src/shared/remote-runtime/orcad-distribution/orcad-artifacts.ts'
-import { ORCAD_LANGUAGE_PLUGIN_ROOT } from '../../../../src/shared/remote-runtime/orcad-distribution/orcad-language-plugin-artifacts.ts'
 import { computeOrcadFullVersion } from './orcad-artifact-version.mjs'
 import {
   NODE_RUNTIME_ASSETS,
@@ -208,9 +206,6 @@ writeFileSync(
 )
 stagePrebuildSlot(BUILD_TARGET)
 await stageParcelWatcher(BUILD_TARGET)
-await stageBundledLanguagePlugins(join(OUT_DIR, ORCAD_LANGUAGE_PLUGIN_ROOT), {
-  target: BUILD_TARGET
-})
 stageOrcadWindowsProcessTree(ROOT, OUT_DIR, BUILD_TARGET)
 stageOrcadWindowsCliLauncher(ROOT, OUT_DIR, BUILD_TARGET)
 stageOrcadWindowsSecurity(ROOT, OUT_DIR, BUILD_TARGET, undefined, undefined, {

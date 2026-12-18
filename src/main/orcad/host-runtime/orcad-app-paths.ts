@@ -1,6 +1,5 @@
 // Return real Node-host paths or throw: plausible catch-all directories can be forked as executables.
 import { realpathSync } from 'node:fs'
-import { realpath } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import process from 'node:process'
@@ -34,7 +33,8 @@ function resolveAppDataPath(): string {
   return env('XDG_CONFIG_HOME') ?? join(homedir(), '.config')
 }
 
-function resolveOrcadEntryPath(scriptPath: string | undefined): string {
+/** Resolve bundle siblings beside the real entry script; cwd and symlink locations can be unrelated. */
+export function resolveOrcadInstallRoot(scriptPath = process.argv[1]): string {
   const target = isBunCompiledExecutable(scriptPath) ? process.execPath : scriptPath
   if (!target) {
     throw new Error(
@@ -42,24 +42,13 @@ function resolveOrcadEntryPath(scriptPath: string | undefined): string {
         'bundle root to resolve sibling entry points against'
     )
   }
-  return resolve(target)
-}
-
-/** Resolve bundle siblings beside the real entry script; cwd and symlink locations can be unrelated. */
-export function resolveOrcadInstallRoot(scriptPath = process.argv[1]): string {
-  const absolute = resolveOrcadEntryPath(scriptPath)
+  const absolute = resolve(target)
   let script = absolute
   try {
     script = realpathSync(absolute)
   } catch {
     // Missing scripts still establish a directory; sibling lookups diagnose missing resources.
   }
-  return dirname(script)
-}
-
-export async function resolveOrcadInstallRootAsync(scriptPath = process.argv[1]): Promise<string> {
-  const absolute = resolveOrcadEntryPath(scriptPath)
-  const script = await realpath(absolute).catch(() => absolute)
   return dirname(script)
 }
 

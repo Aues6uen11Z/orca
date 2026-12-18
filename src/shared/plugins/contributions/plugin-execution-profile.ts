@@ -69,15 +69,11 @@ export function validatePluginExecutionProfile(
       message: `${manifest.execution} cannot carry contributions that need ${required}`
     })
   }
-  if (
-    manifest.execution === 'trusted-worker' &&
-    manifest.main === undefined &&
-    !manifest.contributes.languageServers?.length
-  ) {
+  if (manifest.execution === 'trusted-worker' && manifest.main === undefined) {
     ctx.addIssue({
       code: 'custom',
       path: ['main'],
-      message: 'trusted-worker requires a Node entry or a language server'
+      message: 'trusted-worker requires a Node entry'
     })
   }
 }

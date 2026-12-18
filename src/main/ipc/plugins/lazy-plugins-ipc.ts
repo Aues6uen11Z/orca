@@ -2,7 +2,6 @@ import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { app, ipcMain } from 'electron'
 import type { Store } from '../../persistence/loading-store/store'
-import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import type { PluginService } from '../../plugins/plugin-service'
 import { isQualifiedPluginKey } from '../../../shared/plugins/frames/plugin-tab-key'
 import { getActiveTeamCapabilities } from '../../orca-profiles/cloud-auth/active-team-capabilities'
@@ -42,11 +41,7 @@ const CORE_PLUGIN_IPC_CHANNELS = [
   'plugins:panelState',
   'plugins:invokeCommand',
   'plugins:getLogs',
-  'plugins:refresh',
-  'plugins:languageServersList',
-  'plugins:languageNavigationQuery',
-  'plugins:languageNavigationCancel',
-  'plugins:languageNavigationRelease'
+  'plugins:refresh'
 ] as const
 
 const EMPTY_AUTO_UPDATE_STATE = { updated: {}, needsReview: {} }
@@ -101,7 +96,6 @@ function hasActiveTeamPluginPolicy(): boolean {
 
 export type LazyPluginHandlersOptions = {
   store: Store
-  runtime?: OrcaRuntimeService
   getPluginService: () => PluginService | null | undefined
   isPluginInitializationInFlight?: () => boolean
   ensurePluginsInitialized?: () => Promise<PluginService | null>
@@ -121,8 +115,7 @@ export function registerLazyPluginHandlers(options: LazyPluginHandlersOptions): 
     isPluginInitializationInFlight,
     ensurePluginsInitialized,
     marketplaceServices,
-    onPluginsInitialized,
-    runtime
+    onPluginsInitialized
   } = options
   let loadedHandlers: Map<string, IpcHandleListener> | null = null
   let loadingPromise: Promise<Map<string, IpcHandleListener>> | null = null
@@ -143,17 +136,11 @@ export function registerLazyPluginHandlers(options: LazyPluginHandlersOptions): 
           }
           const { registerPluginHandlers } = await import('./plugins')
           const handlers = new Map<string, IpcHandleListener>()
-          registerPluginHandlers(
-            store,
-            pluginService,
-            marketplaceServices,
-            {
-              handle: (channel, listener) => {
-                handlers.set(channel, listener)
-              }
-            },
-            runtime
-          )
+          registerPluginHandlers(store, pluginService, marketplaceServices, {
+            handle: (channel, listener) => {
+              handlers.set(channel, listener)
+            }
+          })
           loadedHandlers = handlers
           return handlers
         } catch (error) {

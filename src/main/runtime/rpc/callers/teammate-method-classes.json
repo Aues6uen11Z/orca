@@ -1358,9 +1358,7 @@
     "bots.feishuLocal.registerWait",
     "bots.feishuLocal.remove",
     "bots.feishuLocal.stageFile",
-    "bots.feishuLocal.state",
-    "languageNavigation.query",
-    "languageNavigation.release"
+    "bots.feishuLocal.state"
   ],
   "hostWindow": {
     "refused": ["terminal.reveal"],
