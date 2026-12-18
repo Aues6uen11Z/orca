@@ -1,12 +1,12 @@
 # Personal Distribution
 
-`fork/personal` is a self-managed Orca distribution. `origin/main` remains an upstream mirror, and feature branches remain suitable for focused pull requests.
+`main` is a self-managed Orca distribution. `upstream/main` remains the upstream branch, and feature branches remain suitable for focused pull requests.
 
 ## Sync upstream
 
 ```bash
 git fetch upstream main
-git switch fork/personal
+git switch main
 git merge --no-ff upstream/main
 pnpm install:release
 pnpm -C mobile install --frozen-lockfile
@@ -28,12 +28,12 @@ In **Bots → Connectors → Feishu**, click **Create Feishu app** and scan the 
 
 ## Build the remote runtime template
 
-Pushing a verified `fork/personal` commit runs `personal-orcad-template.yml`. It reuses Orca's qualified template workflow with the personal target profile: Mac ARM (`darwin-arm64`) and Linux x64 (`linux-x64-glibc`). Mac ARM persistence and the Linux x64 glibc-floor lane qualify the exact shipped slots; Windows, Mac Intel, Linux ARM, musl and glibc 2.17 lanes are skipped. Template assembly and packaged-file verification require exactly these two targets. The cache key separates personal and full-platform templates. The upstream workflow's default profile keeps every platform.
+Pushing a verified `main` commit runs `personal-orcad-template.yml`. It reuses Orca's qualified template workflow with the personal target profile: Mac ARM (`darwin-arm64`) and Linux x64 (`linux-x64-glibc`). Mac ARM persistence and the Linux x64 glibc-floor lane qualify the exact shipped slots; Windows, Mac Intel, Linux ARM, musl and glibc 2.17 lanes are skipped. Template assembly and packaged-file verification require exactly these two targets. The cache key separates personal and full-platform templates. The upstream workflow's default profile keeps every platform.
 
 Download the artifact from the successful run for the exact commit:
 
 ```bash
-gh run list --repo Aues6uen11Z/orca --workflow personal-orcad-template.yml --branch fork/personal --limit 5
+gh run list --repo Aues6uen11Z/orca --workflow personal-orcad-template.yml --branch main --limit 5
 gh run download RUN_ID --repo Aues6uen11Z/orca --name personal-orcad-template --dir out/orcad-template
 ```
 

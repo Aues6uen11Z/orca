@@ -3,7 +3,7 @@ name: Personal orcad template
 on:
   workflow_dispatch:
   push:
-    branches: [fork/personal]
+    branches: [main]
 
 permissions:
   actions: read
