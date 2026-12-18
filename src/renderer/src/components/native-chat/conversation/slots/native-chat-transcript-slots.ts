@@ -40,7 +40,7 @@ import {
   nativeChatAgentRowWords
 } from '../../messages/rows/native-chat-message-row-words'
 
-import type { NativeChatTranscriptSlotsInput } from './native-chat-transcript-input'
+import { foldTurnKeys, type NativeChatTranscriptSlotsInput } from './native-chat-transcript-input'
 import {
   nativeChatSlotOffersFork,
   type NativeChatSideChatForkPoint
@@ -186,9 +186,9 @@ export function buildNativeChatTranscript(
   const foldRows = messages.map((message, index) =>
     nativeChatTurnFoldRow(message, turnKeys[index], receipts.get(message.id), input.botAnswers)
   )
-  const { foldedRows, foldableTurnKeys } = nativeChatTurnFold({
+  const { foldedRows, foldableTurnKeys, turnFoldKeys } = nativeChatTurnFold({
     rows: foldRows,
-    settledTurnKeys,
+    settledTurnKeys: foldTurnKeys(settledTurnKeys, liveTurnKey, turnStatuses, input),
     expandedTurnKeys
   })
   const bars = nativeChatTurnBarRows(messages, turnKeys)
@@ -330,7 +330,7 @@ export function buildNativeChatTranscript(
   // A settled turn the reader has not opened shows only what it keeps (subagent and task rows) above its answer.
   markNativeChatTurnContinuations(
     drawn,
-    (turnKey) => !settledTurnKeys.has(turnKey) || expandedTurnKeys.has(turnKey),
+    (turnKey) => !turnFoldKeys.has(turnKey) || expandedTurnKeys.has(turnKey),
     typography
   )
   if (input.inSubagentSheet !== true) {

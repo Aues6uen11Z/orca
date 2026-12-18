@@ -53,6 +53,7 @@ export function NativeChatWorkingStatus({
   verdict,
   expanded = false,
   onToggleExpanded,
+  foldableActive = false,
   actions,
   joinsBelow = false
 }: {
@@ -63,6 +64,8 @@ export function NativeChatWorkingStatus({
   verdict?: AgentTurnOutcome
   expanded?: boolean
   onToggleExpanded?: () => void
+  /** A running turn's line can disclose its folded process rows too. */
+  foldableActive?: boolean
   /** Controls at the line's end. */
   actions?: ReactNode
   /** A work or compaction row sits right below, so the line draws it the small gap under it
@@ -100,16 +103,16 @@ export function NativeChatWorkingStatus({
     'flex min-h-6 items-center gap-1 text-sm text-chat-foreground-faint tabular-nums',
     !actions && joinsBelow && '-mb-2'
   )
-  const caret =
-    workedSeconds != null && onToggleExpanded ? (
-      <ChevronRight
-        className={cn(
-          'size-3.5 transition-transform motion-reduce:transition-none',
-          expanded && 'rotate-90'
-        )}
-        aria-hidden="true"
-      />
-    ) : null
+  const canToggle = onToggleExpanded !== undefined && (workedSeconds != null || foldableActive)
+  const caret = canToggle ? (
+    <ChevronRight
+      className={cn(
+        'size-3.5 transition-transform motion-reduce:transition-none',
+        expanded && 'rotate-90'
+      )}
+      aria-hidden="true"
+    />
+  ) : null
   const active = workedSeconds == null && !pendingLabel
   const content = (
     <>
@@ -120,43 +123,39 @@ export function NativeChatWorkingStatus({
     </>
   )
   // Built inline, not in a nested function, so the React Compiler memoizes this component.
-  const line =
-    workedSeconds != null && onToggleExpanded ? (
-      <button
-        type="button"
-        data-native-chat-turn-status="settled"
-        className={cn(
-          className,
-          'w-full text-left hover:text-chat-foreground-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring'
-        )}
-        aria-label={bot ? `${bot.name}, ${label}, ${detailsLabel}` : detailsLabel}
-        aria-expanded={expanded}
-        onClick={onToggleExpanded}
-      >
-        {content}
-      </button>
-    ) : (
-      <div
-        className={className}
-        data-native-chat-turn-status={active ? 'active' : 'settled'}
-        // Once settled, screen readers read the visible "Worked for…" text instead.
-        aria-label={
-          active
-            ? [
-                bot?.name,
-                t(
-                  'components.native-chat.status.responding',
-                  NATIVE_CHAT_TURN_STATUS_COPY.responding
-                )
-              ]
-                .filter(Boolean)
-                .join(', ')
-            : undefined
-        }
-      >
-        {content}
-      </div>
-    )
+  const line = canToggle ? (
+    <button
+      type="button"
+      data-native-chat-turn-status={active ? 'active' : 'settled'}
+      className={cn(
+        className,
+        'w-full text-left hover:text-chat-foreground-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring'
+      )}
+      aria-label={bot ? `${bot.name}, ${label}, ${detailsLabel}` : detailsLabel}
+      aria-expanded={expanded}
+      onClick={onToggleExpanded}
+    >
+      {content}
+    </button>
+  ) : (
+    <div
+      className={className}
+      data-native-chat-turn-status={active ? 'active' : 'settled'}
+      // Once settled, screen readers read the visible "Worked for…" text instead.
+      aria-label={
+        active
+          ? [
+              bot?.name,
+              t('components.native-chat.status.responding', NATIVE_CHAT_TURN_STATUS_COPY.responding)
+            ]
+              .filter(Boolean)
+              .join(', ')
+          : undefined
+      }
+    >
+      {content}
+    </div>
+  )
   return actions ? (
     <div className={cn('flex min-h-6 items-center gap-2', joinsBelow && '-mb-2')}>
       <div className="min-w-0 flex-1">{line}</div>

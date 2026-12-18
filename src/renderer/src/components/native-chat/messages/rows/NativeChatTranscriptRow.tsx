@@ -156,6 +156,7 @@ export const NativeChatTranscriptRow = memo(function NativeChatTranscriptRow({
       onToggleExpanded={
         slot.turnFolds && turnKey ? () => context.onToggleExpandedTurn(turnKey) : undefined
       }
+      foldableActive={slot.turnFolds}
     />
   ) : null
   const statusRow =

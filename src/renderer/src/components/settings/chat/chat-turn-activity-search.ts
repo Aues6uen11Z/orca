@@ -13,6 +13,35 @@ export const getChatTurnActivityTitle = (t: Translate = translate): string =>
 export const getChatTurnActivityEntriesByKey = createLocalizedCatalog(
   () =>
     ({
+      foldTurnProcess: {
+        targetSectionId: 'chat-fold-turn-process',
+        title: translate(
+          'components.settings.nativeChat.foldTurnProcessTitle',
+          'Collapse running turn process'
+        ),
+        description: translate(
+          'components.settings.nativeChat.foldTurnProcessCopy',
+          'While a turn is running, show only its status line. Click the status line to expand reasoning and commands. Completed turns stay folded.'
+        ),
+        keywords: [
+          ...translateSearchKeyword(
+            'components.settings.nativeChat.foldTurnProcessSearchFold',
+            'collapse'
+          ),
+          ...translateSearchKeyword(
+            'components.settings.nativeChat.foldTurnProcessSearchProcess',
+            'process'
+          ),
+          ...translateSearchKeyword(
+            'components.settings.nativeChat.foldTurnProcessSearchReasoning',
+            'reasoning'
+          ),
+          ...translateSearchKeyword(
+            'components.settings.nativeChat.foldTurnProcessSearchCommands',
+            'commands'
+          )
+        ]
+      },
       turnDiffs: {
         targetSectionId: NATIVE_CHAT_TURN_DIFF_SETTING_SECTION_ID,
         title: translate('components.settings.nativeChat.turnDiffsTitle', 'Turn diffs'),

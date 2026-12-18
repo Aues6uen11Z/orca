@@ -35,6 +35,8 @@ export type NativeChatGlobalSettings = {
   nativeChatScrollToLatestOnSend?: boolean
   /** The changed-files card under each turn that edited files. Absent means on. */
   nativeChatTurnDiffSummary?: boolean
+  /** Running turns show only their status line until expanded; completed turns stay folded. Absent means on. */
+  nativeChatFoldTurnProcess?: boolean
   /** Lines saying how CI went on a pull request the chat opened or pushed to. Absent means on. */
   nativeChatCiResultLines?: boolean
   /** A "New" line above what arrived while the reader was away. Absent follows the default below. */
@@ -71,6 +73,13 @@ export function nativeChatShowsTurnDiffSummary(
   settings: { readonly nativeChatTurnDiffSummary?: unknown } | null | undefined
 ): boolean {
   return settings?.nativeChatTurnDiffSummary !== false
+}
+
+/** Only explicit OFF keeps running turn process rows expanded. */
+export function nativeChatFoldsTurnProcess(
+  settings: { readonly nativeChatFoldTurnProcess?: unknown } | null | undefined
+): boolean {
+  return settings?.nativeChatFoldTurnProcess !== false
 }
 
 /** Only explicit OFF hides CI result lines; the host keeps recording them either way. */

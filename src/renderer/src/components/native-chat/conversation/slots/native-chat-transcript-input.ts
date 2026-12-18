@@ -10,6 +10,20 @@ import type { NativeChatSubagentHead } from '../../subagents/native-chat-subagen
 import type { OrchestrationSessionWorker } from '../../../../../../shared/orchestration-session-workers'
 import type { NativeChatMarkdownImageSources } from '../../../../../../shared/native-chat/transcript/images/native-chat-generated-image-answers'
 
+/** Add the running turn to the foldable keys when the reader wants live process rows folded. */
+export function foldTurnKeys(
+  settledTurnKeys: ReadonlySet<string>,
+  liveTurnKey: string | undefined,
+  turnStatuses: { readonly active: NativeChatTurnStatus | null },
+  input: { readonly foldRunningTurnProcess?: boolean }
+): ReadonlySet<string> {
+  return input.foldRunningTurnProcess === true &&
+    liveTurnKey !== undefined &&
+    turnStatuses.active != null
+    ? new Set([...settledTurnKeys, liveTurnKey])
+    : settledTurnKeys
+}
+
 export type NativeChatTranscriptSlotsInput = {
   imageSources?: NativeChatMarkdownImageSources
   messages: readonly NativeChatMessage[]
@@ -27,6 +41,8 @@ export type NativeChatTranscriptSlotsInput = {
   openedPullRequests?: ReadonlyMap<string, readonly NativeChatOpenedPullRequest[]>
   /** Turns the reader opened. Everything else with a duration stays folded. */
   expandedTurnKeys: ReadonlySet<string>
+  /** Fold running turn process rows behind the status line until the reader opens it. */
+  foldRunningTurnProcess?: boolean
   isWorking: boolean
   /** Session-level lifecycle, which outlives a transcript that never said "done". */
   lifecycleWorking: boolean

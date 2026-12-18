@@ -1,5 +1,6 @@
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import {
+  nativeChatFoldsTurnProcess,
   nativeChatShowsCiResultLines,
   nativeChatShowsTurnDiffSummary
 } from '../../../../../shared/native-chat/settings/native-chat-appearance-settings'
@@ -30,11 +31,26 @@ export function ChatTurnActivitySetting({
   if (!forceVisible && !matchesSettingsSearch(query, Object.values(entries))) {
     return null
   }
+  const foldTurnProcess = nativeChatFoldsTurnProcess(settings)
   const turnDiffsShown = nativeChatShowsTurnDiffSummary(settings)
   const openedPullRequestsShown = settings.nativeChatOpenedPullRequests !== false
   const ciResultLinesShown = nativeChatShowsCiResultLines(settings)
   return (
     <SettingsGroup id="chat-turn-activity" title={getChatTurnActivityTitle(t)}>
+      <SearchableSetting
+        {...entries.foldTurnProcess}
+        id={entries.foldTurnProcess.targetSectionId}
+        forceVisible={forceVisible}
+        className="max-w-none"
+      >
+        <SettingsSwitchRow
+          label={entries.foldTurnProcess.title}
+          description={entries.foldTurnProcess.description}
+          checked={foldTurnProcess}
+          ariaLabel={entries.foldTurnProcess.title}
+          onChange={() => updateSettings({ nativeChatFoldTurnProcess: !foldTurnProcess })}
+        />
+      </SearchableSetting>
       <SearchableSetting
         {...entries.turnDiffs}
         id={entries.turnDiffs.targetSectionId}

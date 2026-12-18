@@ -16,6 +16,8 @@ import type { NativeChatTranscriptSlotsInput } from './native-chat-transcript-in
 import { createNativeChatStreamedTranscript } from './native-chat-transcript-streamed-slots'
 import type { NativeChatMessage } from '../../../../../../shared/native-chat/native-chat-types'
 import { useNativeChatWorkers } from '../../native-chat-workers-context'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { nativeChatFoldsTurnProcess } from '../../../../../../shared/native-chat/settings/native-chat-appearance-settings'
 import { useBotRequestFoldedMail } from '../../bot-request-folded-mail'
 import { NativeChatToolRunWindowContext } from '../../tools/runs/native-chat-tool-run-window-context'
 import {
@@ -137,6 +139,7 @@ export function useNativeChatTranscriptSlots({
     ]
   )
   const workers = useNativeChatWorkers()
+  const foldRunningTurnProcess = useAppStoreKey('settings', nativeChatFoldsTurnProcess)
   const botChat = useNativeChatInBotChat()
   const botAnswers = useContext(NativeChatBotAnswerContext) || botChat
   const { findActive } = useContext(NativeChatToolRunWindowContext)
@@ -240,6 +243,7 @@ export function useNativeChatTranscriptSlots({
       turnDiffs,
       openedPullRequests,
       expandedTurnKeys,
+      foldRunningTurnProcess,
       isWorking,
       lifecycleWorking,
       subagentHeads,
@@ -266,6 +270,7 @@ export function useNativeChatTranscriptSlots({
       usageLimitNoticeDraws,
       workers,
       expandedTurnKeys,
+      foldRunningTurnProcess,
       imageSources,
       forkOffer,
       isWorking,

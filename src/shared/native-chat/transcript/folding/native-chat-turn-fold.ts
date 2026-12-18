@@ -183,11 +183,14 @@ export type NativeChatTurnFold = {
   foldedRows: ReadonlySet<number>
   /** Offer disclosure only for turns that actually hide rows. */
   foldableTurnKeys: ReadonlySet<string>
+  /** Keys the fold treated as foldable, including a running turn when enabled. */
+  turnFoldKeys: ReadonlySet<string>
 }
 
 export const NATIVE_CHAT_EMPTY_TURN_FOLD: NativeChatTurnFold = {
   foldedRows: new Set(),
-  foldableTurnKeys: new Set()
+  foldableTurnKeys: new Set(),
+  turnFoldKeys: new Set()
 }
 
 function reportBeforeMarker(
@@ -291,7 +294,7 @@ export function nativeChatTurnAnswerRows(
   return answers
 }
 
-/** Fold settled, unexpanded turns when they gain a duration/status row. Running turns stay open; newly settled turns start collapsed without separate disclosure cleanup. */
+/** Fold unexpanded turns in the caller's key set behind their status row; running turns are folded only when the caller includes them. Newly settled turns start collapsed without separate disclosure cleanup. */
 export function nativeChatTurnFold({
   rows,
   settledTurnKeys,
@@ -332,5 +335,5 @@ export function nativeChatTurnFold({
       foldedRows.add(index)
     }
   }
-  return { foldedRows, foldableTurnKeys }
+  return { foldedRows, foldableTurnKeys, turnFoldKeys: settledTurnKeys }
 }
