@@ -6,7 +6,9 @@ import {
   type DesktopSecretsStatus,
   type DesktopSecretsUnsealResult
 } from '../../shared/backend/desktop-secrets-contract'
+import { getSecretStore, hasSecretStore } from '../../shared/secure-storage/secret-store'
 import { assessSecretProtection, type SecretProtectionAssessment } from './electron-secret-store'
+import { PersonalFileSecretStore } from './personal-file-secret-store'
 import { guardedSafeStorage, SafeStorageWithheldError } from './safe-storage-availability'
 
 export type DesktopSecretsHostDeps = {
@@ -53,16 +55,36 @@ function isUnavailableError(error: unknown): error is Error {
   )
 }
 
+function activePersonalFileStore(): PersonalFileSecretStore | null {
+  if (!hasSecretStore()) {
+    return null
+  }
+  const store = getSecretStore()
+  return store instanceof PersonalFileSecretStore ? store : null
+}
+
 /** Main-process secrets host served only over the private backend control port; fails closed and never rewrites ciphertext. */
 export function createDesktopSecretsHost(
   deps: DesktopSecretsHostDeps = DEFAULT_DEPS
 ): DesktopSecretsHost {
   return {
     async status(): Promise<DesktopSecretsStatus> {
-      const encryptionAvailable = await deps.isAsyncEncryptionAvailable()
-      const assessment = deps.assessSecretProtection()
-      const electronSyncAvailable = assessment.level !== 'unavailable'
-      const mockKeychain = deps.isMockKeychain()
+      const personal = activePersonalFileStore()
+      const personalSealing = personal?.describeSealing()
+      const personalAvailable = personalSealing !== undefined && personalSealing.kind !== 'none'
+      const encryptionAvailable = personal
+        ? personalAvailable
+        : await deps.isAsyncEncryptionAvailable()
+      const assessment = personal
+        ? {
+            level: personalAvailable ? ('os' as const) : ('unavailable' as const),
+            gap: personal.describeProtectionGap()
+          }
+        : deps.assessSecretProtection()
+      const electronSyncAvailable = personal
+        ? personalAvailable
+        : assessment.level !== 'unavailable'
+      const mockKeychain = personal ? personal.mockKeychain() : deps.isMockKeychain()
       if (!encryptionAvailable) {
         const gap =
           assessment.gap ?? 'The OS keychain is unavailable, so secrets are stored unencrypted.'
@@ -70,7 +92,7 @@ export function createDesktopSecretsHost(
           encryptionAvailable: false,
           electronSyncAvailable,
           protectionGap: gap,
-          sealing: { kind: 'none', reason: gap },
+          sealing: personal?.describeSealing() ?? { kind: 'none', reason: gap },
           mockKeychain
         }
       }
@@ -79,7 +101,9 @@ export function createDesktopSecretsHost(
         encryptionAvailable: true,
         electronSyncAvailable,
         protectionGap: gap,
-        sealing: gap === null ? { kind: 'os-keychain' } : { kind: 'none', reason: gap },
+        sealing:
+          personal?.describeSealing() ??
+          (gap === null ? { kind: 'os-keychain' } : { kind: 'none', reason: gap }),
         mockKeychain
       }
     },
@@ -87,17 +111,24 @@ export function createDesktopSecretsHost(
     async seal(params: unknown): Promise<DesktopSecretsSealResult> {
       const { plaintext, format } = DesktopSecretsSealParamsSchema.parse(params)
       const electronSync = format === 'electron-sync'
+      const personal = activePersonalFileStore()
       if (
-        !(electronSync
-          ? guardedSafeStorage.isEncryptionAvailable()
-          : await deps.isAsyncEncryptionAvailable())
+        !(personal
+          ? personal.isEncryptionAvailable(format)
+          : electronSync
+            ? guardedSafeStorage.isEncryptionAvailable()
+            : await deps.isAsyncEncryptionAvailable())
       ) {
         throw new Error('secrets_unavailable: encryption is unavailable')
       }
       try {
-        const sealed = electronSync
-          ? guardedSafeStorage.encryptString(plaintext)
-          : await deps.encryptStringAsync(plaintext)
+        const sealed = personal
+          ? electronSync
+            ? personal.encryptString(plaintext)
+            : await personal.encryptStringAsync(plaintext)
+          : electronSync
+            ? guardedSafeStorage.encryptString(plaintext)
+            : await deps.encryptStringAsync(plaintext)
         if (sealed.length === 0) {
           throw new Error('secrets_seal_failed')
         }
@@ -113,15 +144,26 @@ export function createDesktopSecretsHost(
     async unseal(params: unknown): Promise<DesktopSecretsUnsealResult> {
       const { ciphertext, format } = DesktopSecretsUnsealParamsSchema.parse(params)
       const electronSync = format === 'electron-sync'
+      const personal = activePersonalFileStore()
       if (
-        !(electronSync
-          ? guardedSafeStorage.isEncryptionAvailable()
-          : await deps.isAsyncEncryptionAvailable())
+        !(personal
+          ? personal.isEncryptionAvailable(format)
+          : electronSync
+            ? guardedSafeStorage.isEncryptionAvailable()
+            : await deps.isAsyncEncryptionAvailable())
       ) {
         throw new Error('secrets_unavailable: encryption is unavailable')
       }
       const cipher = decodeBase64Ciphertext(ciphertext)
       try {
+        if (personal) {
+          return {
+            plaintext: electronSync
+              ? personal.decryptString(cipher)
+              : await personal.decryptStringAsync(cipher),
+            shouldReEncrypt: false
+          }
+        }
         if (electronSync) {
           return { plaintext: guardedSafeStorage.decryptString(cipher), shouldReEncrypt: false }
         }

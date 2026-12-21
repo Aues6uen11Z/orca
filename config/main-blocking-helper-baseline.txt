@@ -511,6 +511,7 @@
 29 src/main/hermes/hook-service.ts # install-time active-profile and Arguments-profile lookup (startup/hooks toggle/Arguments-profile change)
 2 src/main/host/deferred-secret-protection-report.ts
 1 src/main/host/electron-speech-services.ts
+4 src/main/host/personal-file-secret-store.ts # one-shot personal build key-file load on first SecretStore use; sync SecretStore contract has no async startup path
 1 src/main/host/secret-protection-report.ts
 11 src/main/index.ts # one-shot Linux AppImage exit hook registered before preflight can exit (moved from crashpad-capture.ts, net -1 across startup/crashpad; #18200)
 2 src/main/ipc/accounts/codex-accounts.ts
@@ -771,7 +772,7 @@
 9 src/main/orca-profiles/cloud-session/profile-cloud-session-commit.ts
 21 src/main/orca-profiles/cloud-session/profile-cloud-session-owner.ts
 6 src/main/orca-profiles/cloud-session/profile-cloud-session-refresh.ts
-6 src/main/orca-profiles/cloud-session/profile-cloud-session-store.ts
+7 src/main/orca-profiles/cloud-session/profile-cloud-session-store.ts # +1 readOrcaCloudSession rewrites a legacy Electron safeStorage session once after switching personal builds to the file key
 10 src/main/orca-profiles/orca-account-service.ts # +1 openConsole, +2 accountDeletionPreview/Start: click-time actions read the profile index once
 1 src/main/orca-profiles/profile-account-user-id.ts
 21 src/main/orca-profiles/profile-index-store.ts # writeRollingFileBackup replaces copyFileSync (main-sync-fs 12 -> 11)

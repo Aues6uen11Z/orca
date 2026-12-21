@@ -6,13 +6,17 @@ import { allowsPlaintextOrcaCloudSession } from '../cloud-auth/profile-cloud-aut
 import type { OrcaCloudSession, OrcaCloudSessionReadResult } from './profile-cloud-session-store'
 import type { OrcaCloudOrgSummary } from '../../../shared/orca-profiles/orca-profiles'
 
-// orcad's host-key seal gets its own tag so a data folder shared with a desktop fails clearly, not as a decrypt error.
-type SealedSessionFormat = 'electron-safe-storage-v1' | 'orcad-host-key-v1'
+// orcad's host-key seal and the personal desktop's file key get their own tags so a data folder
+// shared with another owner fails clearly, not as a decrypt error.
+type SealedSessionFormat = 'electron-safe-storage-v1' | 'orcad-host-key-v1' | 'desktop-file-key-v1'
 
 export function sealedSessionFormat(secrets: SecretStore): SealedSessionFormat {
-  return secrets.describeSealing?.().kind === 'host-key'
+  const kind = secrets.describeSealing?.().kind
+  return kind === 'host-key'
     ? 'orcad-host-key-v1'
-    : 'electron-safe-storage-v1'
+    : kind === 'file-key'
+      ? 'desktop-file-key-v1'
+      : 'electron-safe-storage-v1'
 }
 
 export type PersistedEncryptedSession = {
@@ -114,9 +118,16 @@ export function decodeStoredOrcaCloudSession(contents: string): OrcaCloudSession
       )
     }
   }
-  if (parsed.format === 'electron-safe-storage-v1' || parsed.format === 'orcad-host-key-v1') {
+  if (
+    parsed.format === 'electron-safe-storage-v1' ||
+    parsed.format === 'orcad-host-key-v1' ||
+    parsed.format === 'desktop-file-key-v1'
+  ) {
     const secrets = getSecretStore()
-    if (parsed.format !== sealedSessionFormat(secrets)) {
+    const currentFormat = sealedSessionFormat(secrets)
+    const legacyDesktopSession =
+      parsed.format === 'electron-safe-storage-v1' && currentFormat === 'desktop-file-key-v1'
+    if (parsed.format !== currentFormat && !legacyDesktopSession) {
       return {
         status: 'decrypt-failed',
         persistence: 'none',

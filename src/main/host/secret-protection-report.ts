@@ -51,7 +51,7 @@ export function reportSecretProtectionGap(options: ReportOptions): string | null
       log(`[secrets] ${gap}`)
     } else if (previous?.lastReportedGap) {
       // Silence would leave the previous unprotected warning unresolved.
-      log('[secrets] At-rest protection is now provided by the OS keyring.')
+      log('[secrets] At-rest protection is now provided by secure host storage.')
     }
   }
 

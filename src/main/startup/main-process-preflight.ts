@@ -56,7 +56,7 @@ import { setAppEnvironment } from '../../shared/app-lifecycle/app-environment'
 import { ElectronAppEnvironment } from '../host/electron-app-environment'
 import { installMainProcessTreeHooks } from '../pty/process-retirement/main-process-tree-hooks'
 import { setSecretStore } from '../../shared/secure-storage/secret-store'
-import { ElectronSecretStore } from '../host/electron-secret-store'
+import { createDesktopSecretStore } from '../host/desktop-secret-store-selection'
 import { selectLinuxKeyringBackend } from './linux-runtime/select-linux-keyring-backend'
 import { initDataPath, getCanonicalUserDataPath } from '../persistence/loading-store/user-data-path'
 import { applyMacPressAndHoldDefaultAtStartup } from '../window/desktop-integration/macos-press-and-hold-default'
@@ -276,7 +276,7 @@ function initializeMainProcessPreflight(options: MainProcessPreflightOptions): b
   )
   // Select Linux os_crypt before credential reads/config initialization; install lazy secret access before Store without triggering pre-ready Keychain resolution.
   selectLinuxKeyringBackend()
-  setSecretStore(new ElectronSecretStore())
+  setSecretStore(createDesktopSecretStore(app.getVersion()))
   installElectronNativeServices()
   // Couple only dev desktop lifetime; serve must outlive its CLI shim/background-shell parent.
   const shouldCoupleToDevParent = isDev && !state.isServeMode

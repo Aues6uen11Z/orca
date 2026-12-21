@@ -6,6 +6,8 @@ export type SecretSealing =
   | { kind: 'os-keychain' }
   /** A key kept on this host; `warning` says who can still unseal. */
   | { kind: 'host-key'; warning: string }
+  /** A desktop personal build's owner-only key file under ~/.orca; `warning` says who can still unseal. */
+  | { kind: 'file-key'; warning: string }
   | { kind: 'none'; reason: string }
 
 /** Narrow opt-in async protection/seal/unseal adapter (e.g. Darwin desktop Antigravity vault); does not opt other stores into async crypto. */

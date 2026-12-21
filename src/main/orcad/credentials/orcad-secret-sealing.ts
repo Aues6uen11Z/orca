@@ -18,6 +18,11 @@ export function orcadSealingKeyCheck(key: Buffer): string {
   return createHmac('sha256', key).update('orca-headless-secret-store/check').digest('hex')
 }
 
+/** True for ciphertext produced by sealOrcadSecret; false for legacy Electron safeStorage bytes. */
+export function isOrcadSecretCiphertext(sealed: Buffer): boolean {
+  return sealed.length >= MAGIC.length && sealed.subarray(0, MAGIC.length).equals(MAGIC)
+}
+
 export function sealOrcadSecret(key: Buffer, plainText: string): Buffer {
   const iv = randomBytes(IV_BYTES)
   const cipher = createCipheriv('aes-256-gcm', key, iv)

@@ -98,8 +98,9 @@ function sealingStore(): SecretStore | null {
   const store = getSecretStore()
   const kind = store.describeSealing?.().kind
   // A host key is itself a file whose privacy can't be proven everywhere (macOS ACLs), and a mock
-  // keychain (a test switch) seals with a fixed password, so only the real OS keychain seals this.
-  const real = kind === 'os-keychain' && store.mockKeychain?.() !== true
+  // keychain (a test switch) seals with a fixed password. Personal builds opt into an owner-only
+  // key file under ~/.orca, which this host-owned secret also accepts.
+  const real = (kind === 'os-keychain' || kind === 'file-key') && store.mockKeychain?.() !== true
   return store.isEncryptionAvailable() && real ? store : null
 }
 

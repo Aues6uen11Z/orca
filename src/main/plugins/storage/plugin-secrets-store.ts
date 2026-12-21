@@ -1,6 +1,8 @@
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
+import { getSecretStore, hasSecretStore } from '../../../shared/secure-storage/secret-store'
 import { guardedSafeStorage as safeStorage } from '../../host/safe-storage-availability'
+import { PersonalFileSecretStore } from '../../host/personal-file-secret-store'
 import {
   assessSecretProtection,
   type SecretProtectionAssessment
@@ -24,9 +26,26 @@ export type PluginSecretsResult<T> = { ok: true; value: T } | { ok: false; error
 
 const UNREADABLE_VAULT_ERROR = 'secret vault exists but could not be read; refusing to overwrite it'
 
+function activePersonalFileStore(): PersonalFileSecretStore | null {
+  if (!hasSecretStore()) {
+    return null
+  }
+  const store = getSecretStore()
+  return store instanceof PersonalFileSecretStore ? store : null
+}
+
 /** At-rest protection plugin secrets get; backs the `secrets.protection` host method. */
 export function pluginSecretsProtection(): SecretProtectionAssessment {
-  return assessSecretProtection()
+  const personal = activePersonalFileStore()
+  if (!personal) {
+    return assessSecretProtection()
+  }
+  const sealing = personal.describeSealing()
+  if (sealing.kind === 'none') {
+    return { level: 'unavailable', gap: sealing.reason }
+  }
+  const gap = personal.describeProtectionGap()
+  return gap === null ? { level: 'os', gap: null } : { level: 'unavailable', gap }
 }
 
 export class PluginSecretsStore {
@@ -80,18 +99,22 @@ export class PluginSecretsStore {
     if (typeof ciphertext !== 'string') {
       return { ok: true, value: null }
     }
-    if (!safeStorage.isEncryptionAvailable()) {
+    const personal = activePersonalFileStore()
+    const store = personal ?? safeStorage
+    if (!store.isEncryptionAvailable()) {
       return { ok: false, error: 'OS-backed encryption is unavailable' }
     }
     try {
-      return { ok: true, value: safeStorage.decryptString(Buffer.from(ciphertext, 'base64')) }
+      return { ok: true, value: store.decryptString(Buffer.from(ciphertext, 'base64')) }
     } catch {
       return { ok: false, error: 'failed to decrypt stored secret' }
     }
   }
 
   set(key: string, value: string): PluginSecretsResult<true> {
-    if (!safeStorage.isEncryptionAvailable()) {
+    const personal = activePersonalFileStore()
+    const store = personal ?? safeStorage
+    if (!store.isEncryptionAvailable()) {
       return { ok: false, error: 'OS-backed encryption is unavailable; secret not stored' }
     }
     // Why: Linux basic_text seals with a built-in key, which is plaintext to anyone reading the file.
@@ -112,7 +135,7 @@ export class PluginSecretsStore {
     ) {
       return { ok: false, error: `secret vault exceeds the ${PLUGIN_STORAGE_KEY_LIMIT}-key limit` }
     }
-    file.ciphertexts[key] = safeStorage.encryptString(value).toString('base64')
+    file.ciphertexts[key] = store.encryptString(value).toString('base64')
     const nextFile = JSON.stringify(file, null, 2)
     if (Buffer.byteLength(nextFile, 'utf8') > PLUGIN_STORAGE_TOTAL_MAX_BYTES) {
       return { ok: false, error: `secret vault exceeds ${PLUGIN_STORAGE_TOTAL_MAX_BYTES} bytes` }

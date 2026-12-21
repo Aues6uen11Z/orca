@@ -10,6 +10,7 @@ export const SecretSealingSchema = lazyZodSchema((): z.ZodType<SecretSealing> =>
   z.discriminatedUnion('kind', [
     z.object({ kind: z.literal('os-keychain') }).strip(),
     z.object({ kind: z.literal('host-key'), warning: z.string() }).strip(),
+    z.object({ kind: z.literal('file-key'), warning: z.string() }).strip(),
     z.object({ kind: z.literal('none'), reason: z.string() }).strip()
   ])
 )

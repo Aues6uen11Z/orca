@@ -14,7 +14,7 @@ export function readOrcaAccountStorage(): OrcaAccountStorage {
   if (refusal !== null || !sealing || sealing.kind === 'none') {
     return { kind: 'refused', reason: refusal ?? 'this host cannot seal credentials.' }
   }
-  return sealing.kind === 'host-key'
+  return sealing.kind === 'host-key' || sealing.kind === 'file-key'
     ? { kind: 'host-key', warning: sealing.warning }
     : { kind: 'os-keychain' }
 }

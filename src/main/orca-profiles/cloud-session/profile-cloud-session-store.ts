@@ -201,8 +201,20 @@ export function readOrcaCloudSession(
   }
 
   try {
-    const result = decodeStoredOrcaCloudSession(readFileSync(path, 'utf-8'))
+    const contents = readFileSync(path, 'utf-8')
+    const result = decodeStoredOrcaCloudSession(contents)
     if (result.status === 'found' && result.persistence !== 'none') {
+      if (
+        result.persistence === 'encrypted' &&
+        contents.includes('"electron-safe-storage-v1"') &&
+        getSecretStore().describeSealing?.().kind === 'file-key'
+      ) {
+        try {
+          writeOrcaCloudSession(profileId, userDataPath, result.session)
+        } catch {
+          // Keep the readable session even if rewriting the legacy file fails.
+        }
+      }
       rememberMemorySession(cacheKey, { session: result.session, persistence: result.persistence })
     }
     return result
