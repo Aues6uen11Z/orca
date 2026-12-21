@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { OrcadTerminalCensus } from '../../../shared/remote-runtime/orcad-lifecycle/orcad-terminal-census'
+import { orcadPastLiveTerminalsPayload } from '../../../shared/remote-runtime/orcad-lifecycle/orcad-managed-runtime'
 import { emptyOrcadActivationRecord } from '../activation/orcad-activation-record'
 import { CURRENT_ORCAD_DAEMON_PROTOCOL } from '../activation/orcad-daemon-protocol-crossing'
 import { planOrcadUpdate } from '../activation/orcad-update-plan'
@@ -85,4 +86,14 @@ describe('managedOrcadUpdateForce', () => {
       'live-terminals'
     )
   })
+})
+
+it('keeps chats consent in the Update anyway payload sent to the host', () => {
+  expect(orcadPastLiveTerminalsPayload({ incumbentVersion: 'v1', chats: true })).toEqual({
+    incumbentVersion: 'v1',
+    chats: true
+  })
+  expect(
+    orcadPastLiveTerminalsPayload({ incumbentVersion: 'v1', uncounted: true, chats: true })
+  ).toEqual({ incumbentVersion: 'v1', uncounted: true, chats: true })
 })

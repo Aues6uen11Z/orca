@@ -107,15 +107,20 @@ export function createTransport(
                 ...(pastLiveTerminals ? { pastLiveTerminals } : {})
               })
             ),
-          describeManagedOutcome: (result, held) =>
-            held
-              ? forceUpdateMessage(
-                  undefined,
-                  orcadUpdateAnywayConfirmation(result) === 'uncounted'
-                    ? { uncounted: true }
-                    : { liveTerminals: result.liveTerminals }
-                )
-              : managedServerOutcomeLabel(result)
+          describeManagedOutcome: (result, held) => {
+            if (!held) {
+              return managedServerOutcomeLabel(result)
+            }
+            const confirmation = orcadUpdateAnywayConfirmation(result)
+            return forceUpdateMessage(
+              undefined,
+              confirmation === 'uncounted'
+                ? { uncounted: true }
+                : confirmation === 'chats'
+                  ? { chats: true }
+                  : { liveTerminals: result.liveTerminals }
+            )
+          }
         }
       : {})
   }

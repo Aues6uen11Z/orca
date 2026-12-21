@@ -553,3 +553,61 @@ it('updates an SSH-managed server over SSH, holds it for terminals, and sends Up
     runtimeId: 'runtime-after'
   })
 })
+
+it('keeps chats consent for Update anyway from the update dialog', async () => {
+  const { state, list, getStatus } = setup()
+  list.mockResolvedValue([
+    publicRuntimeEnvironment({
+      id: HOST,
+      orcadDeployment: { sshTargetId: 'ssh-1', sshTargetGeneration: 1, localPort: 1, remotePort: 2 }
+    })
+  ])
+  const response = createCompatibleRuntimeStatusResponse()
+  getStatus.mockResolvedValue({
+    ...response,
+    result: {
+      ...response.result,
+      appVersion: '1.4.214',
+      capabilities: [],
+      remoteUpdateSupport: {
+        automatic: false,
+        installMode: 'interactive',
+        reason: 'updater-unavailable'
+      }
+    }
+  })
+  const managedStatus = vi.fn(async () => ({
+    activeVersion: 'build-a',
+    recovery: null,
+    migration: null,
+    deferredUpdate: null,
+    availableUpdate: 'build-b'
+  }))
+  const deferral = {
+    outcome: 'deferred',
+    candidateVersion: 'build-b',
+    code: 'orcad_update_chats_running',
+    reason: 'chats running',
+    forceable: true,
+    liveTerminals: 0
+  }
+  const update = vi.fn().mockResolvedValueOnce(deferral)
+  Reflect.set(window.api.runtimeEnvironments, 'managedOrcad', { getStatus: managedStatus, update })
+
+  const check = (await state().refreshRemoteServerUpdates())!
+  await state().startRemoteServerUpdates([HOST], check)
+  expect(update).toHaveBeenCalledExactlyOnceWith({ selector: HOST })
+  expect(state().remoteServerUpdates.get(HOST)).toMatchObject({
+    phase: 'available',
+    updateAnyway: { incumbentVersion: 'build-a', chats: true },
+    error:
+      'Chats are open on this host. Their current turns end; terminals keep running through the update, and their panes reconnect when Orca’s server restarts.'
+  })
+
+  update.mockResolvedValueOnce({ outcome: 'updated', environment: {}, activeVersion: 'build-b' })
+  await state().startRemoteServerUpdates([HOST], check, { updateAnyway: true })
+  expect(update).toHaveBeenLastCalledWith({
+    selector: HOST,
+    pastLiveTerminals: { incumbentVersion: 'build-a', chats: true }
+  })
+})

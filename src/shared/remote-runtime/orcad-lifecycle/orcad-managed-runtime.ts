@@ -77,6 +77,17 @@ export type OrcadManagedPastLiveTerminals = {
   chats?: true
 }
 
+/** Wire-safe confirmation fields; UI-only counts never cross the update boundary. */
+export function orcadPastLiveTerminalsPayload(
+  held: OrcadManagedPastLiveTerminals
+): OrcadManagedPastLiveTerminals {
+  return {
+    incumbentVersion: held.incumbentVersion,
+    ...(held.uncounted ? { uncounted: true as const } : {}),
+    ...(held.chats ? { chats: true as const } : {})
+  }
+}
+
 export type OrcadManagedDeployResult =
   | {
       outcome: 'created' | 'updated' | 'already-current'

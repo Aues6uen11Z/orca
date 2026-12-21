@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import {
+  orcadPastLiveTerminalsPayload,
   orcadUpdateAnywayConfirmation,
   ORCAD_RECOVERY_CHANGED_STATE_CODE,
   type OrcadManagedPastLiveTerminals,
@@ -145,10 +146,7 @@ export function useManagedServerLifecycle({
               pastLiveTerminals
                 ? {
                     ...selector,
-                    pastLiveTerminals: {
-                      incumbentVersion: pastLiveTerminals.incumbentVersion,
-                      ...(pastLiveTerminals.uncounted ? { uncounted: true as const } : {})
-                    }
+                    pastLiveTerminals: orcadPastLiveTerminalsPayload(pastLiveTerminals)
                   }
                 : selector
             )

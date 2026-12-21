@@ -1,5 +1,6 @@
 import {
   orcadManagedStatusOffersUpdate,
+  orcadPastLiveTerminalsPayload,
   orcadUpdateAnywayConfirmation
 } from '../orcad-lifecycle/orcad-managed-runtime'
 import type { OrcadManagedDeferral } from '../orcad-lifecycle/orcad-managed-runtime'
@@ -39,10 +40,11 @@ function heldForTerminals(
     ...entry,
     phase: 'available',
     error: transport.describeManagedOutcome?.(deferral, true) ?? deferral.reason,
-    updateAnyway: {
+    updateAnyway: orcadPastLiveTerminalsPayload({
       incumbentVersion,
-      ...(forceable === 'uncounted' ? { uncounted: true as const } : {})
-    }
+      ...(forceable === 'uncounted' ? { uncounted: true as const } : {}),
+      ...(forceable === 'chats' ? { chats: true as const } : {})
+    })
   }
 }
 
