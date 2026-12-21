@@ -10,10 +10,9 @@ export type AgentLaunchSetupPanelProps = {
   entry: AgentPickerEntry
   draft: AgentPickerDraft
   getDraft: () => AgentPickerDraft | undefined
-  mode?: 'launch' | 'select'
   disabled?: boolean
+  optionWriteInFlight?: boolean
   autoFocus?: boolean
-  terminalBlocked?: boolean
   onDraftChange: (draft: AgentPickerDraft, edit: AgentPickerEdit['kind']) => void
   onUse: (draft: AgentPickerDraft) => boolean | void | Promise<boolean>
   /** Select mode: a model pick, which takes the setup instead of only editing it. `close` when Enter picked it. */
@@ -28,7 +27,7 @@ export type AgentLaunchSetupPanelProps = {
   onSearchQueryChange?: (query: string) => void
   suppressEmptySearch?: boolean
   modelListHeader?: ReactNode
-  /** Select mode's bottom section, under the effort row. */
+  /** The bottom section, under the effort row. */
   children?: ReactNode
   /** Frames search and models, e.g. beside the agent rail; the rows under them stay full width. */
   frame?: (pane: ReactNode) => ReactNode

@@ -31,7 +31,7 @@ import type { AgentSessionRecord } from './lifecycle/agent-session-record'
 import type { AgentProviderSessionMetadata } from './lifecycle/agent-session-resume'
 import type { NativeChatSubagentEntry } from '../native-chat/native-chat-types'
 import type { AgentSessionStatusPermissionFields } from './options/permissions/agent-session-status-permission-fields'
-import type { StructuredAgentSessionTargetSelection } from './requests/structured-agent-session-send-mutation'
+import type { StructuredAgentSessionStagedTargetSelection } from './lifecycle/provider-switch/agent-session-provider-switch'
 import type { StructuredAgentSessionProjectedStatus } from './view/structured-agent-session-projection'
 
 import type {
@@ -58,11 +58,7 @@ export type AgentSessionLatestTurn = {
 
 export const AGENT_SESSION_ID_MAX_LENGTH = 512
 
-/** Use 40 rows to match mobile's rendered page without visible fill-in. */
-export const AGENT_SESSION_HISTORY_DEFAULT_LIMIT = 40
-/** Initial desktop chat open window; older history pages in on scroll. */
-export const AGENT_SESSION_INITIAL_HISTORY_LIMIT = 75
-export const AGENT_SESSION_HISTORY_MAX_LIMIT = 200
+export * from './agent-session-history-limits'
 
 export const AGENT_SESSION_HISTORY_DIRECTIONS = ['tail', 'before', 'after'] as const
 /** tail/before read reduced history and survive compaction; after catches up from replayable rows. */
@@ -254,7 +250,7 @@ export type AgentSessionStatusSummary = {
   /** Saved next-turn intent; moves clients' option stamps without a turn or model change. */
   interactionMode?: 'default' | 'plan'
   /** Passive next-turn agent pick staged on the record; inherited by non-composer wakes. Absent from older hosts. */
-  stagedTargetSelection?: StructuredAgentSessionTargetSelection
+  stagedTargetSelection?: StructuredAgentSessionStagedTargetSelection
   /** The tool the running turn is inside, else the last one it used. Absent unless `status`
    *  is 'working'. */
   toolName?: string
@@ -422,7 +418,7 @@ export type AgentSessionOptionResult = {
 }
 
 export type AgentSessionTargetSelectionResult = {
-  stagedTargetSelection: StructuredAgentSessionTargetSelection | null
+  stagedTargetSelection: StructuredAgentSessionStagedTargetSelection | null
 }
 
 export type AgentSessionOptionChoice = {

@@ -8,6 +8,8 @@ import { resolveBotSessionEnv, type BotProjectRuntimeEnvStore } from './bot-proj
 
 export function botSessionLaunchContext(deps: {
   botOfRecord: (record: AgentSessionRecord) => Bot | null
+  /** The bot whose session just started, when a side effect tracks it; defaults to a plain lookup. */
+  noteSession?: (record: AgentSessionRecord) => Bot | null
   store: () => BotProjectRuntimeEnvStore & Parameters<typeof appendBotBoundProjectInstructions>[2]
   turnContext: Parameters<typeof botSessionInstructions>[0]
   larkCliProfile?: (botId: string) => string | undefined
@@ -16,7 +18,7 @@ export function botSessionLaunchContext(deps: {
 > {
   return {
     resolveSessionInstructions: async (record, launchDirectory, linkedSkills, eachStart) => {
-      const bot = deps.botOfRecord(record)
+      const bot = (deps.noteSession ?? deps.botOfRecord)(record)
       const base = await botSessionInstructions(
         deps.turnContext,
         bot ? [bot] : [],

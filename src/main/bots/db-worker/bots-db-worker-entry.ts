@@ -29,17 +29,19 @@ let idleShrinkTimer: ReturnType<typeof setTimeout> | undefined
 /** A store the worker opened: runs one named call, or answers that it has no such call. */
 type OpenStore = {
   call: (op: string, args: readonly unknown[]) => { found: boolean; value?: unknown }
+  setSlackIntentsEnabled?: (enabled: boolean) => void
   /** Runs one bounded retention batch when due; returns true when a full batch was deleted. */
   prune?: (now: number) => boolean
   shrinkMemory: () => void
   dispose: () => void
 }
 
-function openItems(path: string): OpenStore {
-  const store = BotItemsStore.open(path)
+function openItems(path: string, slackIntentsEnabled?: boolean): OpenStore {
+  const store = BotItemsStore.open(path, { slackIntentsEnabled })
   return {
     call: (op, args) =>
       isBotItemsOp(op) ? { found: true, value: callBotItemsOp(store, op, args) } : { found: false },
+    setSlackIntentsEnabled: (enabled) => store.setSlackIntentsEnabled(enabled),
     shrinkMemory: () => store.shrinkMemory(),
     dispose: () => store.dispose()
   }
@@ -74,33 +76,34 @@ function openWork(path: string): OpenStore {
 }
 
 /** Each store this worker hosts, by the name requests carry. */
-const STORES: Record<BotsDbStoreName, (path: string) => OpenStore> = {
-  items: openItems,
-  work: openWork,
-  feishu: (path) => {
-    const store = new FeishuInbox(path)
-    return {
-      shrinkMemory: () => store.shrinkMemory(),
-      dispose: () => store.close(),
-      call: (op, args) => {
-        if (!isFeishuOp(op)) {
-          return { found: false }
+const STORES: Record<BotsDbStoreName, (path: string, slackIntentsEnabled?: boolean) => OpenStore> =
+  {
+    items: openItems,
+    work: openWork,
+    feishu: (path) => {
+      const store = new FeishuInbox(path)
+      return {
+        shrinkMemory: () => store.shrinkMemory(),
+        dispose: () => store.close(),
+        call: (op, args) => {
+          if (!isFeishuOp(op)) {
+            return { found: false }
+          }
+          const run: (...args: never[]) => unknown = store[op]
+          // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the typed client forwards the argument tuple belonging to this operation.
+          return { found: true, value: run.apply(store, args as never[]) }
         }
-        const run: (...args: never[]) => unknown = store[op]
-        // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the typed client forwards the argument tuple belonging to this operation.
-        return { found: true, value: run.apply(store, args as never[]) }
       }
     }
   }
-}
 
 const opened = new Map<string, OpenStore>()
 
-function storeFor(name: BotsDbStoreName, path: string): OpenStore {
+function storeFor(name: BotsDbStoreName, path: string, slackIntentsEnabled?: boolean): OpenStore {
   const key = `${name}\0${path}`
   let store = opened.get(key)
   if (!store) {
-    store = STORES[name](path)
+    store = STORES[name](path, slackIntentsEnabled)
     opened.set(key, store)
   }
   return store
@@ -115,7 +118,10 @@ export function handleBotsDbRequest(
     if (!Object.hasOwn(STORES, request.store)) {
       throw new Error(`The bots DB worker has no ${request.store} store.`)
     }
-    const store = storeFor(request.store, request.path)
+    const store = storeFor(request.store, request.path, request.slackIntentsEnabled)
+    if (request.store === 'items' && typeof request.slackIntentsEnabled === 'boolean') {
+      store.setSlackIntentsEnabled?.(request.slackIntentsEnabled)
+    }
     const result = store.call(request.op, request.args)
     if (!result.found) {
       throw new Error(`The bots DB worker has no ${request.store}.${request.op}.`)

@@ -2,10 +2,15 @@ import { findSqliteRuntimeTests } from './vitest-sqlite-runtime-scan.mjs'
 
 // SQLite publication, native bindings, worker IPC, socket liveness, and V8 retention use Node.
 const NODE_RUNTIME_INCLUDE = [
+  // Oxlint's RuleTester requires Node's native AST transfer.
+  'config/oxlint-plugins/host-env-bootstrap-guard.test.mjs',
   // Counts Node filesystem calls through live ESM builtins, matching Electron main.
   'src/shared/agent-hook-listener/claude-session-continuation.performance.test.ts',
+  'src/main/codex/history/bridges/codex-session-bridge.performance.test.ts',
   // The parse cache persists through node:sqlite.
   'src/main/ai-vault/parse-cache/session-parse-cache-persistence.test.ts',
+  // Scans every non-test source file; Bun's readFileSync is far slower on macOS and times out.
+  'src/main/native-chat/agent-session-wire/observations/structured-agent-session-usage-limit-switch.test.ts',
   // The relay's backpressure rides on Node's fetch; Bun's fetch reads a body ahead of its reader.
   'src/main/bots/tool-relay/bot-tool-relay.test.ts',
   // Electron main's undici Request ties its signal to the caller's by WeakRef; Bun's reuses it.
@@ -44,6 +49,8 @@ const NODE_RUNTIME_INCLUDE = [
   'src/**/*.live-shell.test.ts',
   'src/**/*real-pty*.test.ts',
   'src/**/*-native.test.ts',
+  // Paused source-control views assert WeakRef release under V8's exposed GC.
+  'src/renderer/src/components/right-sidebar/source-control/panel/worktree-scope.test.tsx',
   'src/**/*retention*.test.ts',
   'src/**/*lifetime*.test.ts',
   'src/**/*memory*.test.ts',

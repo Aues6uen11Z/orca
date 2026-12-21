@@ -5,7 +5,7 @@ import { isAgentStatusHeldOpenByChildWork } from '../../../../shared/agent-statu
 import { structuredAgentSessionAgentStatus } from '../../../../shared/agent-session/view/structured-agent-session-agent-status'
 import { structuredStatusChildrenEqual } from './structured-agent-session-status-child-work'
 import { agentSessionForkNamingEqual } from '../../../../shared/agent-session/conversation-naming/agent-session-fork-name'
-import { structuredTargetSelectionsEqual } from '../../../../shared/agent-session/lifecycle/provider-switch/agent-session-provider-switch'
+import { stagedTargetSelectionsEqual } from '../../../../shared/agent-session/lifecycle/provider-switch/agent-session-provider-switch'
 
 export function structuredStatusSummariesEqual(
   a: AgentSessionStatusSummary,
@@ -47,7 +47,7 @@ export function structuredStatusSummariesEqual(
     a.serviceTier === b.serviceTier &&
     a.contextMode === b.contextMode &&
     a.interactionMode === b.interactionMode &&
-    structuredTargetSelectionsEqual(a.stagedTargetSelection, b.stagedTargetSelection) &&
+    stagedTargetSelectionsEqual(a.stagedTargetSelection, b.stagedTargetSelection) &&
     a.toolName === b.toolName &&
     a.toolInput === b.toolInput &&
     a.lastAssistantMessage === b.lastAssistantMessage &&

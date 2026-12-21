@@ -42,6 +42,12 @@ export const ConnectorContextItem = lazyZodSchema(() => {
       text: z.string()
     }),
     z.object({ kind: z.literal('issue'), text: z.string() }),
+    z.object({ kind: z.literal('forwarded'), text: z.string() }),
+    z.object({
+      kind: z.literal('quoted'),
+      name: z.string().min(1).max(200).optional(),
+      text: z.string()
+    }),
     z.object({ kind: z.literal('unreadable') }),
     z.object({
       kind: z.literal('bot'),

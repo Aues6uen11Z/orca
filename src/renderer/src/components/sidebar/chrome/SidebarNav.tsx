@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { SetupGuideSidebarEntry } from '../../setup-guide/SetupGuideSidebarEntry'
 import { HideSidebarMenu, SIDEBAR_NAV_DIMMED_ICON_CLASS_NAME } from './sidebar-nav-controls'
+import { WorktreeJumpPalette } from '@/components/worktree-jump/worktree-jump-palette-preload'
 import { useTranslate } from '@/i18n/use-translate'
 import { lazyWithRetry } from '@/app-shell/startup/lazy-with-retry'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
@@ -40,9 +41,12 @@ export function shouldShowArtifactsButton(
 }
 
 export function shouldShowSkillsButton(
-  settings: Partial<Pick<GlobalSettings, 'showSkillsButton'>> | null | undefined
+  settings:
+    | Partial<Pick<GlobalSettings, 'showSkillsButton' | 'skillsPageAvailable'>>
+    | null
+    | undefined
 ): boolean {
-  return settings?.showSkillsButton === true
+  return settings?.skillsPageAvailable === true && settings.showSkillsButton === true
 }
 
 export function shouldShowAgentDashboardButton(
@@ -131,6 +135,8 @@ const SidebarNav = React.memo(function SidebarNav({
       <button
         type="button"
         onClick={() => openModal('worktree-palette')}
+        onPointerEnter={WorktreeJumpPalette.preload}
+        onFocus={WorktreeJumpPalette.preload}
         aria-label={
           projectName
             ? t('sidebar.projectWindow.searchProject', 'Search {{project}}', {

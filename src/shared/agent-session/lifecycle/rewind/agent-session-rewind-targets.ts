@@ -25,7 +25,8 @@ export function agentSessionRewindTargetIds(
   floor: number,
   portable = false
 ): ReadonlySet<string> {
-  const opener = turnOpeners(items)
+  const openers = turnOpeners(items)
+  const openerFor = (turn: string): string | undefined => openers.get(turn)
   const keys = savedRewindKeys(submissions)
   const providerOpeners = acceptedProviderTurnOpeners(items, submissions)
   return new Set(
@@ -33,12 +34,12 @@ export function agentSessionRewindTargetIds(
       .filter(
         (item) =>
           item.sequence > floor &&
+          isAgentSessionRewindTarget(item, openerFor) &&
           (portable
             ? !keys.omitted.has(item.itemId)
             : keys.nativeIdentity(item.itemId) !== null ||
               !keys.hasSubmission(item.itemId) ||
-              providerOpeners.has(item.itemId)) &&
-          isAgentSessionRewindTarget(item, (turn) => opener.get(turn))
+              providerOpeners.has(item.itemId))
       )
       .map((item) => item.itemId)
   )

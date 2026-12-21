@@ -21,6 +21,10 @@ import {
   type ExecutionHostId
 } from '../../../../shared/execution-host/execution-host'
 import type { CommitMessageAgentEnvironmentResolvers } from '../../../text-generation/execution/commit-message-agent-environment'
+import {
+  canChatAgentGenerateName,
+  usesChatAgentForNaming
+} from '../../../native-chat/conversation-naming/structured-chat-automatic-generation'
 import type { StructuredChatNamingDeps } from '../../../native-chat/conversation-naming/structured-chat-naming-types'
 import type { StructuredAgentSessionLogger } from '../../../native-chat/agent-session-wire/host/structured-agent-session-logger'
 import { getStructuredAgentSessionHost } from '../../../native-chat/agent-session-wire/host/structured-agent-session-registry'
@@ -87,31 +91,9 @@ export function structuredChatNamingDeps(
         settings: current,
         actionId: 'conversationName'
       })
-      const useChatAgent = !recipe.agentId && !recipe.agentArgs?.trim()
+      const useChatAgent = usesChatAgentForNaming(recipe)
       const log = { scope: 'conversation-name', sessionId: record.sessionId }
-      // These save every CLI run, so a naming run would sit in the user's own history.
-      if (
-        useChatAgent &&
-        [
-          'copilot',
-          'kimi',
-          'cursor',
-          'hermes',
-          'kiro',
-          'goose',
-          'aug',
-          'kilo',
-          'mimo-code',
-          'gemini',
-          'droid',
-          'qwen-code',
-          'cline',
-          'devin',
-          'codebuddy',
-          'dsh',
-          'qoder-cn'
-        ].includes(record.provider)
-      ) {
+      if (useChatAgent && !canChatAgentGenerateName(record.provider, current)) {
         return null
       }
       // agy names a chat by sending Orca's prompt on the chat's sign-in, so only once opted in.

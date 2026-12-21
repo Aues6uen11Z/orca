@@ -1,6 +1,4 @@
-import { legacyProofReply } from './journal-legacy-proof-reply'
-import { measureJournalConversionStorage } from './journal-conversion-storage'
-import { JournalForkPreparation } from './journal-fork-preparation'
+import type { JournalForkPreparation } from './journal-fork-preparation'
 import { parentPort, workerData } from 'node:worker_threads'
 import { existsSync } from 'node:fs'
 import Database from '../../sqlite/sync-database'
@@ -13,16 +11,21 @@ import { readJournalSqlFindTexts, readJournalSqlPoint } from './journal-sql-poin
 import { readJournalDomainHistoryFrame } from './journal-domain-history-page'
 import { journalDomainImportState } from './journal-domain-import-rows'
 import * as LegacySource from './database/journal-legacy-source'
-import { prepareEmptyConversion } from './journal-sql-reader-empty-conversion'
 import { compareJournalLegacyChat } from './database/journal-legacy-compare'
-import { installWorkerSendLedger } from '../../worker-threads/worker-send-ledger'
+import * as WorkerLedger from '../../worker-threads/worker-send-ledger'
 import { settleJournalLazyOutputs } from './journal-stored-output'
 import { measureJournalReaderReply } from './journal-sql-reader-reply-limit'
 import * as ReplyCredit from './journal-sql-reader-reply-credit'
 import { SlowSnapshotTimer } from './journal-read-snapshot-span'
 import { JournalSqlReaderWalGap } from './journal-sql-reader-wal-gap'
+import {
+  loadConversionStorage,
+  loadHistoryPages,
+  loadLegacyProofReply,
+  loadPrepareEmptyConversion
+} from './journal-sql-reader-lazy'
 
-installWorkerSendLedger('orca-journal-sql-reader')
+WorkerLedger.installWorkerSendLedger('orca-journal-sql-reader')
 
 if (
   !parentPort ||
@@ -142,6 +145,10 @@ async function handle(id: number, operation: JournalSqlReaderRequest['operation'
     if (!db) {
       throw new Error('journal SQL reader is unavailable')
     }
+    if (operation.kind === 'history-page' || operation.kind === 'history-release') {
+      reply((await loadHistoryPages()).next(id, operation))
+      return
+    }
     if (fork && !operation.kind.startsWith('fork-')) {
       throw new Error('fork reader is exclusively reserved')
     }
@@ -154,6 +161,7 @@ async function handle(id: number, operation: JournalSqlReaderRequest['operation'
         if (fork || conversions.size) {
           throw new Error('fork reader reservation is not exclusive')
         }
+        const { JournalForkPreparation } = await import('./journal-fork-preparation')
         fork = { id, preparation: new JournalForkPreparation(db, operation.input) }
         reply({ type: 'fork-prepared', id })
         break
@@ -161,35 +169,30 @@ async function handle(id: number, operation: JournalSqlReaderRequest['operation'
         if (fork?.id !== operation.preparationId) {
           throw new Error('fork reader preparation is no longer available')
         }
-        reply({ type: 'fork-next', id, result: fork.preparation.next() })
-        break
+        return reply({ type: 'fork-next', id, result: fork.preparation.next() })
       case 'fork-release':
         if (fork?.id !== operation.preparationId) {
           throw new Error('fork reader preparation is no longer available')
         }
         fork.preparation.close()
         fork = undefined
-        reply({ type: 'released', id })
-        break
+        return reply({ type: 'released', id })
       case 'import-state':
-        reply({
+        return reply({
           type: 'import-state',
           id,
           state: journalDomainImportState(db, operation.sessionId)
         })
-        break
       case 'domain-history':
-        reply({
+        return reply({
           type: 'page',
           id,
           ...readJournalDomainHistoryFrame(db, operation.request, operation.work)
         })
-        break
       case 'point':
-        reply({
-          type: 'point',
-          id,
-          result:
+        return reply(
+          (await loadHistoryPages()).start(
+            id,
             operation.request.operation.kind === 'find-texts'
               ? await readJournalSqlFindTexts(
                   db,
@@ -197,18 +200,23 @@ async function handle(id: number, operation: JournalSqlReaderRequest['operation'
                   operation.request.operation
                 )
               : readJournalSqlPoint(db, operation.request)
-        })
-        break
+          )
+        )
       case 'database':
-        reply({ type: 'database', id, result: readJournalSqlDatabase(db, operation.operation) })
-        break
-      case 'legacy-proof':
-        reply(legacyProofReply(openOriginal, db, id, operation.cursor))
-        break
+        return reply({
+          type: 'database',
+          id,
+          result: readJournalSqlDatabase(db, operation.operation)
+        })
+      case 'legacy-proof': {
+        const { legacyProofReply } = await loadLegacyProofReply()
+        return reply(legacyProofReply(openOriginal, db, id, operation.cursor))
+      }
       case 'conversion-prepare': {
         // Each frozen-source read is its own short statement; no snapshot spans the restore.
         const source = openOriginal()
         const from = LegacySource.journalLegacyConversionSource(db, operation.sessionId)
+        const { prepareEmptyConversion } = await loadPrepareEmptyConversion()
         const prepared = source
           ? (prepareJournalDomainImport(source, from) ?? prepareEmptyConversion(source, from))
           : null
@@ -227,13 +235,13 @@ async function handle(id: number, operation: JournalSqlReaderRequest['operation'
         break
       }
       case 'legacy-compare':
-        reply({
+        return reply({
           type: 'legacy-compare',
           id,
           result: compareJournalLegacyChat(openOriginal, db, operation.sessionId)
         })
-        break
       case 'conversion-storage':
+        const { measureJournalConversionStorage } = await loadConversionStorage()
         reply({
           type: 'conversion-storage',
           id,
@@ -260,12 +268,11 @@ async function handle(id: number, operation: JournalSqlReaderRequest['operation'
       }
       case 'conversion-release':
         conversions.delete(operation.conversionId)
-        reply({ type: 'released', id })
-        break
+        return reply({ type: 'released', id })
     }
   } catch (error) {
     let retire = operation.kind === 'fork-prepare'
-    if (fork) {
+    if (fork && operation.kind !== 'history-page' && operation.kind !== 'history-release') {
       try {
         fork.preparation.close()
       } catch {
@@ -304,3 +311,5 @@ function openOriginal(): Database.Database | undefined {
     ? LegacySource.openJournalLegacySource(workerData.originalFilename, { timeout: 5000 })
     : undefined)
 }
+
+WorkerLedger.signalHostedUtilityWorkerLoaded()

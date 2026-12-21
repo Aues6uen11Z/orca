@@ -42,7 +42,7 @@ export async function replyToFeishu(
     current.key.externalId,
     current.answerDeliveryId,
     replyId,
-    review ? connectorReviewText(text, review) : text,
+    review ? connectorReviewText(text ?? '', review) : (text ?? ''),
     choices
   )
   connectorPostAttempts.attempted(paneKey, replyId, current.key.externalId)

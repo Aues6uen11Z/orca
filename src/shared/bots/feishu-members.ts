@@ -1,4 +1,7 @@
-import { botMemberSource, type BotMember } from '../bot-types'
+import type { BotMember } from '../bot-types'
+
+/** Same rule as bot-types' botMemberSource, kept local so worker-hosted Feishu stores stay light. */
+const botMemberSource = (member: Pick<BotMember, 'source'>): string => member.source ?? 'slack'
 
 export const FEISHU_DIRECT_SOURCE = 'feishu-local-p2p'
 export const FEISHU_ALL_MEMBERS = 'all'

@@ -1,4 +1,5 @@
 import { actInFeishu } from './connectors/connector-post-feishu'
+import { actFailure, searchedWorkspace, signedOutError } from './connector-act-failures'
 import {
   cloudConversation,
   type ConnectorCloudFeature
@@ -31,94 +32,14 @@ import {
 import { orcaSignInServer } from '../../../bots/orca-sign-in-server'
 import {
   ConnectorActError,
+  localConnectorTextOnly,
   requireCardCapability,
   requireChoicesCapability
 } from './connector-act-error'
-import {
-  hostNotSignedIn,
-  orcaCloudNeedsSignIn,
-  serverSignInSteps,
-  type OrcaSignInServer
-} from '../../../../shared/bots/host-orca-sign-in'
+import { orcaCloudNeedsSignIn } from '../../../../shared/bots/host-orca-sign-in'
 
 export { ConnectorActError } from './connector-act-error'
-
-/** `slack find --search` with no place searches the Slack workspace of the conversation the run
- *  answers (its id starts with the workspace); elsewhere the bot names one. */
-function searchedWorkspace(key: { source: string; externalId: string } | undefined): string {
-  const workspace = key?.source === 'slack' ? key.externalId.split(':')[0] : undefined
-  if (!workspace) {
-    throw new ConnectorActError(
-      'connector_invalid_request',
-      "Name the Slack workspace to search: `orca slack find --search '<words>' --workspace <name>` (`orca bot connectors` lists them)."
-    )
-  }
-  return `slack:${workspace}:workspace`
-}
-
-/** The host signed out of Orca, for the bot to relay: a headless server names itself and how it signs in. */
-function signedOutError(host: { server: OrcaSignInServer; botName: string }): ConnectorActError {
-  const steps = serverSignInSteps(host.server, host.botName, 'bot')
-  return new ConnectorActError(
-    'connector_not_connected',
-    steps
-      ? `${hostNotSignedIn(host.server)}, so it can't reach Orca Cloud. ${steps} Then try again.`
-      : `${hostNotSignedIn(host.server)}: sign in to Orca Cloud on this computer, then try again.`
-  )
-}
-
-/** A cloud failure in words; only an answer that never came is "didn't answer". */
-export function actFailure(
-  verb: string,
-  ref: string | undefined,
-  failure: { status: number | null; error: string | null; sessionRefused?: true },
-  host: { server: OrcaSignInServer; botName: string }
-): ConnectorActError {
-  // Signed out, or a sign-in the connector-token route still refused after the session refresh.
-  if (failure.sessionRefused || (failure.status === 401 && failure.error === 'signed_out')) {
-    return signedOutError(host)
-  }
-  if (failure.status === null || failure.status >= 500 || failure.status === 429) {
-    if (verb === 'set') {
-      return new ConnectorActError(
-        'connector_set_unknown',
-        `Orca Cloud didn't answer, so the change may have been made. Read ${ref ?? 'the issue'} before trying again.`
-      )
-    }
-    // A reply's files may have been queued too: a retry under new ids would post them twice.
-    if (verb === 'post' || verb === 'attach' || verb === 'reply') {
-      return new ConnectorActError(
-        'connector_post_unknown',
-        `Orca Cloud didn't answer, so the ${verb === 'post' ? 'post' : 'file'} may have gone. Read ${ref ?? (verb === 'reply' ? 'the thread that woke you' : 'the place')} before trying again.`
-      )
-    }
-    if (verb === 'canvas' || verb === 'list') {
-      return new ConnectorActError(
-        'connector_post_unknown',
-        `Orca Cloud didn't answer, so the ${verb} may have been created. Check ${ref ?? 'the channel'} before trying again.`
-      )
-    }
-    return new ConnectorActError(
-      'connector_unavailable',
-      verb === 'edit' || verb === 'delete'
-        ? `Orca Cloud didn't answer, so the ${verb} may have gone through. Read ${ref ?? 'the message'} before trying again.`
-        : "Orca Cloud didn't answer; nothing was done. Try again in a moment."
-    )
-  }
-  if (failure.status === 404 && failure.error === 'unknown_bot') {
-    return new ConnectorActError(
-      'bot_not_in_cloud',
-      "This bot isn't on Orca Cloud from this machine yet: connect it to Slack, Linear or GitHub, or wait a moment after connecting it."
-    )
-  }
-  const reason = failure.error ?? `HTTP ${failure.status}`
-  return failure.status === 400
-    ? new ConnectorActError(
-        'connector_invalid_request',
-        `Orca Cloud refused the request (${reason}).`
-      )
-    : new ConnectorActError('connector_refused', `Orca Cloud refused it (${reason}).`)
-}
+export { actFailure } from './connector-act-failures'
 
 /** `turn`: the chat's running turn when the caller already read it, so it is not read again. */
 export async function actAsBot(
@@ -133,6 +54,10 @@ export async function actAsBot(
       'not_a_bot_session',
       "This isn't a bot's chat. Connector actions act as a bot: run them from a bot's chat or one of its automation runs."
     )
+  }
+  const textOnly = verb === 'reply' && localConnectorTextOnly(runtime, chatPaneKey(sessionId))
+  if (textOnly) {
+    throw textOnly
   }
   if (runtime.lookAround.botOfTidyUp(sessionId)) {
     throw new ConnectorActError('look_around_reads_only', REPLY_ONLY_REFUSAL)
@@ -157,15 +82,11 @@ export async function actAsBot(
     throw signedOutError({ server: orcaSignInServer(runtime), botName: bot.name })
   }
   if (!cloud || !features) {
-    if (cloudStatus === 'ok' && cloud?.isIdle()) {
-      throw new ConnectorActError(
-        'connector_not_connected',
-        'No bot on this host is connected to Slack, Linear, or GitHub yet. Run `orca bot connectors --offer <slack|linear|github>` to link one.'
-      )
-    }
     throw new ConnectorActError(
       'connector_not_connected',
-      "Orca isn't connected to Orca Cloud: sign in to Orca Cloud and connect a bot to Slack, Linear or GitHub, then try again."
+      cloudStatus === 'ok' && cloud?.isIdle()
+        ? 'No bot on this host is connected to Slack, Linear, or GitHub yet. Run `orca bot connectors --offer <slack|linear|github>` to link one.'
+        : "Orca isn't connected to Orca Cloud: sign in to Orca Cloud and connect a bot to Slack, Linear or GitHub, then try again."
     )
   }
   if (!features.has('actions' satisfies ConnectorCloudFeature)) {
@@ -241,7 +162,7 @@ export async function actAsBot(
   const staging = args.upload !== undefined || args.stage === true
   const scheduled = verb === 'post' && args.postAt !== undefined
   const acknowledge = slackActionAcknowledgement(sessionId, target, verb, ref, args)
-  const place = verb === 'find' && args.search && !ref ? searchedWorkspace(target?.key) : ref
+  const place = verb === 'find' && args.search && !ref ? searchedWorkspace(target) : ref
   const actsFor = await botTurnFor(
     runtime,
     sessionId,

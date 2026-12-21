@@ -33,7 +33,10 @@ export type StructuredMessageSteeringInputs =
       models: readonly { id: string; model: string; supportsMaxMode?: boolean }[]
     }
   | { kind: 'codex-unavailable' }
-  | { kind: 'codex'; compiler: CodexMessageCompilerInputs }
+  | {
+      kind: 'codex'
+      compiler: Pick<CodexMessageCompilerInputs, 'active' | 'activeInput' | 'defaults'>
+    }
 
 export function codexServiceTierForFastMode(
   encoded: string,

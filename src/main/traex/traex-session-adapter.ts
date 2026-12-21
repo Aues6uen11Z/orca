@@ -28,6 +28,8 @@ import { captureTraexMessageSteeringInputs } from './traex-session-options'
 import { renameTraexSession, traexGenerateConversationName } from './traex-thread-naming'
 import { askTraexBtw } from './traex-btw-adapter'
 import { traexBtw } from './traex-btw'
+import { traexLaunchAccount } from './traex-launch-account'
+import { requireTraexSession } from './traex-session-lookup'
 
 export class TraexSessionAdapter implements StructuredAgentSessionAdapter {
   private readonly sessions = new Map<string, TraexSession>()
@@ -111,7 +113,11 @@ export class TraexSessionAdapter implements StructuredAgentSessionAdapter {
       if (session.connection.closed) {
         throw session.failure ?? new Error('TRAE CLI exited before initialization')
       }
-      return { process, acquisitionGeneration: session.generation }
+      return {
+        process,
+        acquisitionGeneration: session.generation,
+        launchAccount: traexLaunchAccount(input.launch)
+      }
     } catch (error) {
       if (!session) {
         throw error instanceof AgentSessionAcquisitionExitUnprovenError
@@ -299,14 +305,9 @@ export class TraexSessionAdapter implements StructuredAgentSessionAdapter {
   async drainObservedExits(): Promise<void> {
     await Promise.all([
       ...this.retiring,
-      ...[...this.sessions.values()].map((session) => session.drainObservedExit())
+      ...[...this.sessions.values()].map((s) => s.drainObservedExit())
     ])
   }
-  private session(id: string, fence: number): TraexSession {
-    const session = this.sessions.get(id)
-    if (!session || session.input.fence !== fence) {
-      throw new Error('No matching TRAE CLI child owns this session')
-    }
-    return session
-  }
+  private session = (id: string, fence: number): TraexSession =>
+    requireTraexSession(this.sessions, id, fence)
 }

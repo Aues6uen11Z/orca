@@ -171,6 +171,12 @@ export function getVersionChannel(version: string): ReleaseChannel | null {
 /** Personal releases are tagged by the built commit, not by the version string. */
 const PERSONAL_RELEASE_TAG = /[-.]personal\.\d+\.([0-9A-Za-z-]+)$/
 
+/** Hourly and adhoc releases publish no server build, so a server can only install stable or RC versions. */
+export function publishesServerBuild(version: string): boolean {
+  const channel = getVersionChannel(version)
+  return channel !== null && !hasDedicatedReleaseRepo(channel)
+}
+
 /** Dev tags need their publishing repo or links 404. Missing versions use the releases list; latest can fail during GitHub API degradation. */
 export function getReleaseNotesUrlForVersion(version: string | null): string {
   if (version) {
