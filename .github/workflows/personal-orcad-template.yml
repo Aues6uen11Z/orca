@@ -310,12 +310,24 @@ jobs:
             fi
           }
           trap cleanup_draft ERR
+          previous_tag=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 50 --json tagName,isDraft,publishedAt \
+            --jq '[.[] | select(.tagName | startswith("personal-")) | select(.isDraft != true)] | sort_by(.publishedAt // "") | reverse | .[0].tagName // empty')
+          changes=""
+          if [ -n "$previous_tag" ]; then
+            changes=$(gh api "repos/$GITHUB_REPOSITORY/compare/$previous_tag...$GITHUB_SHA" \
+              --jq '.commits[].commit.message | split("\n")[0] | select(startswith("Merge ") | not) | "- " + .' 2>/dev/null \
+              | head -20 || true)
+          fi
+          notes="Personal build of ${GITHUB_SHA}."
+          if [ -n "$changes" ]; then
+            notes+=$'\n\n'"Changes since ${previous_tag}:"$'\n'"${changes}"
+          fi
+          notes+=$'\n\n'"The Windows installer is signed with a self-signed certificate: trust personal-windows-codesign.cer once before installing or auto-updating."
           gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             dist/*-mac.zip dist/*-mac.zip.blockmap dist/latest-mac.yml dist/orca-macos-arm64.dmg \
             dist/orca-windows-setup.exe dist/orca-windows-setup.exe.blockmap dist/stable.yml \
             dist/personal-windows-codesign.cer \
-            --title "Orca $VERSION" --draft \
-            --notes "Personal build of ${GITHUB_SHA}. The Windows installer is signed with a self-signed certificate: trust personal-windows-codesign.cer once before installing or auto-updating."
+            --title "Orca $VERSION" --draft --notes "$notes"
           gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false --latest
           trap - ERR
           for old in $(gh release list --repo "$GITHUB_REPOSITORY" --limit 50 --json tagName,createdAt,publishedAt,isDraft \
