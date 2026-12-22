@@ -18,6 +18,7 @@ import {
   formatNativeChatFileReference,
   getAgentImageHandling
 } from '../../shared/native-chat/input/composer/agent-image-paste'
+import { structuredAgentRuntimeMetadata } from '../runtime/agent-session/installation/structured-agent-runtime-metadata'
 import type { FeishuStore } from './feishu-store-ops'
 import type { Binding } from './feishu-binding'
 import { verifiedOriginal } from './feishu-message'
@@ -202,7 +203,9 @@ export async function feishuInput(
     return { prompt: row.body }
   }
   signal.throwIfAborted()
-  const withImages = getAgentImageHandling(agent) !== 'unsupported'
+  const withImages =
+    getAgentImageHandling(agent) !== 'unsupported' ||
+    structuredAgentRuntimeMetadata(agent)?.definition.capabilities.imagePrompts === true
   if (row.kind === 'image' && !withImages) {
     return {
       prompt: 'The requester sent an image, but this bot’s agent does not accept image attachments.'

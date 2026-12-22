@@ -229,3 +229,46 @@ it('rechecks skipped post images and retains verified text and earlier images if
     await rm(dir, { recursive: true, force: true })
   }
 })
+
+it('attaches post images for Trae because its structured agent declares image prompts', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'feishu-trae-'))
+  const current = vi
+    .spyOn(attachmentRegistry, 'getAgentSessionAttachmentStore')
+    .mockReturnValue(new AgentSessionAttachmentStore(dir, { hasSession: () => true }))
+  try {
+    const post = {
+      ...original,
+      msg_type: 'post',
+      body: {
+        content: JSON.stringify({
+          title: 'Trae caption',
+          content: [
+            [
+              { tag: 'img', image_key: 'img_first' },
+              { tag: 'img', image_key: 'img_second' }
+            ]
+          ]
+        })
+      }
+    }
+    const raw = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==',
+      'base64'
+    )
+    const api = { original: async () => [post], download: vi.fn(async () => raw) }
+    const read = await feishuInput(
+      api,
+      { stored: vi.fn() },
+      verified,
+      { mid: post.message_id, kind: 'post', body: 'post', path: null },
+      'trae',
+      new AbortController().signal
+    )
+    expect(api.download).toHaveBeenCalledTimes(2)
+    expect(read.prompt).toBe('Trae caption')
+    expect(read.storedImages).toHaveLength(2)
+  } finally {
+    current.mockRestore()
+    await rm(dir, { recursive: true, force: true })
+  }
+})
