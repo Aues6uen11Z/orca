@@ -7,11 +7,14 @@ import type { Delivery } from '../external-conversations/external-conversation-t
 import { deliverLocalMessage } from '../external-conversations/local-connector-admission'
 import { localConnectorContextItem } from '../local-connectors/admission'
 import { buildConnectorAsker, openLarkGroupThread } from './lark-bridge-delivery'
-import { larkReplyAccount } from './lark-message-text'
+import { larkGroupContainerId, larkReplyAccount } from './lark-message-text'
 import type { LarkRestClient } from './lark-rest-client'
 import type { LarkRoutedMessage } from './lark-router-types'
 import type { LarkStateStore } from './lark-state-store'
 import { clearLarkTopicHistoryCache, readLarkTopicHistory } from './lark-topic-history'
+import type { LarkGroupConversationMode } from '../../shared/connector-bot-lark-contract'
+import type { LarkAppSettings } from './lark-app-settings'
+import { LARK_MESSAGE_INSTRUCTIONS } from './lark-message-instructions'
 
 const loggedHistoryFailure = new Set<string>()
 
@@ -47,9 +50,23 @@ export async function openOrReuseLarkContainer(params: {
   routed: LarkRoutedMessage
   stateStore: LarkStateStore
   replyInThreadDisabled: Set<string>
+  groupConversationMode?: LarkGroupConversationMode
   now: number
 }) {
   const { client, routed, stateStore, replyInThreadDisabled, now } = params
+  if (
+    routed.isGroup &&
+    params.groupConversationMode === 'shared' &&
+    !routed.existingThreadId &&
+    !routed.event.threadId
+  ) {
+    return {
+      containerId: larkGroupContainerId(routed.event.chatId),
+      statusMessageId: undefined,
+      replyToMessageId: undefined,
+      existingThread: null
+    }
+  }
   const existingThread =
     routed.isGroup && (routed.existingThreadId || routed.event.threadId || routed.event.rootId)
       ? stateStore.findThread(routed.app.appId, {
@@ -213,6 +230,7 @@ export async function deliverLarkTopicTurn(params: {
   existingThread: { lastHandledCreateTime?: string } | null
   stateStore: LarkStateStore
   resolveLocalBotName?: (appId: string) => string | undefined
+  settings?: LarkAppSettings
   timeoutMs?: number
   now: () => number
 }): Promise<{ delivery: Delivery; markAccepted: () => void }> {
@@ -221,8 +239,20 @@ export async function deliverLarkTopicTurn(params: {
     agent: routed.bot.agent,
     target: { kind: 'bot' as const, botId: routed.bot.id },
     prompt: turn.text,
-    asker: buildConnectorAsker({ ...routed, text: turn.text }, turn),
+    asker: (() => {
+      const asker = buildConnectorAsker(
+        { ...routed, text: turn.text },
+        {
+          ...turn,
+          note: [turn.note, LARK_MESSAGE_INSTRUCTIONS].filter(Boolean).join('\n\n')
+        }
+      )
+      return routed.isGroup
+        ? { ...asker, messageRef: `lark:${externalId}:${routed.event.messageId}` }
+        : asker
+    })(),
     reply: { account: larkReplyAccount(routed.app.appId) },
+    ...(params.settings?.defaultModel ? { model: params.settings.defaultModel } : {}),
     ...(images.length > 0 ? { images } : {})
   })
   const ctxParams = { ...params, hasImages: images.length > 0 }

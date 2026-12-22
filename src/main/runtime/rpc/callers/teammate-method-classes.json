@@ -1363,16 +1363,8 @@
     "worktree.persistSortOrder",
     "worktree.releaseBotHome",
     "worktree.resolveCallerParent",
-    "bots.feishuLocal.chats",
-    "bots.feishuLocal.connect",
-    "bots.feishuLocal.members",
-    "bots.feishuLocal.register",
-    "bots.feishuLocal.registerCancel",
-    "bots.feishuLocal.registerWait",
-    "bots.feishuLocal.remove",
-    "bots.feishuLocal.setDefaultModel",
-    "bots.feishuLocal.stageFile",
-    "bots.feishuLocal.state"
+    "bots.lark.authorizeLarkCli",
+    "bots.lark.stageFile"
   ],
   "hostWindow": {
     "refused": ["terminal.reveal"],

@@ -256,7 +256,7 @@ describe('LarkBridge status card recall', () => {
     close()
   })
 
-  it("folds a running turn's own card and posts the answer as a new message when its answer drains before the turn ends", async () => {
+  it("replaces a running turn's own card with the answer when its answer drains before the turn ends", async () => {
     const { bridge, routed, owed, deleted, raw, close } = setup({ outcome: 'accepted' })
     await bridge.dispatchInbound(routed('om_msg_0001')) // status card om_card_1
 
@@ -265,15 +265,16 @@ describe('LarkBridge status card recall', () => {
 
     expect(deleted).toEqual([])
     expect(raw.patchCardMessage).toHaveBeenCalledTimes(1)
-    expect(raw.patchCardMessage).toHaveBeenCalledWith(
-      'om_card_1',
-      expect.objectContaining({
-        schema: '2.0',
-        config: expect.objectContaining({ width_mode: 'compact' })
-      })
-    )
-    expect(raw.sendMessage).toHaveBeenCalledTimes(2)
-    expect(JSON.stringify(raw.sendMessage.mock.calls[1]?.[0]?.content)).toContain('answer 1')
+    expect(raw.patchCardMessage).toHaveBeenCalledWith('om_card_1', {
+      schema: '2.0',
+      config: {
+        wide_screen_mode: true,
+        update_multi: true,
+        summary: { content: 'answer 1' }
+      },
+      body: { elements: [{ tag: 'markdown', content: 'answer 1' }] }
+    })
+    expect(raw.sendMessage).toHaveBeenCalledTimes(1)
     close()
   })
 
@@ -449,7 +450,7 @@ describe('LarkBridge status card recall', () => {
         patchOrder.push('activity:end')
         return
       }
-      patchOrder.push(content.includes('Done') ? 'fold' : 'other')
+      patchOrder.push(content.includes('answer 1') ? 'answer' : 'other')
     })
 
     await bridge.dispatchInbound(routed('om_msg_0001'))
@@ -464,8 +465,8 @@ describe('LarkBridge status card recall', () => {
     activityGate.resolve()
     await drainPromise
 
-    expect(patchOrder).toEqual(['activity:start', 'activity:end', 'fold'])
-    expect(raw.sendMessage).toHaveBeenCalledTimes(2)
+    expect(patchOrder).toEqual(['activity:start', 'activity:end', 'answer'])
+    expect(raw.sendMessage).toHaveBeenCalledTimes(1)
     close()
   })
 
@@ -501,24 +502,20 @@ describe('LarkBridge status card recall', () => {
 
     expect(deleted).toEqual([])
     expect(raw.patchCardMessage).toHaveBeenCalledTimes(2)
-    expect(raw.patchCardMessage).toHaveBeenLastCalledWith(
-      'om_card_1',
-      expect.objectContaining({
-        body: {
-          elements: [
-            expect.objectContaining({
-              tag: 'div',
-              icon: { tag: 'standard_icon', token: 'yes_outlined', color: 'green' }
-            })
-          ]
-        }
-      })
-    )
+    expect(raw.patchCardMessage).toHaveBeenLastCalledWith('om_card_1', {
+      schema: '2.0',
+      config: {
+        wide_screen_mode: true,
+        update_multi: true,
+        summary: { content: 'answer 1' }
+      },
+      body: { elements: [{ tag: 'markdown', content: 'answer 1' }] }
+    })
     expect(
       raw.sendMessage.mock.calls.some((call) =>
         JSON.stringify(call[0]?.content).includes('answer 1')
       )
-    ).toBe(true)
+    ).toBe(false)
     close()
   })
 
@@ -546,7 +543,7 @@ describe('LarkBridge status card recall', () => {
     close()
   })
 
-  it('patches 1-line status + inline plan steps mid-turn, settles to 1-line Done, and posts a clean reply card', async () => {
+  it('patches 1-line status + inline plan steps mid-turn, then replaces it with the answer card', async () => {
     const { bridge, routed, owed, emitActivity, advanceNow, endTurn, raw, close } = setup({
       outcome: 'accepted'
     })
@@ -615,7 +612,7 @@ describe('LarkBridge status card recall', () => {
       })
     )
 
-    // Turn completion settles to 1-line "Done · 18s" with green check icon (no Steps panel) + reply card below.
+    // Turn completion replaces the status card with the answer card, without a footer.
     endTurn()
     owed.push({
       ...answeredRow(1, 'oc_dm'),
@@ -630,29 +627,10 @@ describe('LarkBridge status card recall', () => {
     await bridge.drainReplies(APP)
 
     expect(raw.patchCardMessage).toHaveBeenCalledTimes(3)
-    const foldedCard = raw.patchCardMessage.mock.calls[2]?.[1]
-    expect(JSON.stringify(foldedCard)).not.toContain('"tag":"button"')
-    expect(JSON.stringify(foldedCard)).not.toContain('collapsible_panel')
-    expect(foldedCard).toEqual({
-      schema: '2.0',
-      config: {
-        wide_screen_mode: true,
-        update_multi: true,
-        width_mode: 'compact',
-        summary: { content: 'Done · 18s' }
-      },
-      body: {
-        elements: [
-          {
-            tag: 'div',
-            icon: { tag: 'standard_icon', token: 'yes_outlined', color: 'green' },
-            text: { tag: 'plain_text', content: 'Done · 18s', lines: 1 }
-          }
-        ]
-      }
-    })
-    expect(raw.sendMessage).toHaveBeenCalledTimes(2)
-    expect(raw.sendMessage.mock.calls[1]?.[0]?.content).toEqual({
+    const answerCard = raw.patchCardMessage.mock.calls[2]?.[1]
+    expect(JSON.stringify(answerCard)).not.toContain('"tag":"button"')
+    expect(JSON.stringify(answerCard)).not.toContain('collapsible_panel')
+    expect(answerCard).toEqual({
       schema: '2.0',
       config: {
         wide_screen_mode: true,
@@ -661,11 +639,11 @@ describe('LarkBridge status card recall', () => {
       },
       body: {
         elements: [
-          { tag: 'markdown', content: 'Fixed the typo in README.md and verified the anchor.' },
-          { tag: 'markdown', content: '<font color="grey">Scout</font>' }
+          { tag: 'markdown', content: 'Fixed the typo in README.md and verified the anchor.' }
         ]
       }
     })
+    expect(raw.sendMessage).toHaveBeenCalledTimes(1)
     close()
   })
 
@@ -733,7 +711,7 @@ describe('LarkBridge status card recall', () => {
     }
   })
 
-  it('does not block a fallback reply when clearing the OnIt reaction never settles', async () => {
+  it('does not block a fallback reply when clearing the Get reaction never settles', async () => {
     const externalId = larkConversationExternalId(APP, 'oc_dm')
     const turnUi = new LocalTurnUi<LarkTurnContext, string>({
       removeStatus: async () => undefined

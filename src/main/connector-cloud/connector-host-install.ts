@@ -1,5 +1,4 @@
 // The connector and what moves with it, on any host: the desktop app, Electron `orca serve` and orcad.
-import { FeishuLocalHost } from '../feishu-local/feishu-local-host'
 import { BotAvatarSync } from './bot-avatar-sync'
 import { refreshLinearLoginsIfPresent } from './connector-linear-refresh'
 import { withBotsCloudClient } from './bots-cloud-client'
@@ -58,11 +57,6 @@ export function installConnectorHost({
   kind,
   isFenced
 }: ConnectorHostOptions): ConnectorHost {
-  runtime.feishuLocal = new FeishuLocalHost(
-    runtime,
-    userDataPath,
-    store.getProfileStorageDirectory()
-  )
   const account = () => connectorAccount(userDataPath)
   // The connector's own account sends a share's invite email too, so every host kind emails it.
   const authConfig = getOrcaCloudAuthConfig()
@@ -248,6 +242,7 @@ export function installConnectorHost({
   const larkInstall = installLarkHost({
     deps: {
       userDataPath,
+      runtime,
       getBots: () => store.getBots(),
       seam: () => runtime.getExternalConversationSeam(),
       host: () => runtimeConversationHost(runtime),

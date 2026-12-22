@@ -8,6 +8,7 @@ import type { LarkAppCredential, LarkCredentialStore } from './lark-credential-s
 import type { LarkApiErrorRecord } from './lark-rest-client'
 import type { LarkStateStore } from './lark-state-store'
 import type { LarkWsConnectionState, LarkWsHistoryEntry } from './lark-ws-manager'
+import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 
 export type LarkAppRuntimeState = Omit<
   LarkAppCredential,
@@ -28,6 +29,7 @@ export type LarkOwnerPairedMetadata = {
 
 export type LarkHostServiceDeps = {
   userDataPath: string
+  runtime?: OrcaRuntimeService
   getBots: () => readonly Bot[]
   seam: () => ExternalConversationSeam | null
   host: () => ExternalConversationHost

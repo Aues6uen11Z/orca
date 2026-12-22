@@ -26,7 +26,7 @@ import {
   LarkCredentialStore,
   type LarkAppCredentialInput
 } from '../../../lark/lark-credential-store'
-import { buildLarkDiagnosticsBundle } from '../../../lark/lark-diagnostics'
+import { authorizeLarkCliResult, larkDiagnosticsResult } from '../../../lark/lark-rpc-handlers'
 import { reportLarkConnectError } from '../../../lark/lark-probe-error'
 import { LarkRestClient } from '../../../lark/lark-rest-client'
 import type { LarkHostService } from '../../../lark/lark-host-service'
@@ -40,6 +40,8 @@ import {
   toLarkAppStatus
 } from '../../../lark/lark-setup-service'
 import { defineMethod, type RpcContext } from '../core'
+import { BotLarkGeneratedFile } from '../../../../shared/rpc-contract/bots-lark-params'
+import { stageLarkGeneratedFile } from '../../../lark/lark-stage-file'
 
 const ok = <T>(value: T): ConnectorLarkResult<T> => ({ ok: true, value })
 const fail = <T>(error: string): ConnectorLarkResult<T> => ({ ok: false, error })
@@ -267,7 +269,9 @@ export const BOT_LARK_METHODS = [
         await ctx.runtime.bots
           .update(botId, (saved) => ({
             larkApps: (saved.larkApps ?? []).filter((entry) => entry.appId !== appId),
-            members: saved.members.filter((m) => !(m.source === 'lark' && m.workspaceId === appId))
+            members: saved.members.filter(
+              (m) => !((m.source === 'lark' || m.source === 'lark-p2p') && m.workspaceId === appId)
+            )
           }))
           .catch((error: unknown) => {
             if (!(error instanceof Error && error.message === 'bot_not_found')) {
@@ -278,30 +282,26 @@ export const BOT_LARK_METHODS = [
       })
   }),
   defineMethod({
+    name: 'bots.lark.stageFile',
+    permission: 'workspace',
+    share: 'not-shared',
+    params: BotLarkGeneratedFile,
+    handler: (params, context) => stageLarkGeneratedFile(params, context)
+  }),
+  defineMethod({
+    name: 'bots.lark.authorizeLarkCli',
+    permission: 'accounts-admin',
+    share: 'not-shared',
+    params: BotLarkAppId,
+    handler: ({ appId }, ctx): Promise<ConnectorLarkResult<{ sent: boolean }>> =>
+      larkRpc.withHost(ctx, (host) => authorizeLarkCliResult(host, appId))
+  }),
+  defineMethod({
     name: 'bots.lark.exportDiagnostics',
     permission: 'accounts-admin',
     share: 'not-shared',
     params: BotLarkAppId,
     handler: ({ appId }, ctx): Promise<ConnectorLarkResult<ConnectorLarkDiagnosticsResult>> =>
-      larkRpc.withHost(ctx, async (host) => {
-        const app = (await host.listAppStates()).find((entry) => entry.appId === appId)
-        if (!app) {
-          return fail('app_not_found')
-        }
-        return ok({
-          json: JSON.stringify(
-            buildLarkDiagnosticsBundle({
-              region: app.region,
-              appId: app.appId,
-              wsState: app.wsState,
-              wsHistory: app.wsHistory,
-              apiErrors: app.apiErrors,
-              groupMsgStatus: app.groupMsgStatus
-            }),
-            null,
-            2
-          )
-        })
-      })
+      larkRpc.withHost(ctx, (host) => larkDiagnosticsResult(host, appId))
   })
 ]

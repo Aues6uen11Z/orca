@@ -133,7 +133,6 @@ export function DirectAppRow({
     connector &&
     connector.id !== 'google' &&
     connector.id !== 'imessage' &&
-    connector.id !== 'feishu-local' &&
     !full &&
     !startupError
       ? connector.id === 'github'

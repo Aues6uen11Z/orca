@@ -20,7 +20,7 @@ import { lazyZodSchema } from '../schema/lazy-zod-schema'
 import { DISCORD_SNOWFLAKE_PATTERN } from '../connector-bot-discord-contract'
 import { BOT_AGENTS } from './bot-agents'
 import { TELEGRAM_NUMERIC_ID_PATTERN } from '../connector-bot-telegram-contract'
-import { LarkRegionSchema } from '../connector-bot-lark-contract'
+import { LarkGroupConversationModeSchema, LarkRegionSchema } from '../connector-bot-lark-contract'
 
 export { BOT_AGENTS, BOT_HELD_BACK_AGENTS } from './bot-agents'
 
@@ -70,11 +70,15 @@ export const BotMemberSchema = lazyZodSchema(() =>
       /** May also ask the bot in a private chat, where that takes a grant of its own (Feishu). Absent, in its group threads only. */
       direct: z.literal(true).optional().catch(undefined)
     })
-    .transform((member) =>
-      member.source === 'feishu-local' && !member.chatId && member.direct
-        ? { ...member, source: 'feishu-local-p2p', direct: undefined }
-        : member
-    )
+    .transform((member) => {
+      if (member.source === 'feishu-local' && !member.chatId && member.direct) {
+        return { ...member, source: 'feishu-local-p2p', direct: undefined }
+      }
+      if (member.source === 'lark' && !member.chatId && member.direct) {
+        return { ...member, source: 'lark-p2p', direct: undefined }
+      }
+      return member
+    })
 )
 
 export const BotNotificationsSchema = lazyZodSchema(() =>
@@ -135,7 +139,9 @@ export const BotLarkAppSchema = lazyZodSchema(() =>
     botName: z.string().optional(),
     tenantName: z.string().optional(),
     ownerOpenId: z.string().optional(),
-    ownerName: z.string().optional()
+    ownerName: z.string().optional(),
+    defaultModel: z.string().min(1).nullable().optional().catch(undefined),
+    groupConversationMode: LarkGroupConversationModeSchema.optional().catch(undefined)
   })
 )
 

@@ -90,7 +90,6 @@ async function postRegistrationForm(
 }
 
 async function encodeLarkAddons(addons: {
-  preset: boolean
   scopes: { tenant: readonly string[] }
   events: { items: { tenant: readonly string[] } }
   callbacks: { items: readonly string[] }
@@ -115,13 +114,12 @@ async function buildLarkRegistrationUrl(
   url.searchParams.set('name', input.botName)
   url.searchParams.set('desc', input.botDesc ?? `Ask ${input.botName} from Feishu or Lark.`)
   const encodedAddons = await encodeLarkAddons({
-    preset: false,
     scopes: { tenant: [...LARK_SETUP_TENANT_SCOPES] },
     events: { items: { tenant: [...LARK_TENANT_EVENTS] } },
     callbacks: { items: [...LARK_CALLBACKS] }
   })
   url.searchParams.set('addons', encodedAddons)
-  url.searchParams.set('createOnly', 'true')
+  // Without createOnly the landing page also lets people pick an existing app.
   return url.toString()
 }
 

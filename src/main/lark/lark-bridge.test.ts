@@ -55,6 +55,7 @@ type RecordedStart = {
   prompt: string
   role?: string
   replyAccount?: string
+  model?: string
   noAccessCount: number
 }
 
@@ -89,6 +90,7 @@ function makeFakeSeam() {
         target: { botId: string }
         prompt: string
         reply?: { account: string }
+        model?: string
         asker?: { role: string; context: { kind: string }[] }
       }
     ) => {
@@ -103,6 +105,7 @@ function makeFakeSeam() {
         prompt: input.prompt,
         role: input.asker?.role,
         replyAccount: input.reply?.account,
+        ...(input.model ? { model: input.model } : {}),
         noAccessCount: input.asker?.context.filter((c) => c.kind === 'no_access').length ?? 0
       })
       return { conversation: key, initial }
@@ -632,6 +635,29 @@ describe('LarkHostService + LarkBridge', () => {
     expect(server.ops.filter((op) => op.content?.includes('Overlap answer two.'))).toHaveLength(1)
   })
 
+  it('uses the app default model and shared group conversation mode from the bot record', async () => {
+    const { server, bots, fake } = await createHarness()
+    bots[0]!.larkApps = [
+      {
+        appId: APP_SCOUT,
+        region: 'feishu',
+        defaultModel: 'gpt-5',
+        groupConversationMode: 'shared'
+      }
+    ]
+    await server.pushEvent(
+      APP_SCOUT,
+      'im.message.receive_v1',
+      groupMention('om_group_shared', 'oc_shared')
+    )
+    await vi.waitFor(() => expect(fake.starts).toHaveLength(1))
+    expect(fake.starts[0]).toMatchObject({
+      externalId: `${APP_SCOUT}:group:oc_shared`,
+      prompt: 'run check',
+      model: 'gpt-5'
+    })
+  })
+
   it('falls back to plain reply and logs when reply_in_thread is rejected, remembering fallback for later sends', async () => {
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     const { server, service, fake, replyOutbox } = await createHarness({
@@ -673,22 +699,15 @@ describe('LarkHostService + LarkBridge', () => {
       expect(
         server.ops.some(
           (op) =>
-            op.kind === 'reply' &&
-            op.targetId === 'om_plain_root' &&
-            op.messageId !== statusOp.messageId &&
-            op.replyInThread === false &&
+            op.kind === 'patch' &&
+            op.messageId === statusOp.messageId &&
             op.content?.includes('Plain reply answer delivered.')
         )
       ).toBe(true)
     )
     expect(
-      server.ops.some(
-        (op) =>
-          op.kind === 'patch' &&
-          op.messageId === statusOp.messageId &&
-          op.content?.includes('Done · 3s')
-      )
-    ).toBe(true)
+      server.ops.filter((op) => op.kind === 'reply' && op.targetId === 'om_plain_root')
+    ).toHaveLength(1)
     expect(server.ops.filter((op) => op.kind === 'delete')).toEqual([])
 
     // A later send in the same chat skips reply_in_thread without logging a second fallback warning.

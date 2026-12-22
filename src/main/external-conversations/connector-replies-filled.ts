@@ -2,7 +2,6 @@ type ReplyDrainer = { repliesFilled(): void } | null | undefined
 
 export type ReplyDrainers = {
   getConnectorCloud?: () => ReplyDrainer
-  feishuLocal?: ReplyDrainer
   telegramHost?: ReplyDrainer
   larkHost?: ReplyDrainer
   imessageHost?: ReplyDrainer
@@ -12,7 +11,6 @@ export type ReplyDrainers = {
 export function wakeReplyDrainers(runtime: ReplyDrainers): void {
   ;[
     runtime.getConnectorCloud?.(),
-    runtime.feishuLocal,
     runtime.telegramHost,
     runtime.larkHost,
     runtime.imessageHost

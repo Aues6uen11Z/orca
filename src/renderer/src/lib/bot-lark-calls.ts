@@ -41,6 +41,8 @@ export function botLarkCalls(hostId: ExecutionHostId) {
     disconnect: (args: { botId: string; appId: string }) =>
       call<undefined>(hostId, 'bots.lark.disconnect', args),
     exportDiagnostics: (args: { appId: string }) =>
-      call<ConnectorLarkDiagnosticsResult>(hostId, 'bots.lark.exportDiagnostics', args)
+      call<ConnectorLarkDiagnosticsResult>(hostId, 'bots.lark.exportDiagnostics', args),
+    authorizeLarkCli: (args: { appId: string }) =>
+      call<{ sent: boolean }>(hostId, 'bots.lark.authorizeLarkCli', args)
   }
 }

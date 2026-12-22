@@ -1,4 +1,4 @@
-// Bounded tracker for connector acknowledgement reactions (Lark OnIt, Telegram 👀).
+// Bounded tracker for connector acknowledgement reactions (Lark Get, Telegram 👀).
 type Entry<T> = {
   accountId: string
   messageId: string

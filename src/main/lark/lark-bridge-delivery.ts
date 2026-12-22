@@ -16,6 +16,7 @@ import { LarkApiError } from './lark-http-transport'
 import {
   larkConversationExternalId,
   parseLarkConversationExternalId,
+  parseLarkGroupContainerId,
   parseLarkOwnerOpenIdContainer
 } from './lark-message-text'
 import type { LarkRestClient } from './lark-rest-client'
@@ -51,6 +52,10 @@ export function resolveLarkDeliveryTarget(
     return null
   }
   const botName = getBotNameForApp(appId)
+  const sharedGroupChatId = parseLarkGroupContainerId(parsed.containerId)
+  if (sharedGroupChatId) {
+    return { appId, botName, chatId: sharedGroupChatId, isGroup: true }
+  }
   const ownerOpenId = parseLarkOwnerOpenIdContainer(parsed.containerId)
   if (ownerOpenId) {
     return { appId, botName, chatId: ownerOpenId, receiveIdType: 'open_id', isGroup: false }
@@ -220,13 +225,13 @@ export async function deliverLarkAnswer(
   client: LarkRestClient,
   target: LarkDeliveryTarget,
   markdown: string,
-  footerText: string,
+  footerText?: string,
   options: {
-    replyInThreadDisabled: Set<string>
+    replyInThreadDisabled?: Set<string>
     uuid?: string
     updateStatusCard?: (card: LarkCard2) => Promise<boolean>
     statusCardMessageId?: string
-  }
+  } = {}
 ): Promise<string | undefined> {
   const delivery = prepareAnswerDelivery({ markdown, footerText })
   if (delivery.mode === 'card') {

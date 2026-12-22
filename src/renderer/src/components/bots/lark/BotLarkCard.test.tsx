@@ -76,6 +76,7 @@ describe('BotLarkCard status states and credential update', () => {
       wsState: 'connected'
     }
     Reflect.set(window, 'api', {
+      preflight: { detectAgents: async () => [] },
       runtime: {
         call: async ({ method, params }: { method: string; params?: unknown }) => {
           if (method === 'bots.lark.state') {

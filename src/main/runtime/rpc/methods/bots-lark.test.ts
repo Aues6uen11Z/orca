@@ -224,10 +224,13 @@ describe('BOT_LARK_METHODS', () => {
         'bots.lark.checkApproval': { appId: APP_ID },
         'bots.lark.people': { appId: APP_ID, query: '' },
         'bots.lark.disconnect': { botId: 'bot-scout', appId: APP_ID },
-        'bots.lark.exportDiagnostics': { appId: APP_ID }
+        'bots.lark.exportDiagnostics': { appId: APP_ID },
+        'bots.lark.authorizeLarkCli': { appId: APP_ID }
       }
-      expect(BOT_LARK_METHODS).toHaveLength(10)
-      for (const method of BOT_LARK_METHODS) {
+      expect(BOT_LARK_METHODS).toHaveLength(12)
+      for (const method of BOT_LARK_METHODS.filter(
+        (entry) => entry.name !== 'bots.lark.stageFile'
+      )) {
         const res = await callMethod(method.name, sampleParams[method.name], ctx)
         expect(res, method.name).toEqual({ ok: false, error: BOT_LARK_OFF })
       }

@@ -17,11 +17,6 @@ import { openTelegramSetup } from './telegram/TelegramSetupMount'
 import type { Bot } from '../../../../shared/bot-types'
 import { googleBotConnectState } from '../../../../shared/google/google-bot-connect-state'
 
-const BotFeishuSetup = lazy(() =>
-  import('./feishu/BotFeishuSetup').then((module) => ({
-    default: module.BotFeishuSetup
-  }))
-)
 const IMessageSetupDialog = lazy(() => import('./imessage/IMessageSetupDialog'))
 const BotLinearSetupDialog = lazy(() =>
   import('./linear/BotLinearSetupDialog').then((module) => ({
@@ -113,9 +108,6 @@ export function useConnectorSetup(bot: Bot): {
   }
   const dialogs = (
     <Suspense fallback={null}>
-      {setupOpen === 'feishu-local' ? (
-        <BotFeishuSetup key={bot.id} bot={bot} onClose={() => setSetupOpen(null)} />
-      ) : null}
       {setupOpen === 'imessage' && (
         <IMessageSetupDialog key={bot.hostId + bot.id} bot={bot} close={() => setSetupOpen(null)} />
       )}

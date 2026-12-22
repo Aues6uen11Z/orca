@@ -257,24 +257,14 @@ describe('Lark quiet progress card flows', () => {
       config: {
         wide_screen_mode: true,
         update_multi: true,
-        width_mode: 'compact',
-        summary: { content: 'Done · 42s' }
+        summary: { content: 'Fixed the typo in README.md.' }
       },
       body: {
-        elements: [
-          {
-            tag: 'div',
-            icon: { tag: 'standard_icon', token: 'yes_outlined', color: 'green' },
-            text: { tag: 'plain_text', content: 'Done · 42s', lines: 1 }
-          }
-        ]
+        elements: [{ tag: 'markdown', content: 'Fixed the typo in README.md.' }]
       }
     })
     expect(JSON.stringify(settledCard)).not.toContain('docs:check')
-    expect(raw.replyMessage).toHaveBeenCalledTimes(2)
-    expect(JSON.stringify(raw.replyMessage.mock.calls[1]?.[0]?.content)).toContain(
-      'Fixed the typo in README.md.'
-    )
+    expect(raw.replyMessage).toHaveBeenCalledTimes(1)
     close()
   })
 
@@ -337,23 +327,13 @@ describe('Lark quiet progress card flows', () => {
         config: {
           wide_screen_mode: true,
           update_multi: true,
-          width_mode: 'compact',
-          summary: { content: 'Done · 14s' }
+          summary: { content: 'Legacy turn answer.' }
         },
         body: {
-          elements: [
-            {
-              tag: 'div',
-              icon: { tag: 'standard_icon', token: 'yes_outlined', color: 'green' },
-              text: { tag: 'plain_text', content: 'Done · 14s', lines: 1 }
-            }
-          ]
+          elements: [{ tag: 'markdown', content: 'Legacy turn answer.' }]
         }
       })
-      expect(raw.sendMessage).toHaveBeenCalledTimes(1)
-      expect(JSON.stringify(raw.sendMessage.mock.calls[0]?.[0]?.content)).toContain(
-        'Legacy turn answer.'
-      )
+      expect(raw.sendMessage).not.toHaveBeenCalled()
       close()
     } finally {
       rmSync(dir, { recursive: true, force: true })
@@ -533,7 +513,7 @@ describe('Lark quiet progress card flows', () => {
     store.close()
   })
 
-  it('includes the bot name footer when posting a Stopped card with no status card to patch', async () => {
+  it('posts a Stopped card without the bot name footer when no status card can be patched', async () => {
     const { bridge, owed, raw, dmExternalId, close } = setupFlow()
     owed.push({
       account: larkReplyAccount(APP),
@@ -567,8 +547,7 @@ describe('Lark quiet progress card flows', () => {
             tag: 'div',
             icon: { tag: 'standard_icon', token: 'stop_outlined', color: 'grey' },
             text: { tag: 'plain_text', content: 'Stopped', lines: 1 }
-          },
-          { tag: 'markdown', content: '<font color="grey">Atlas</font>' }
+          }
         ]
       }
     })

@@ -1,4 +1,3 @@
-import type { FeishuLocalHost } from '../feishu-local/feishu-local-host'
 import type { BotSessionHooks } from '../bots/bot-turn-ended'
 import { UNSET_BOT_SESSION_HOOKS } from '../bots/bot-session-hooks-unset'
 import { join } from 'node:path'
@@ -222,8 +221,6 @@ export abstract class OrcaRuntimeWithBots extends OrcaRuntimeWithBotTeamShare {
     showManagedTerminalWorkspace: (...args) => this.showManagedTerminalWorkspace(...args),
     linkStore: () => this.store
   }
-
-  feishuLocal: FeishuLocalHost | null = null
 
   /** The runtime's one bots DB worker: every bot store's SQL runs in it, off this thread. */
   readonly botsDb = this.createBotsDbWorkerClient()

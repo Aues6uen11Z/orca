@@ -212,14 +212,14 @@ describe('Feishu/Lark monthly API quota pause (99991403)', () => {
         expect(calls).toHaveLength(expectedCallsBefore + 1)
       }
 
-      // 4. Quota recovers: crossing the 6h boundary folds the saved status card and posts all saved replies.
+      // 4. Quota recovers: crossing the 6h boundary patches the saved status card and posts remaining replies.
       serverMode = 'ok'
       await vi.advanceTimersByTimeAsync(1)
       expect(sent).toEqual(new Set(['d_other', 'd_q1', 'd_q2', 'd_q3']))
       expect(
         calls.filter((c) => c.startsWith(`PATCH /open-apis/im/v1/messages/${statusCardId}`))
       ).toHaveLength(6)
-      expect(calls.filter((c) => c.startsWith('POST /open-apis/im/v1/messages'))).toHaveLength(3)
+      expect(calls.filter((c) => c.startsWith('POST /open-apis/im/v1/messages'))).toHaveLength(2)
 
       // 5. Successful send reset the backoff: next 99991403 pauses for 1h (not 6h).
       serverMode = 'quota'

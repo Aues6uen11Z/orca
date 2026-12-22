@@ -35486,18 +35486,14 @@
       },
       "whoCanAsk": {
         "peopleIn": "Personnes dans {{org}}",
-        "outsiders": "Toutes les autres personnes dans {{org}} sont informées que seuls le propriétaire ou les personnes invitées peuvent solliciter le bot.",
         "notYet": "Reconnectez {{service}} pour ajouter des personnes depuis {{org}}.",
         "groupTag": "Groupe",
         "addOneGroup": "Ajouter 1 groupe",
         "addManyGroups": "Ajouter {{count}} groupes",
         "loadFailedWithGroups": "Impossible de charger les personnes ou les groupes de {{service}}. Réessayez.",
         "searchInWithGroups": "Rechercher des groupes ou des personnes dans {{org}}",
-        "groupsHeading": "Groupes de {{service}}",
-        "addPeopleOrGroups": "Ajouter des personnes ou des groupes",
         "noMatchWithGroups": "Aucun groupe ni aucune personne ne correspond à « {{query}} »",
         "noMatchWithGroupsDetail": "Vous trouverez ici les groupes dont {{name}} fait partie et les personnes que le bot a vues dans {{org}}.",
-        "outsidersWithGroups": "Les autres personnes de {{org}} qui ne font pas partie de {{groups}} sont informées que seuls le propriétaire et les personnes invitées peuvent solliciter le bot.",
         "groupNoteOne": "Les membres de {{groups}} peuvent solliciter {{name}} en le mentionnant avec @ dans ce groupe. Ils ne peuvent ni lui envoyer de messages privés ni approuver des actions.",
         "groupNoteMany": "Les membres de {{groups}} peuvent solliciter {{name}} en le mentionnant avec @ dans ces groupes. Ils ne peuvent ni lui envoyer de messages privés ni approuver des actions."
       },
@@ -35733,18 +35729,7 @@
       "thisChatOnly": "Ce chat uniquement",
       "defaultStays": "L’agent par défaut de {{name}} reste {{agent}}. Changez-le dans le Home Chat pour le modifier."
     },
-    "feishu": {
-      "scan": "Scannez avec Feishu pour créer une application pour ce bot, ou choisissez une application existante sur la même page.",
-      "qrAlt": "Code QR de l’application Feishu",
-      "scanHint": "Scannez avec Feishu, puis confirmez l’application. Le code expire dans {{minutes}} minutes.",
-      "openLink": "Ouvrir dans le navigateur",
-      "manual": "Utiliser les identifiants d’une application existante",
-      "create": "Créer une application Feishu",
-      "credentialsRequired": "L’hôte n’a pas pu ouvrir le secret d’application enregistré. Déconnectez puis reconnectez l’application.",
-      "error": "L’application Feishu n’a pas pu être connectée. Réessayez ou saisissez les identifiants d’une application existante.",
-      "listening": "À l’écoute de vos DM Feishu vérifiés, des sujets de groupe et des actions de carte.",
-      "scopes": "L’application nécessite des connexions longues, l’événement Réception de message et le rappel d’action de carte. Si aucun message n’arrive, vérifiez-les dans la console développeur et publiez une version."
-    }
+    "feishu": {}
   },
   "plugins": {
     "catalogWindowsGitMissing": "Orca ne trouve pas Git sous Windows. Git dans WSL seul ne suffit pas. Installez Git pour Windows ou ajoutez Git au PATH de Windows, puis redémarrez Orca et actualisez.",

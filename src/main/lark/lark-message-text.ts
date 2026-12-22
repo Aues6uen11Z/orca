@@ -99,6 +99,17 @@ export async function resolveLarkOwnerPlace<
   return best
 }
 
+export const LARK_GROUP_CONTAINER_PREFIX = 'group:'
+
+export const larkGroupContainerId = (chatId: string): string =>
+  `${LARK_GROUP_CONTAINER_PREFIX}${chatId}`
+
+export function parseLarkGroupContainerId(containerId: string): string | null {
+  return containerId.startsWith(LARK_GROUP_CONTAINER_PREFIX)
+    ? containerId.slice(LARK_GROUP_CONTAINER_PREFIX.length) || null
+    : null
+}
+
 export function larkConversationExternalId(appId: string, containerId: string): string {
   return `${appId}:${containerId}`
 }

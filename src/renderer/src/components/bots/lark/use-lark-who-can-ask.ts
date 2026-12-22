@@ -2,13 +2,19 @@ import { useMemo } from 'react'
 import { useTranslate } from '@/i18n/use-translate'
 import { botLarkCalls } from '@/lib/bot-lark-calls'
 import { useBotLark } from '@/lib/bot-lark-state'
-import { larkMembersOf, type Bot, type BotLarkApp } from '../../../../../shared/bot-types'
+import type { Bot, BotLarkApp } from '../../../../../shared/bot-types'
 import { CONNECTOR_CLIENT_LIMITS } from '../../../../../shared/connectors/connector-cloud-contract'
+import {
+  LARK_ALL_MEMBERS,
+  LARK_DIRECT_SOURCE,
+  larkDirectMembersOf,
+  larkGroupMembersOf
+} from '../../../../../shared/bots/lark-members'
 import type { BotWhoCanAskService } from '../BotWhoCanAskList'
 import { larkCardFace } from './bot-lark-card-face'
 
-/** A bot's Feishu/Lark app › People with access, shared by its connector card and Who can ask. */
-export function useLarkWhoCanAsk(bot: Bot, app: BotLarkApp): BotWhoCanAskService {
+/** A bot's Feishu/Lark app › people or groups with access, scoped by group or private chat. */
+export function useLarkWhoCanAsk(bot: Bot, app: BotLarkApp, chatId?: string): BotWhoCanAskService {
   const t = useTranslate()
   const view = useBotLark(bot.hostId)
   const face = larkCardFace(app, view)
@@ -27,30 +33,25 @@ export function useLarkWhoCanAsk(bot: Bot, app: BotLarkApp): BotWhoCanAskService
   const ownerName = face.live?.ownerName ?? app.ownerName ?? null
 
   return useMemo((): BotWhoCanAskService => {
-    const listedGroupNames = larkMembersOf(bot.members, app.appId)
-      .filter((member) => member.kind === 'group')
-      .map((member) => member.name || member.id)
     return {
-      listed: (members) => larkMembersOf(members, app.appId),
-      stamp: { source: 'lark', workspaceId: app.appId },
+      listed: (members) =>
+        (chatId
+          ? larkGroupMembersOf(members, app.appId, chatId)
+          : larkDirectMembersOf(members, app.appId)
+        ).filter((member) => member.id !== LARK_ALL_MEMBERS),
+      stamp: chatId
+        ? { source: 'lark', workspaceId: app.appId, chatId }
+        : { source: LARK_DIRECT_SOURCE, workspaceId: app.appId },
       max: CONNECTOR_CLIENT_LIMITS.maxBotWorkspaceMembers,
       search: async (query) => {
         const res = await botLarkCalls(bot.hostId).people({ appId: app.appId, query })
         if (!res.ok) {
           return res
         }
-        const groups = (res.value.groups ?? []).map((g) => ({
-          id: g.chatId,
-          name: g.name || g.chatId,
-          group: true as const
-        }))
         const members = res.value.people.map((p) => ({ id: p.openId, name: p.name || p.openId }))
         return {
           ok: true,
-          value: {
-            members: [...groups, ...members],
-            complete: res.value.complete ?? true
-          }
+          value: { members, complete: res.value.complete ?? true }
         }
       },
       errorMessage: () =>
@@ -59,14 +60,13 @@ export function useLarkWhoCanAsk(bot: Bot, app: BotLarkApp): BotWhoCanAskService
           'Could not load people or groups from {{service}}. Try again.',
           { service }
         ),
-      searchPlaceholder: t(
-        'bots.lark.whoCanAsk.searchInWithGroups',
-        'Search groups or people in {{org}}',
-        { org: place }
-      ),
-      groupsHeading: t('bots.lark.whoCanAsk.groupsHeading', '{{service}} groups', { service }),
+      searchPlaceholder: chatId
+        ? t('bots.feishu.peopleSearch', 'Search by name or Feishu ID')
+        : t('bots.lark.whoCanAsk.searchInWithGroups', 'Search groups or people in {{org}}', {
+            org: place
+          }),
       peopleHeading: t('bots.lark.whoCanAsk.peopleIn', 'People in {{org}}', { org: place }),
-      addLabel: t('bots.lark.whoCanAsk.addPeopleOrGroups', 'Add people or groups'),
+      addLabel: t('bots.whoCanAsk.addPeople', 'Add people'),
       noMatch: (query) => ({
         title: t(
           'bots.lark.whoCanAsk.noMatchWithGroups',
@@ -85,16 +85,14 @@ export function useLarkWhoCanAsk(bot: Bot, app: BotLarkApp): BotWhoCanAskService
       connector: service,
       workspace: tenant,
       outsiders: ready
-        ? listedGroupNames.length > 0
+        ? chatId
           ? t(
-              'bots.lark.whoCanAsk.outsidersWithGroups',
-              'Everyone else in {{org}} outside {{groups}} is told that only the owner or invited people can ask.',
-              { org: place, groups: listedGroupNames.join(', ') }
+              'bots.feishu.groupAccessHint',
+              'Only the people listed here can ask in this group. Every message, including topic replies, must @mention the bot.'
             )
           : t(
-              'bots.lark.whoCanAsk.outsiders',
-              'Everyone else in {{org}} is told that only the owner or invited people can ask.',
-              { org: place }
+              'bots.feishu.directAccessHint',
+              'Private chats are closed to others by default. People listed here can message the bot privately; this grants no group access.'
             )
         : null,
       notYet: t('bots.lark.whoCanAsk.notYet', 'Reconnect {{service}} to add people from {{org}}.', {
@@ -105,8 +103,8 @@ export function useLarkWhoCanAsk(bot: Bot, app: BotLarkApp): BotWhoCanAskService
   }, [
     app.appId,
     bot.hostId,
-    bot.members,
     bot.name,
+    chatId,
     ownerId,
     ownerName,
     place,

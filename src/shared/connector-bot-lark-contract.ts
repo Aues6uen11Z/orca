@@ -13,6 +13,12 @@ export const LarkGroupMsgStatusSchema = lazyZodSchema(() => z.enum(LARK_GROUP_MS
 
 export const BOT_LARK_OFF = 'lark_off'
 
+export const LARK_GROUP_CONVERSATION_MODES = ['topic', 'shared'] as const
+export type LarkGroupConversationMode = (typeof LARK_GROUP_CONVERSATION_MODES)[number]
+export const LarkGroupConversationModeSchema = lazyZodSchema(() =>
+  z.enum(LARK_GROUP_CONVERSATION_MODES)
+)
+
 export const LARK_CONNECT_ERRORS = {
   platformPolicy: 'platform_policy',
   botFeatureDisabled: 'bot_feature_disabled',

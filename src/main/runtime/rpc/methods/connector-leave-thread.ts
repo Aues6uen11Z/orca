@@ -63,19 +63,20 @@ export const CONNECTOR_LEAVE_THREAD_METHOD = defineMethod({
     if (!seam || !key) {
       throw new ConnectorActError('not_a_thread', NOT_A_THREAD)
     }
-    const feishu =
-      key.source === 'feishu-local' &&
-      (await runtime.feishuLocal?.isGroupThread(bot.id, key.externalId))
-    if (!feishu && key.source !== 'slack') {
+    const lark =
+      key.source === 'lark' &&
+      Boolean(runtime.larkHost?.isGroupConversation(bot.id, key.externalId))
+    const localThread = lark
+    if (!localThread && key.source !== 'slack') {
       throw new ConnectorActError('not_a_thread', NOT_A_THREAD)
     }
     const slackKey: ConnectorConversation = { source: 'slack', externalId: key.externalId }
-    const threadKey: ConnectorConversation = feishu
+    const threadKey: ConnectorConversation = localThread
       ? { source: key.source, externalId: key.externalId }
       : slackKey
     const store = runtime.requireStore()
     const thread = readThreadMute(store, threadKey)
-    const slackPlace = feishu
+    const slackPlace = localThread
       ? undefined
       : (target.slackPlace ??
         (typeof thread === 'object' && thread !== null ? thread.slackPlace : undefined))
@@ -83,14 +84,14 @@ export const CONNECTOR_LEAVE_THREAD_METHOD = defineMethod({
       !thread ||
       thread === 'not_bot' ||
       thread.botId !== bot.id ||
-      (!feishu &&
+      (!localThread &&
         !isBotSlackChannelThread({ ...slackKey, ...(slackPlace ? { slackPlace } : {}) }, true))
     ) {
       throw new ConnectorActError('not_a_thread', NOT_A_THREAD)
     }
     // Only an @mention brings it back: never leave where the cloud can't say there was one.
     if (
-      !feishu &&
+      !localThread &&
       !runtime.getConnectorCloud()?.cloudFeatures()?.has(CONNECTOR_CLOUD_MENTIONED_FEATURE)
     ) {
       throw new ConnectorActError('leave_unavailable', LEAVE_THREAD_REFUSALS.leave_unavailable)
@@ -113,6 +114,11 @@ export const CONNECTOR_LEAVE_THREAD_METHOD = defineMethod({
       await leaveFrom(runtime, sessionId, threadKey, slackPlace, turnId, seam, store)
     } finally {
       release()
+    }
+    if (lark) {
+      void runtime.larkHost
+        ?.sendConversationText(bot.id, key.externalId, '已停止跟进本话题；再次 @ 我即可继续。')
+        .catch(() => undefined)
     }
     // The turn's end posts the line, after its answer; the link keeps it owed until then.
     return { ok: true as const }

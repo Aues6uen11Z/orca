@@ -310,7 +310,7 @@ export function applyBotUpdates(bot: Bot, updates: BotHostUpdates): Bot {
     const appIds = new Set(rest.larkApps.map((app) => app.appId))
     next.members = next.members.filter(
       (member) =>
-        botMemberSource(member) !== 'lark' ||
+        (botMemberSource(member) !== 'lark' && botMemberSource(member) !== 'lark-p2p') ||
         member.workspaceId === undefined ||
         appIds.has(member.workspaceId)
     )

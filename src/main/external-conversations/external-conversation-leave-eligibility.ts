@@ -35,6 +35,9 @@ export function askedInThread(
       person && asker.messageRef?.startsWith(`feishu-local:${conversation.externalId}:`) === true
     )
   }
+  if (conversation.source === 'lark') {
+    return person && asker.messageRef?.startsWith(`lark:${conversation.externalId}:`) === true
+  }
   const threadKey = isSlackChannelThread(conversation) ? slackThreadKeyOf(conversation) : null
   return threadKey !== null && person && slackThreadOfRef(asker.messageRef) === threadKey
 }
@@ -48,7 +51,7 @@ export function leaveEligibleBatch(
 ): { leaveEligible?: true } {
   const askers = [head, ...later.map((each) => each.asker)]
   return link.bot &&
-    ['slack', 'feishu-local'].includes(link.source) &&
+    ['slack', 'feishu-local', 'lark'].includes(link.source) &&
     askers.every((asker) => asker !== undefined && askedInThread(asker, link))
     ? { leaveEligible: true }
     : {}

@@ -43,7 +43,7 @@ const sameMember = (a: BotMember, b: BotMember): boolean =>
   a.id === b.id &&
   botMemberSource(a) === botMemberSource(b) &&
   a.workspaceId === b.workspaceId &&
-  (botMemberSource(a) !== 'feishu-local' || a.chatId === b.chatId)
+  (!['feishu-local', 'lark'].includes(botMemberSource(a)) || a.chatId === b.chatId)
 
 /** Those people added after the rest, each once; or why they can't all be. */
 export function planBotMemberAdds(

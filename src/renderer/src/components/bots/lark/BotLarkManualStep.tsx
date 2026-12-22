@@ -109,7 +109,7 @@ export function LarkManualStep(
               type="button"
               variant="link"
               size="inlineText"
-              onClick={() => openAppHttpLink(settingsUrl)}
+              onClick={() => openAppHttpLink(settingsUrl, { destination: 'system' })}
             >
               {t('bots.lark.manual.devConsole', 'Open {{service}} Developer Console', p)}
               <ExternalLink className="size-3" />
@@ -130,7 +130,9 @@ export function LarkManualStep(
               type="button"
               variant="link"
               size="inlineText"
-              onClick={() => openAppHttpLink(larkDeveloperConsoleUrl(p.step.region))}
+              onClick={() =>
+                openAppHttpLink(larkDeveloperConsoleUrl(p.step.region), { destination: 'system' })
+              }
             >
               {t('bots.lark.manual.devConsole', 'Open {{service}} Developer Console', p)}
               <ExternalLink className="size-3" />

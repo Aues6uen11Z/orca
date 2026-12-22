@@ -562,44 +562,44 @@ describe('LarkReplyDrainer', () => {
   })
 
   it.each([
-    ['success', 'Final answer text.', 'Done · 7s', 'Final answer text.', false],
+    ['success', 'Final answer text.', 'Final answer text.', 'Final answer text.', false],
     ['success', '', null, null, false],
     [null, '', null, null, false],
     [
       'failure',
       'Partial leaked text.',
-      'Failed · 7s',
+      'The agent on Orca stopped before it answered. Send again to retry.',
       'The agent on Orca stopped before it answered. Send again to retry.',
       false
     ],
     [
       'interruption',
       'Partial leaked text.',
-      'Failed · 7s',
+      'The agent on Orca stopped before it answered. Send again to retry.',
       'The agent on Orca stopped before it answered. Send again to retry.',
       false
     ],
     [
       'superseded',
       'Partial leaked text.',
-      'Failed · 7s',
+      'The agent on Orca stopped before it answered. Send again to retry.',
       'The agent on Orca stopped before it answered. Send again to retry.',
       false
     ],
     [
       'unconfirmed',
       'Partial leaked text.',
-      'Failed · 7s',
+      'The agent on Orca stopped before it answered. Send again to retry.',
       'The agent on Orca stopped before it answered. Send again to retry.',
       false
     ],
     ['cancellation', 'Partial leaked text.', 'Stopped · 7s', 'Stopped · 7s', false],
-    [null, 'Final answer text.', 'Done · 7s', 'Final answer text.', false],
+    [null, 'Final answer text.', 'Final answer text.', 'Final answer text.', false],
     ['cancellation', 'Partial leaked text.', 'Stopped · 7s', 'Stopped · 7s', true],
     [
       'superseded',
       'Partial leaked text.',
-      'Failed · 7s',
+      'The agent on Orca stopped before it answered. Send again to retry.',
       'The agent on Orca stopped before it answered. Send again to retry.',
       true
     ]
@@ -741,14 +741,13 @@ describe('LarkReplyDrainer', () => {
         expect(direct.deleted).toEqual([])
         expect(direct.patched).toHaveLength(1)
         expect(JSON.stringify(direct.patched[0])).toContain(expectedFold)
+        expect(direct.sent).toEqual([])
         if (stopReason === 'cancellation') {
-          expect(direct.sent).toEqual([])
           expect(JSON.stringify(direct.patched[0])).toContain(expectedText)
           expect(JSON.stringify(direct.patched[0])).not.toContain('Stopped on Orca.')
         } else {
-          expect(direct.sent).toHaveLength(1)
-          expect(JSON.stringify(direct.sent[0])).toContain(expectedText)
-          expect(JSON.stringify(direct.sent[0])).not.toContain('Partial leaked text.')
+          expect(JSON.stringify(direct.patched[0])).toContain(expectedText)
+          expect(JSON.stringify(direct.patched[0])).not.toContain('Partial leaked text.')
         }
       }
     }

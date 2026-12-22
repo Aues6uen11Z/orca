@@ -3,6 +3,9 @@ import type { Bot } from '../../shared/bot-types'
 import type { LarkAppCredential } from './lark-credential-store'
 import type { LarkStateStore } from './lark-state-store'
 import type { LarkInboundMessageEvent } from './lark-ws-events'
+import type { LarkAppSettings } from './lark-app-settings'
+import type { LarkCommandInput } from './lark-command-types'
+import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 
 export type LarkBufferedLine = { userId: string; name?: string; text: string }
 
@@ -53,5 +56,8 @@ export type LarkRouterDeps = {
     openMessageId?: string,
     turnId?: number
   ) => Promise<boolean>
+  runtime?: OrcaRuntimeService
+  settingsOfApp?: (appId: string) => LarkAppSettings
+  handleCommand?: (input: LarkCommandInput) => Promise<boolean>
   now?: () => number
 }

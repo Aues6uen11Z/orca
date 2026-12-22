@@ -4,7 +4,10 @@ import { resolvePnpmCliInvocation } from '../tool-invocation/pnpm-cli-invocation
 const tests = [
   'src/main/traex',
   'src/main/doubao',
-  'src/main/feishu-local',
+  'src/main/lark/lark-personal-features.test.ts',
+  'src/main/lark/lark-cli-profile.test.ts',
+  'src/main/lark/lark-post.test.ts',
+  'src/main/lark/lark-register-client.test.ts',
   'src/main/bots/bot-chat-session.test.ts',
   'src/main/bots/bot-start-options.test.ts',
   'src/main/external-conversations/external-conversation-bots.test.ts',
@@ -15,6 +18,7 @@ const tests = [
   'src/renderer/src/components/settings/runtime-environments/managed-servers/use-managed-server-lifecycle.test.ts',
   'src/renderer/src/store/slices/runtime-host-updates/remote-server-updates.test.ts',
   'src/renderer/src/components/native-chat/conversation/slots/native-chat-running-turn-fold.test.ts',
+  'src/renderer/src/components/bots/lark/BotLarkSetupDialog.test.tsx',
   'src/shared/native-chat/input/commands/native-chat-bot-new-command.test.ts',
   'src/shared/updater/personal-update-feed.test.ts',
   'config/scripts/orcad-distribution/template/stamp-packaged-orcad-app-version.test.mjs'

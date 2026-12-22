@@ -281,6 +281,7 @@ describe('Lark prompt lifecycle', () => {
       expect(server.ops.some((op) => op.content?.includes('Approve Bash'))).toBe(true)
     )
     const approvalOp = server.ops.find((op) => op.content?.includes('Approve Bash'))!
+    expect(approvalOp.content).not.toContain('Scout')
     fake.emit({ ...base, kind: 'prompt', prompt: approval, answered: true, answeredWith: 'Allow' })
     await vi.waitFor(() =>
       expect(

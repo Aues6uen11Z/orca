@@ -34340,18 +34340,7 @@
       },
       "lostLogin": "Gespeicherte Anmeldung oder Schlüssel fehlt"
     },
-    "feishu": {
-      "scan": "Scanne mit Feishu, um eine App für diesen Bot zu erstellen, oder wähle auf derselben Seite eine vorhandene App.",
-      "qrAlt": "Feishu-App-QR-Code",
-      "scanHint": "Scanne mit Feishu und bestätige danach die App. Der Code läuft in {{minutes}} Minuten ab.",
-      "openLink": "Im Browser öffnen",
-      "manual": "Zugangsdaten einer vorhandenen App verwenden",
-      "create": "Feishu-App erstellen",
-      "credentialsRequired": "Der Host konnte das gespeicherte App-Secret nicht öffnen. Trenne die Verbindung und verbinde die App erneut.",
-      "error": "Die Feishu-App konnte nicht verbunden werden. Versuche es erneut oder gib die Zugangsdaten einer vorhandenen App ein.",
-      "listening": "Lauscht auf deine verifizierten Feishu-DMs, Gruppenthemen und Kartenaktionen.",
-      "scopes": "Die App benötigt lange Verbindungen, das Ereignis „Nachricht empfangen“ und den Kartenaktions-Callback. Wenn keine Nachrichten ankommen, prüfe dies in der Entwicklerkonsole und veröffentliche eine Version."
-    },
+    "feishu": {},
     "teamShare": {
       "shareWithTeammates": "Mit Teammitgliedern teilen…",
       "addLabel": "Personen hinzufügen",
@@ -34733,18 +34722,14 @@
       },
       "whoCanAsk": {
         "peopleIn": "Personen in {{org}}",
-        "outsiders": "Alle anderen in {{org}} erhalten den Hinweis, dass nur der Eigentümer oder eingeladene Personen anfragen können.",
         "notYet": "Verbinde {{service}} erneut, um Personen aus {{org}} hinzuzufügen.",
         "groupTag": "Gruppe",
         "addOneGroup": "1 Gruppe hinzufügen",
         "addManyGroups": "{{count}} Gruppen hinzufügen",
         "loadFailedWithGroups": "Personen oder Gruppen aus {{service}} konnten nicht geladen werden. Versuche es erneut.",
         "searchInWithGroups": "Gruppen oder Personen in {{org}} suchen",
-        "groupsHeading": "{{service}}-Gruppen",
-        "addPeopleOrGroups": "Personen oder Gruppen hinzufügen",
         "noMatchWithGroups": "Keine Gruppe oder Person für „{{query}}“ gefunden",
         "noMatchWithGroupsDetail": "Hier erscheinen Gruppen, denen {{name}} angehört, und Personen, die der Bot in {{org}} gesehen hat.",
-        "outsidersWithGroups": "Alle anderen in {{org}}, die keiner der Gruppen {{groups}} angehören, erhalten den Hinweis, dass nur der Eigentümer oder eingeladene Personen fragen dürfen.",
         "groupNoteOne": "Alle in der Gruppe {{groups}} können {{name}} per @Erwähnung in der Gruppe fragen. Sie können dem Bot keine Direktnachrichten senden und keine Aktionen genehmigen.",
         "groupNoteMany": "Alle in den Gruppen {{groups}} können {{name}} per @Erwähnung in diesen Gruppen fragen. Sie können dem Bot keine Direktnachrichten senden und keine Aktionen genehmigen."
       },

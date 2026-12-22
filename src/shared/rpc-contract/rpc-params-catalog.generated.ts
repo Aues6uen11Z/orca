@@ -242,13 +242,6 @@ import {
   ConnectorConnectStart,
   ConnectorConnectWait
 } from './bots-connector-setup-params'
-import {
-  FeishuGeneratedFile,
-  FeishuLocalBot,
-  FeishuLocalConnect,
-  FeishuLocalDefaultModel,
-  FeishuLocalMembers
-} from './bots-feishu-local-params'
 import { BotImportDoneCard, BotImportPlanCard, BotImportSources } from './bots-import-params'
 import {
   BotItemsAdd,
@@ -269,6 +262,7 @@ import {
   BotItemsSet,
   BotItemsShow
 } from './bots-items-params'
+import { BotLarkGeneratedFile } from './bots-lark-params'
 import {
   BotAccessDecide,
   BotAccessRedeem,
@@ -1554,16 +1548,6 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.discord.setDefaultBot': BotDiscordDefaultBot,
   'bots.discord.state': null,
   'bots.discord.unlink': BotDiscordUnlink,
-  'bots.feishuLocal.chats': FeishuLocalBot,
-  'bots.feishuLocal.connect': FeishuLocalConnect,
-  'bots.feishuLocal.members': FeishuLocalMembers,
-  'bots.feishuLocal.register': FeishuLocalBot,
-  'bots.feishuLocal.registerCancel': FeishuLocalBot,
-  'bots.feishuLocal.registerWait': FeishuLocalBot,
-  'bots.feishuLocal.remove': FeishuLocalBot,
-  'bots.feishuLocal.setDefaultModel': FeishuLocalDefaultModel,
-  'bots.feishuLocal.stageFile': FeishuGeneratedFile,
-  'bots.feishuLocal.state': FeishuLocalBot,
   'bots.github.setDefaultBot': BotGitHubDefaultBot,
   'bots.github.state': null,
   'bots.github.unlink': BotGitHubUnlink,
@@ -1606,6 +1590,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.items.set': BotItemsSet,
   'bots.items.show': BotItemsShow,
   'bots.kickoff.retry': BotChat,
+  'bots.lark.authorizeLarkCli': BotLarkAppId,
   'bots.lark.cancelQr': BotLarkQrSession,
   'bots.lark.checkApproval': BotLarkAppId,
   'bots.lark.completePairing': BotLarkAppId,
@@ -1614,6 +1599,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.lark.exportDiagnostics': BotLarkAppId,
   'bots.lark.people': BotLarkPeople,
   'bots.lark.pollQr': BotLarkQrSession,
+  'bots.lark.stageFile': BotLarkGeneratedFile,
   'bots.lark.startQr': BotLarkStartQr,
   'bots.lark.state': null,
   'bots.linear.members': BotLinearMembers,

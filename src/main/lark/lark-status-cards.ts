@@ -1,4 +1,4 @@
-// Lark adapter over shared LocalTurnUi: Working/Stop cards, OnIt ack reactions, in-place claim, and orphan sweep.
+// Lark adapter over shared LocalTurnUi: Working/Stop cards, Get ack reactions, in-place claim, and orphan sweep.
 import type { ConnectorReplyJournal } from '../connector-cloud/connector-reply-outbox'
 import { LocalTurnUi, type ActiveTurnSlot } from '../local-connectors/turn-ui'
 import { INITIAL_STATUS_KEY, clearTrailingPatchTimer } from './lark-activity-patch'

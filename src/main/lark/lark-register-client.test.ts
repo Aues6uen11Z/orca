@@ -129,7 +129,7 @@ describe('lark-register-client', () => {
     expect(qrUrl.searchParams.get('tp')).toBe('sdk')
     expect(qrUrl.searchParams.get('name')).toBe('Scout')
     expect(qrUrl.searchParams.get('desc')).toBe('Ask Scout from Lark.')
-    expect(qrUrl.searchParams.get('createOnly')).toBe('true')
+    expect(qrUrl.searchParams.get('createOnly')).toBeNull()
     expect(qrUrl.searchParams.get('avatar')).toBeNull()
 
     const rawAddons = qrUrl.searchParams.get('addons') ?? ''
@@ -139,7 +139,6 @@ describe('lark-register-client', () => {
       gunzipSync(Buffer.from(base64, 'base64')).toString('utf8')
     )
     expect(decodedAddons).toEqual({
-      preset: false,
       scopes: { tenant: [...LARK_SETUP_TENANT_SCOPES] },
       events: { items: { tenant: [...LARK_TENANT_EVENTS] } },
       callbacks: { items: [...LARK_CALLBACKS] }

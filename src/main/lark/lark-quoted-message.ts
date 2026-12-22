@@ -26,8 +26,10 @@ function canIncludeQuotedAttachments(
     return false
   }
   return isGroup
-    ? localSenderRole(bot, 'lark', app.appId, app.ownerOpenId, parent.senderId) !== null ||
-        localGroupAllowed(bot, 'lark', app.appId, event.chatId)
+    ? localSenderRole(bot, 'lark', app.appId, app.ownerOpenId, parent.senderId, {
+        chatId: event.chatId,
+        group: isGroup
+      }) !== null || localGroupAllowed(bot, 'lark', app.appId, event.chatId)
     : parent.senderId === event.senderOpenId
 }
 

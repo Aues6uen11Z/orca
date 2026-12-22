@@ -1,16 +1,11 @@
 import { useTranslate } from '@/i18n/use-translate'
 import { botHostHas, useBotHostHas } from '@/lib/bot-host-status'
-import {
-  BOTS_CONNECTORS_RUNTIME_CAPABILITY,
-  BOTS_FEISHU_LOCAL_CAPABILITY
-} from '../../../../shared/bot-runtime-capabilities'
+import { BOTS_CONNECTORS_RUNTIME_CAPABILITY } from '../../../../shared/bot-runtime-capabilities'
 import {
   LOCAL_EXECUTION_HOST_ID,
   type ExecutionHostId
 } from '../../../../shared/execution-host/execution-host'
 import type { ComponentType } from 'react'
-import { useFeishuState } from './feishu/feishu-local-client'
-import { FeishuIcon } from '../icons/FeishuIcon'
 import { useSyncExternalStore } from 'react'
 import {
   readLocalRuntimeCapabilitiesOrUnknown,
@@ -46,7 +41,6 @@ import { useWebhooksConnector } from './webhooks/use-webhooks-connector'
 export type BotConnector = {
   id:
     | 'imessage'
-    | 'feishu-local'
     | 'slack'
     | 'discord'
     | 'telegram'
@@ -66,15 +60,6 @@ export type BotConnector = {
 /** Where people can reach a bot, in the order every connector list shows them. */
 export const BOT_CONNECTORS: readonly BotConnector[] = [
   { id: 'slack', label: 'Slack', Icon: SlackIcon, available: true, add: 'link' },
-  {
-    id: 'feishu-local',
-    get label() {
-      return translate('bots.feishu.name', 'Feishu')
-    },
-    Icon: FeishuIcon,
-    available: true,
-    add: 'link'
-  },
   { id: 'discord', label: 'Discord', Icon: DiscordIcon, available: true, add: 'link' },
   {
     id: 'telegram',
@@ -196,14 +181,11 @@ export function useBotConnectorState(bot: Bot): {
   const accountAvailable = useBotConnectorAvailable(bot.hostId)
   const webhooks = useWebhooksConnector(bot)
   // Slack, Linear and GitHub set up on the bot's host; an older one can't from here.
-  const feishu = useFeishuState(bot)
-  const hasFeishu = useBotHostHas(bot.hostId, BOTS_FEISHU_LOCAL_CAPABILITY)
   const setUpHere = useBotHostHas(bot.hostId, BOTS_CONNECTORS_RUNTIME_CAPABILITY)
   return {
     catalog: catalog.filter(
       (connector) =>
         (connector.id !== 'webhooks' || webhooks !== null) &&
-        (connector.id !== 'feishu-local' || hasFeishu) &&
         (connector.id !== 'telegram' || accountAvailable(connector)) &&
         (connector.id !== 'lark' || accountAvailable(connector))
     ),
@@ -212,11 +194,9 @@ export function useBotConnectorState(bot: Bot): {
         ? webhooks !== null
         : accountAvailable(connector) && (setUpHere || connector.id === 'google'),
     added: (connector) =>
-      connector.id === 'feishu-local'
-        ? !!feishu && feishu.status !== 'off'
-        : connector.id === 'webhooks'
-          ? webhooks === 'added'
-          : connectorAdded(bot, connector.id, supported ? linkedId : null)
+      connector.id === 'webhooks'
+        ? webhooks === 'added'
+        : connectorAdded(bot, connector.id, supported ? linkedId : null)
   }
 }
 

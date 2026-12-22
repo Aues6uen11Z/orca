@@ -1947,10 +1947,6 @@
       "size_one": "{{count}} bot",
       "size_other": "{{count}} bots"
     },
-    "feishu": {
-      "directAccessHint": "Private chats are closed to others by default. People listed here can message the bot privately; this grants no group access.",
-      "groupAccessHint": "Only the people listed here can ask in this group. Every message, including topic replies, must @mention the bot."
-    },
     "github": {
       "pill": {
         "addedRepositories_one": "Added {{count}} repository",

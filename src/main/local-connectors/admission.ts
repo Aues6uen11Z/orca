@@ -3,6 +3,7 @@ import { botMemberSource, type Bot } from '../../shared/bot-types'
 import type { ConnectorContextItem } from '../../shared/connectors/connector-cloud-contract'
 import { botPausedSentence } from '../../shared/connectors/connector-failure-copy'
 import type { ConnectorSource } from '../../shared/connectors/external-conversation-link'
+import { larkSenderRole } from '../../shared/bots/lark-members'
 
 export type LocalConnectorSource = 'lark' | 'telegram' | 'imessage'
 export type SenderRole = 'owner' | 'member'
@@ -62,15 +63,24 @@ export const localConnectorContextItem = (
   text: line.text
 })
 
+export type SenderPlace = { chatId?: string; group: boolean }
+
 export function localSenderRole(
   bot: Pick<Bot, 'members'>,
   source: ConnectorSource,
   workspaceId: string,
   owner: string | null | undefined,
-  sender: string
+  sender: string,
+  place?: SenderPlace
 ): SenderRole | null {
   if (owner && owner === sender) {
     return 'owner'
+  }
+  if (source === 'lark') {
+    return larkSenderRole(bot.members, workspaceId, sender, {
+      chatId: place?.chatId ?? '',
+      privateChat: !place?.group
+    })
   }
   return bot.members.some(
     (m) =>
@@ -105,8 +115,9 @@ export const canActOnLocalConversation = (
   source: ConnectorSource,
   workspaceId: string,
   owner: string | null | undefined,
-  sender: string
-): boolean => localSenderRole(bot, source, workspaceId, owner, sender) !== null
+  sender: string,
+  place?: SenderPlace
+): boolean => localSenderRole(bot, source, workspaceId, owner, sender, place) !== null
 
 export const localTurnAwayNotice = (
   bot: Pick<Bot, 'name' | 'paused'>,
@@ -177,7 +188,10 @@ export class LocalConnectorAdmission {
     ) {
       return IGNORED
     }
-    const personalRole = localSenderRole(bot, this.source, accountId, ownerId, author.id)
+    const personalRole = localSenderRole(bot, this.source, accountId, ownerId, author.id, {
+      chatId: place.chatId,
+      group: isGroup
+    })
     const rawRole =
       personalRole ??
       (isGroup && mentioned && localGroupAllowed(bot, this.source, accountId, place.chatId)

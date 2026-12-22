@@ -102,7 +102,7 @@ export abstract class OrcaRuntimeWithBotSessionHost extends OrcaRuntimeWithBots 
         scrubToolSecrets: (bot, agent) => this.scrubBotToolSecrets(bot, agent),
         larkCliProfile: (botId) =>
           // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: this abstract base is only ever instantiated as OrcaRuntimeService
-          (this as unknown as OrcaRuntimeService).feishuLocal?.larkCliProfileOf(botId)
+          (this as unknown as OrcaRuntimeService).larkHost?.larkCliProfileOf(botId)
       }),
       assertQueuedMessageAllowed: (sessionId: string, messageId: string) =>
         this.assertStructuredQueuedMessageAllowed(sessionId, messageId),

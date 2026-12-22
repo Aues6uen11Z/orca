@@ -140,7 +140,7 @@ describe('Lark acknowledgement reaction', () => {
     }
   })
 
-  it('acknowledges inbound messages with OnIt without 231001 errors while surfacing real permission failures in apiErrors', async () => {
+  it('acknowledges inbound messages with Get without 231001 errors while surfacing real permission failures in apiErrors', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'lark-reaction-test-'))
     dirs.push(dir)
 
@@ -218,7 +218,7 @@ describe('Lark acknowledgement reaction', () => {
       }
     })
     await vi.waitFor(() =>
-      expect(server.reactions).toContainEqual({ messageId: 'om_rx_ok', emojiType: 'OnIt' })
+      expect(server.reactions).toContainEqual({ messageId: 'om_rx_ok', emojiType: 'Get' })
     )
     await vi.waitFor(() => expect(fake.starts).toHaveLength(1))
     expect((await service.listAppStates()).find((a) => a.appId === APP_SCOUT)?.apiErrors).toEqual(
@@ -250,7 +250,7 @@ describe('Lark acknowledgement reaction', () => {
     })
   })
 
-  it('keeps OnIt across state-only turn-ended and failed delivery, then removes it after DM and group delivery', async () => {
+  it('keeps Get across state-only turn-ended and failed delivery, then removes it after DM and group delivery', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     const dir = mkdtempSync(join(tmpdir(), 'lark-reaction-lifecycle-'))
     dirs.push(dir)
@@ -299,7 +299,7 @@ describe('Lark acknowledgement reaction', () => {
     await service.start()
     await server.waitForClient(APP_SCOUT)
 
-    // 1. DM turn: OnIt added, NOT cleared on stateOnly turn-ended or transient delivery failure.
+    // 1. DM turn: Get added, NOT cleared on stateOnly turn-ended or transient delivery failure.
     await server.pushEvent(APP_SCOUT, 'im.message.receive_v1', {
       sender: { sender_id: { open_id: 'ou_owner_ada' }, sender_type: 'user' },
       message: {
@@ -311,7 +311,7 @@ describe('Lark acknowledgement reaction', () => {
       }
     })
     await vi.waitFor(() =>
-      expect(server.reactions).toContainEqual({ messageId: 'om_dm_deliv', emojiType: 'OnIt' })
+      expect(server.reactions).toContainEqual({ messageId: 'om_dm_deliv', emojiType: 'Get' })
     )
     await vi.waitFor(() => expect(fake.starts).toHaveLength(1))
 
@@ -329,7 +329,7 @@ describe('Lark acknowledgement reaction', () => {
     await new Promise<void>((resolve) => setImmediate(resolve))
     expect(server.deletedReactions).toEqual([])
 
-    // Delivery fails: OnIt must remain until delivery actually succeeds.
+    // Delivery fails: Get must remain until delivery actually succeeds.
     scoutConfig.patchError = { httpStatus: 400, code: 230099, msg: 'patch rejected' }
     scoutConfig.sendErrors!.push({ httpStatus: 400, code: 230099, msg: 'send rejected' })
     owed.push({
@@ -358,7 +358,7 @@ describe('Lark acknowledgement reaction', () => {
     expect(sent.has('om_dm_deliv')).toBe(false)
     expect(server.deletedReactions).toEqual([])
 
-    // Retry succeeds: answer delivered, then OnIt deleted over HTTP.
+    // Retry succeeds: answer delivered, then Get deleted over HTTP.
     scoutConfig.patchError = undefined
     service.repliesFilled()
     await vi.waitFor(() => expect(sent.has('om_dm_deliv')).toBe(true))
@@ -367,7 +367,7 @@ describe('Lark acknowledgement reaction', () => {
       expect(server.deletedReactions).toEqual([{ messageId: 'om_dm_deliv', reactionId: 'rx_1' }])
     )
 
-    // 2. Group thread + merged inTurn follow-up: OnIt stays during inTurn, both cleared after sendGroup.
+    // 2. Group thread + merged inTurn follow-up: Get stays during inTurn, both cleared after sendGroup.
     await server.pushEvent(APP_SCOUT, 'im.message.receive_v1', {
       sender: { sender_id: { open_id: 'ou_owner_ada' }, sender_type: 'user' },
       message: {
@@ -380,7 +380,7 @@ describe('Lark acknowledgement reaction', () => {
       }
     })
     await vi.waitFor(() =>
-      expect(server.reactions).toContainEqual({ messageId: 'om_grp_root', emojiType: 'OnIt' })
+      expect(server.reactions).toContainEqual({ messageId: 'om_grp_root', emojiType: 'Get' })
     )
     await vi.waitFor(() => expect(fake.starts).toHaveLength(2))
 
@@ -398,9 +398,9 @@ describe('Lark acknowledgement reaction', () => {
       }
     })
     await vi.waitFor(() =>
-      expect(server.reactions).toContainEqual({ messageId: 'om_grp_follow', emojiType: 'OnIt' })
+      expect(server.reactions).toContainEqual({ messageId: 'om_grp_follow', emojiType: 'Get' })
     )
-    // inTurn acceptance must NOT clear OnIt prematurely.
+    // inTurn acceptance must NOT clear Get prematurely.
     expect(server.deletedReactions).toEqual([{ messageId: 'om_dm_deliv', reactionId: 'rx_1' }])
 
     const groupExternalId = larkConversationExternalId(APP_SCOUT, 'omt_om_grp_root')
@@ -449,7 +449,7 @@ describe('Lark acknowledgement reaction', () => {
     )
   })
 
-  it('removes OnIt on turn failure, dispatch error, refused delivery, and unlink, and logs delete errors once', async () => {
+  it('removes Get on turn failure, dispatch error, refused delivery, and unlink, and logs delete errors once', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     const dir = mkdtempSync(join(tmpdir(), 'lark-reaction-failures-'))
     dirs.push(dir)
@@ -509,10 +509,10 @@ describe('Lark acknowledgement reaction', () => {
         }
       })
 
-    // 1. Outbox turn failure posts notice and clears OnIt.
+    // 1. Outbox turn failure posts notice and clears Get.
     await pushDm('om_turn_fail', 'oc_fail_1', 'run failing task')
     await vi.waitFor(() =>
-      expect(server.reactions).toContainEqual({ messageId: 'om_turn_fail', emojiType: 'OnIt' })
+      expect(server.reactions).toContainEqual({ messageId: 'om_turn_fail', emojiType: 'Get' })
     )
     owed.push({
       account: larkReplyAccount(APP_SCOUT),
@@ -540,7 +540,7 @@ describe('Lark acknowledgement reaction', () => {
       })
     )
 
-    // 2. Dispatch failure posts failure note and clears OnIt.
+    // 2. Dispatch failure posts failure note and clears Get.
     fake.setNextStart(new Error('seam unavailable'))
     await pushDm('om_dispatch_err', 'oc_fail_2', 'boom')
     await vi.waitFor(() =>
@@ -551,7 +551,7 @@ describe('Lark acknowledgement reaction', () => {
     )
     expect(server.ops.some((op) => op.content?.includes("Couldn't start on this"))).toBe(true)
 
-    // 3. Refused delivery clears OnIt.
+    // 3. Refused delivery clears Get.
     fake.setNextStart({ outcome: 'refused', reason: 'chat_gone' })
     await pushDm('om_refused', 'oc_fail_3', 'refused msg')
     await vi.waitFor(() =>
@@ -561,10 +561,10 @@ describe('Lark acknowledgement reaction', () => {
       })
     )
 
-    // 4. Unlinked conversation clears pending OnIt.
+    // 4. Unlinked conversation clears pending Get.
     await pushDm('om_unlinked', 'oc_fail_4', 'will unlink')
     await vi.waitFor(() =>
-      expect(server.reactions).toContainEqual({ messageId: 'om_unlinked', emojiType: 'OnIt' })
+      expect(server.reactions).toContainEqual({ messageId: 'om_unlinked', emojiType: 'Get' })
     )
     await vi.waitFor(() => expect(fake.starts.some((s) => s.prompt === 'will unlink')).toBe(true))
     fake.emit({
@@ -592,7 +592,7 @@ describe('Lark acknowledgement reaction', () => {
     }
     await pushDm('om_del_err', 'oc_fail_5', 'already removed')
     await vi.waitFor(() =>
-      expect(server.reactions).toContainEqual({ messageId: 'om_del_err', emojiType: 'OnIt' })
+      expect(server.reactions).toContainEqual({ messageId: 'om_del_err', emojiType: 'Get' })
     )
     owed.push({
       account: larkReplyAccount(APP_SCOUT),

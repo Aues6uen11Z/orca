@@ -34528,18 +34528,7 @@
       },
       "lostLogin": "保存されたサインイン情報またはキーがありません"
     },
-    "feishu": {
-      "scan": "Feishu でスキャンしてこのボット用のアプリを作成するか、同じページで既存のアプリを選択してください。",
-      "qrAlt": "Feishu アプリの QR コード",
-      "scanHint": "Feishu でスキャンし、アプリを確認してください。コードの有効期限は {{minutes}} 分です。",
-      "openLink": "ブラウザーで開く",
-      "manual": "既存のアプリの認証情報を使用する",
-      "create": "Feishu アプリを作成",
-      "credentialsRequired": "ホストが保存されたアプリシークレットを開けませんでした。接続を解除してアプリを再接続してください。",
-      "error": "Feishu アプリを接続できませんでした。再試行するか、既存のアプリの認証情報を入力してください。",
-      "listening": "確認済みの Feishu DM、グループトピック、カード操作をリッスンしています。",
-      "scopes": "アプリには長時間接続、メッセージ受信イベント、カード操作コールバックが必要です。メッセージが届かない場合は、開発者コンソールで確認してバージョンを公開してください。"
-    },
+    "feishu": {},
     "teamShare": {
       "shareWithTeammates": "チームメイトと共有…",
       "addLabel": "メンバーを追加",
@@ -34921,18 +34910,14 @@
       },
       "whoCanAsk": {
         "peopleIn": "{{org}} のユーザー",
-        "outsiders": "{{org}} のその他のユーザーには、オーナーまたは招待された人のみが依頼できる旨が返信されます。",
         "notYet": "{{org}} のユーザーを追加するには {{service}} に再接続してください。",
         "groupTag": "グループ",
         "addOneGroup": "グループを 1 件追加",
         "addManyGroups": "グループを {{count}} 件追加",
         "loadFailedWithGroups": "{{service}} からユーザーまたはグループを読み込めませんでした。もう一度お試しください。",
         "searchInWithGroups": "{{org}} のグループまたはユーザーを検索",
-        "groupsHeading": "{{service}} のグループ",
-        "addPeopleOrGroups": "ユーザーまたはグループを追加",
         "noMatchWithGroups": "「{{query}}」に一致するグループやユーザーはありません",
         "noMatchWithGroupsDetail": "{{name}} が参加しているグループと、{{org}} で認識したユーザーがここに表示されます。",
-        "outsidersWithGroups": "{{org}} で {{groups}} に所属していない他のユーザーには、オーナーまたは招待された人だけが質問できると案内されます。",
         "groupNoteOne": "{{groups}} のメンバーは誰でも、そのグループで {{name}} を @メンションして質問できます。DM の送信や操作の承認はできません。",
         "groupNoteMany": "{{groups}} のメンバーは誰でも、各グループで {{name}} を @メンションして質問できます。DM の送信や操作の承認はできません。"
       },

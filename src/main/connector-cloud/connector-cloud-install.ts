@@ -180,7 +180,6 @@ export function createConnectorCloud({
       seam: () => runtime.getExternalConversationSeam(),
       resetConversations: () => {
         runtime.getExternalConversationSeam()?.resetAccount()
-        runtime.feishuLocal?.rewatch()
       },
       conversationHost: () => runtimeConversationHost(runtime),
       bots: () => {

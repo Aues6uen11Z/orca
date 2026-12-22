@@ -58,7 +58,6 @@ export type BotDirectApp = { category: BotAppCategory; composio?: readonly strin
 
 export const DIRECT_APPS: readonly BotDirectApp[] = [
   { route: 'connector', connector: 'github', category: 'coding', composio: ['github'] },
-  { route: 'connector', connector: 'feishu-local', category: 'chat' },
   { route: 'connector', connector: 'slack', category: 'chat', composio: ['slack'] },
   { route: 'connector', connector: 'discord', category: 'chat', composio: ['discord'] },
   { route: 'connector', connector: 'telegram', category: 'chat' },
@@ -87,8 +86,6 @@ export function directAppLine(app: BotDirectApp): string {
     return botMcpAppLine(app, translate)
   }
   switch (app.connector) {
-    case 'feishu-local':
-      return translate('bots.feishu.line', 'Private messages with your Feishu bot')
     case 'github':
       return translate('bots.apps.line.github', 'Mentions and events on issues and PRs')
     case 'slack':

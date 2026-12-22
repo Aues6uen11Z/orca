@@ -20,9 +20,12 @@ import type { BotConnectorTitle } from '../bot-connector-titles'
 import { BotConnectorRow } from '../BotConnectorRow'
 import { BotHowToAsk, HOW_TO_ASK_ESCAPED } from '../BotHowToAsk'
 import { botErrorMessage } from '../bot-presentation'
-import { BotWhoCanAskInsetList } from '../BotWhoCanAskInsetList'
 import { useBotComputerLabel } from '../use-bot-host-label'
 import { CopyFieldRow } from './BotLarkSetupSteps'
+import { LarkDefaultModel } from './LarkDefaultModel'
+import { LarkGroupConversationMode } from './LarkGroupConversationMode'
+import { LarkCliSection } from './LarkCliSection'
+import { LarkWhoCanAsk } from './LarkWhoCanAsk'
 import { larkCardFace } from './bot-lark-card-face'
 import { useLarkWhoCanAsk } from './use-lark-who-can-ask'
 import {
@@ -169,17 +172,24 @@ export function BotLarkCard(p: {
 
   const appName = larkAppDisplayName(app.botName, bot.name, face.live?.botName)
   const isPendingAdmin = face.kind === 'pending-admin'
+  const sharedGroup = app.groupConversationMode === 'shared'
   const howToAsk = isPendingAdmin
     ? t(
         'bots.lark.connection.howToAskMentionOnly',
         'Send a direct message to <code>{{name}}</code>, or mention <code>@{{name}}</code> in a group (mention again for each follow-up).',
         { name: appName, ...HOW_TO_ASK_ESCAPED }
       )
-    : t(
-        'bots.lark.connection.howToAsk',
-        'Send a direct message to <code>{{name}}</code>, or mention <code>@{{name}}</code> in a group to start a thread. Reply inside the thread to continue.',
-        { name: appName, ...HOW_TO_ASK_ESCAPED }
-      )
+    : sharedGroup
+      ? t(
+          'bots.lark.connection.howToAskShared',
+          'Send a direct message to <code>{{name}}</code>, or mention <code>@{{name}}</code> in a group. Group top-level messages share one conversation; reply inside a topic to continue that topic.',
+          { name: appName, ...HOW_TO_ASK_ESCAPED }
+        )
+      : t(
+          'bots.lark.connection.howToAsk',
+          'Send a direct message to <code>{{name}}</code>, or mention <code>@{{name}}</code> in a group to start a thread. Reply inside the thread to continue.',
+          { name: appName, ...HOW_TO_ASK_ESCAPED }
+        )
 
   const adminCopyLabel = t('bots.lark.setup.copyAdminLink', 'Copy admin approval link')
   const checkAgainLabel = t('bots.lark.setup.checkAgain', 'Check again')
@@ -264,7 +274,11 @@ export function BotLarkCard(p: {
               type="button"
               variant="link"
               size="inlineText"
-              onClick={() => openAppHttpLink(larkAppPermissionsUrl(app.region, app.appId))}
+              onClick={() =>
+                openAppHttpLink(larkAppPermissionsUrl(app.region, app.appId), {
+                  destination: 'system'
+                })
+              }
             >
               {t('bots.lark.connection.openPermissions', 'Open {{service}} permissions', {
                 service
@@ -339,7 +353,8 @@ export function BotLarkCard(p: {
       }
       link={{
         label: t('bots.lark.connection.appSettings', '{{service}} app settings', { service }),
-        onClick: () => openAppHttpLink(larkAppSettingsUrl(app.region, app.appId))
+        onClick: () =>
+          openAppHttpLink(larkAppSettingsUrl(app.region, app.appId), { destination: 'system' })
       }}
       update={{
         label: t('bots.lark.connection.exportDiagnostics', 'Export diagnostics'),
@@ -367,7 +382,10 @@ export function BotLarkCard(p: {
               </p>
             </div>
           </BotConnectorSection>
-          <BotWhoCanAskInsetList bot={bot} service={people} />
+          <LarkDefaultModel bot={bot} app={app} />
+          <LarkGroupConversationMode bot={bot} app={app} />
+          <LarkWhoCanAsk bot={bot} app={app} />
+          <LarkCliSection bot={bot} app={app} />
         </>
       }
     >

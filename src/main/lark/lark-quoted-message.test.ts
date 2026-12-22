@@ -508,7 +508,7 @@ describe('Lark quoted parent replies (real LarkHostService + FakeLarkServer)', (
     await vi.waitFor(() => expect(deliveries).toHaveLength(1))
     expect(deliveries[0]!.text).toBe('still answer me')
     expect(deliveries[0]!.asker?.context).toEqual([])
-    expect(deliveries[0]!.asker?.note).toBe("Couldn't read the quoted message.")
+    expect(deliveries[0]!.asker?.note).toContain("Couldn't read the quoted message.")
     expect(
       srv.ops.some(
         (op) =>

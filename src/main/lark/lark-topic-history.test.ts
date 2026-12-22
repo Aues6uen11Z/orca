@@ -98,16 +98,16 @@ describe('Feishu/Lark group topic context (real router + bridge + stubbed REST)'
       expect(
         server.ops.some(
           (op) =>
-            op.kind === 'reply' &&
-            op.messageId !== pipStatusOp.messageId &&
+            op.kind === 'patch' &&
+            op.messageId === pipStatusOp.messageId &&
             op.content?.includes('Latency p99 jumped to 840ms after build 412.')
         )
       ).toBe(true)
     )
     const pipAnswerOp = server.ops.find(
       (op) =>
-        op.kind === 'reply' &&
-        op.messageId !== pipStatusOp.messageId &&
+        op.kind === 'patch' &&
+        op.messageId === pipStatusOp.messageId &&
         op.content?.includes('Latency p99 jumped to 840ms after build 412.')
     )!
 

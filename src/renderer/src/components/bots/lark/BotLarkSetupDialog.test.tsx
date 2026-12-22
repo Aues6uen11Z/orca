@@ -11,6 +11,7 @@ import {
   toRuntimeExecutionHostId
 } from '../../../../../shared/execution-host/execution-host'
 import { BotLarkSetupDialog } from './BotLarkSetupDialog'
+import type * as AppHttpLinkOpenModule from '@/lib/browser/navigation/app-http-link-open'
 
 const connectManualMock = vi.fn()
 const stateMock = vi.fn()
@@ -18,6 +19,7 @@ const completePairingMock = vi.fn()
 const startQrMock = vi.fn()
 const pollQrMock = vi.fn()
 const checkApprovalMock = vi.fn()
+const openAppHttpLinkMock = vi.fn()
 const readBotsMock = vi.fn<() => readonly Bot[]>(() => [])
 const selectBotComputerLabelMock = vi.fn<(_state: unknown, hostId: string) => string | null>(
   (_state, hostId) => (hostId === LOCAL_EXECUTION_HOST_ID ? null : null)
@@ -47,6 +49,11 @@ vi.mock('@/lib/bot-catalog', () => ({
 vi.mock('@/lib/connector-setup-open', () => ({
   useConnectorSetupOpen: () => undefined
 }))
+
+vi.mock('@/lib/browser/navigation/app-http-link-open', async (importOriginal) => {
+  const actual = await importOriginal<typeof AppHttpLinkOpenModule>()
+  return { ...actual, openAppHttpLink: (...args: unknown[]) => openAppHttpLinkMock(...args) }
+})
 
 vi.mock('../use-bot-host-label', () => ({
   useBotHostLabel: () => null,
@@ -110,6 +117,7 @@ describe('BotLarkSetupDialog manual-finish polling', () => {
     startQrMock.mockReset()
     pollQrMock.mockReset()
     checkApprovalMock.mockReset()
+    openAppHttpLinkMock.mockReset()
     readBotsMock.mockReset().mockReturnValue([])
     selectBotComputerLabelMock.mockReset().mockReturnValue(null)
   })
@@ -270,6 +278,11 @@ describe('BotLarkSetupDialog manual-finish polling', () => {
     expect(copyBtn.textContent).toBe('')
     expect(openBtn.hasAttribute('disabled')).toBe(false)
     expect(copyBtn.hasAttribute('disabled')).toBe(false)
+    fireEvent.click(openBtn)
+    expect(openAppHttpLinkMock).toHaveBeenCalledWith(
+      'https://accounts.feishu.cn/oauth/v1/app/registration?code=ONE',
+      { destination: 'system' }
+    )
     expect(document.querySelector('[data-qr-state]')?.getAttribute('data-qr-state')).not.toBe(
       'inactive'
     )

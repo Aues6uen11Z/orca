@@ -27,26 +27,19 @@ import {
   type LarkTurnUi
 } from './lark-status-cards'
 import { recordLarkSentReply } from './lark-topic-history'
-import {
-  buildDirectLarkTurnReply,
-  resolveLarkAnswerFooter,
-  resolveLarkSettledStatusKind,
-  resolveLarkSettledTurnFields
-} from './lark-turn-progress'
+import { buildDirectLarkTurnReply, resolveLarkSettledTurnFields } from './lark-turn-progress'
 
 export function buildLarkStatusCardUpdater(
   client: LarkRestClient,
   stateStore: LarkStateStore,
   appId: string,
   answerDeliveryId: string | undefined,
-  claimed: ClaimedLarkStatusCard | undefined,
-  folded = false
+  claimed: ClaimedLarkStatusCard | undefined
 ): ((card: LarkCard2) => Promise<boolean>) | undefined {
   if (!claimed) {
     return undefined
   }
-  const alreadyDone = folded ? Boolean(claimed.alreadyFolded) : claimed.alreadyPatched
-  return alreadyDone
+  return claimed.alreadyPatched
     ? async () => {
         await stateStore.flush({ throwOnError: true })
         return true
@@ -54,12 +47,11 @@ export function buildLarkStatusCardUpdater(
     : (card: LarkCard2) =>
         updateOrRecallStatusCard(client, stateStore, appId, claimed.messageId, card, {
           ...(answerDeliveryId ? { answerDeliveryId } : {}),
-          ...(folded ? { folded: true } : {}),
           releaseClaim: claimed.release
         })
 }
 
-/** Folds the status card in place and posts the reply as a new message so Feishu notifies (Stop folds in place only). */
+/** Replaces the live status card with the reply so one card holds the turn; Stop replaces it in place. */
 export async function deliverLarkTurnReply(params: {
   client: LarkRestClient
   stateStore: LarkStateStore
@@ -76,8 +68,7 @@ export async function deliverLarkTurnReply(params: {
   const { outcome, answerDeliveryId } = fill
   const patchId = params.persistPatch === false ? undefined : answerDeliveryId
   const replyOpts = { replyInThreadDisabled, uuid: answerDeliveryId }
-  const updater = (folded = false) =>
-    buildLarkStatusCardUpdater(client, stateStore, appId, patchId, claimed, folded)
+  const updater = () => buildLarkStatusCardUpdater(client, stateStore, appId, patchId, claimed)
   if (outcome === 'cancelled' || outcome === 'withdrawn') {
     const settled = resolveLarkSettledTurnFields(fill, claimed)
     const update = updater()
@@ -87,34 +78,24 @@ export async function deliverLarkTurnReply(params: {
     await deliverLarkCard(
       client,
       target,
-      buildSettledStatusCard({ kind: 'stopped', ...settled, footerText: target.botName }),
+      buildSettledStatusCard({ kind: 'stopped', ...settled }),
       replyOpts
     )
     return
   }
-  let folded = false
-  if (claimed && !claimed.alreadyPatched) {
-    folded = await updater(true)!(
-      buildSettledStatusCard({
-        kind: resolveLarkSettledStatusKind(outcome),
-        ...resolveLarkSettledTurnFields(fill, claimed)
-      })
-    )
-  }
-  const legacyInPlace = claimed?.alreadyPatched
+  const inPlace = claimed
     ? { statusCardMessageId: claimed.messageId, updateStatusCard: updater() }
     : undefined
   if (outcome === 'no_answer') {
     await deliverLarkCard(client, target, buildNoteCard(markdown), {
       ...replyOpts,
-      ...legacyInPlace
+      ...inPlace
     })
     return
   }
-  const footerText = resolveLarkAnswerFooter(target.botName, fill, folded)
-  const sentId = await deliverLarkAnswer(client, target, markdown, footerText, {
+  const sentId = await deliverLarkAnswer(client, target, markdown, undefined, {
     ...replyOpts,
-    ...legacyInPlace
+    ...inPlace
   })
   recordLarkSentReply(sentId, markdown)
 }

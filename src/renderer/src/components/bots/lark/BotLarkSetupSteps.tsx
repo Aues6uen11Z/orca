@@ -235,14 +235,14 @@ export function LarkRegionAndQrSteps(
         inactive={dead}
         lead={t(
           'bots.lark.setup.scanLead',
-          'Scan with the {{service}} app, or open it in your browser.',
+          'Scan with the {{service}} app to create or pick an existing app, or open the link in your browser.',
           p
         )}
         status={status}
         alternative={{ label: manualLabel, onClick: p.onManual }}
         activeLink={dead ? '' : (qrUrl ?? '')}
         openLabel={t('bots.lark.setup.openInBrowser', 'Open in browser')}
-        onOpenLink={openAppHttpLink}
+        onOpenLink={(url) => openAppHttpLink(url, { destination: 'system' })}
         copyLabel={t('bots.lark.setup.copyLink', 'Copy link')}
         closeLabel={t('bots.discord.setup.close', 'Close')}
         onClose={p.onClose}

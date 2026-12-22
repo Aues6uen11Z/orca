@@ -34759,18 +34759,14 @@
       },
       "whoCanAsk": {
         "peopleIn": "{{org}} 中的人員",
-        "outsiders": "{{org}} 中的其他人會收到提示，說明只有擁有者或受邀人員可以提問。",
         "notYet": "請重新連線 {{service}}，以從 {{org}} 新增人員。",
         "groupTag": "群組",
         "addOneGroup": "新增 1 個群組",
         "addManyGroups": "新增 {{count}} 個群組",
         "loadFailedWithGroups": "無法從 {{service}} 載入人員或群組。請再試一次。",
         "searchInWithGroups": "在 {{org}} 中搜尋群組或人員",
-        "groupsHeading": "{{service}} 群組",
-        "addPeopleOrGroups": "新增人員或群組",
         "noMatchWithGroups": "找不到符合「{{query}}」的群組或人員",
         "noMatchWithGroupsDetail": "這裡會顯示 {{name}} 所在的群組，以及它曾在 {{org}} 中見過的人員。",
-        "outsidersWithGroups": "{{org}} 中不屬於 {{groups}} 的其他人會收到提示，說明只有擁有者或受邀人員可以提問。",
         "groupNoteOne": "{{groups}} 中的所有人都可以在該群組中 @ 提及 {{name}} 來提問，但無法私訊它或核准操作。",
         "groupNoteMany": "{{groups}} 中的所有人都可以在這些群組中 @ 提及 {{name}} 來提問，但無法私訊它或核准操作。"
       },
@@ -34964,18 +34960,7 @@
       "thisChatOnly": "僅限此聊天",
       "defaultStays": "{{name}} 的預設代理程式仍為 {{agent}}。若要變更，請在 Home Chat 中切換。"
     },
-    "feishu": {
-      "scan": "用飛書掃碼為此機器人建立應用，或在同一頁面選擇已有應用。",
-      "qrAlt": "飛書應用二維碼",
-      "scanHint": "用飛書掃碼後確認建立應用。二維碼 {{minutes}} 分鐘內有效。",
-      "openLink": "在瀏覽器中開啟",
-      "manual": "使用已有應用的憑據",
-      "create": "建立飛書應用",
-      "credentialsRequired": "宿主機無法讀取已儲存的應用密鑰。請中斷連線並重新連接應用。",
-      "error": "無法連接飛書應用。請重試，或輸入已有應用的憑據。",
-      "listening": "正在監聽已驗證的飛書私聊、群話題和卡片操作。",
-      "scopes": "應用需要長連線、「接收訊息」事件和卡片操作回呼。如果收不到訊息，請在開發者後台核對並發布新版本。"
-    }
+    "feishu": {}
   },
   "plugins": {
     "catalogWindowsGitMissing": "Orca 在 Windows 上找不到 Git。只在 WSL 中安裝 Git 並不足夠。請安裝 Git for Windows，或將 Git 新增至 Windows 的 PATH，然後重新啟動 Orca 並重新整理。",

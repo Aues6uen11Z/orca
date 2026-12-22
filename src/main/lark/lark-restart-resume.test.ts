@@ -358,7 +358,7 @@ describe('Lark mid-turn restart recovery (fake WS/REST + real SQLite reply journ
     return { run2, items, recovery, service2 }
   }
 
-  it('folds the pre-restart Thinking/Stop card and posts the auto-resumed reply as a new message without recalling it', async () => {
+  it('replaces the pre-restart Thinking/Stop card with the auto-resumed reply without recalling it', async () => {
     const cutAlias = 'claude:sess-restart-1:turn-cut-1'
     const resumeAlias = 'claude:sess-restart-1:turn-resumed-2'
     const { dir, server, bot, preRestartStatusCardId } = await runUntilMidTurnRestart({
@@ -432,8 +432,8 @@ describe('Lark mid-turn restart recovery (fake WS/REST + real SQLite reply journ
       expect(
         server.ops.some(
           (op) =>
-            op.kind === 'send' &&
-            op.messageId !== preRestartStatusCardId &&
+            op.kind === 'patch' &&
+            op.messageId === preRestartStatusCardId &&
             op.content?.includes('The lighthouse beam cut through the winter gale.')
         )
       ).toBe(true)
@@ -443,31 +443,28 @@ describe('Lark mid-turn restart recovery (fake WS/REST + real SQLite reply journ
     const answerSends = server.ops.filter(
       (op) => op.kind === 'send' && op.messageId !== preRestartStatusCardId
     )
-    expect(answerSends).toHaveLength(1)
-    expect(answerSends[0]!.content).toContain('The lighthouse beam cut through the winter gale.')
-    expect(answerSends[0]!.content).not.toContain('stopped before it answered')
+    expect(answerSends).toEqual([])
     const patchOps = server.ops.filter(
       (op) => op.kind === 'patch' && op.messageId === preRestartStatusCardId
     )
     expect(patchOps).toHaveLength(1)
-    expect(patchOps[0]!.content).toContain('Done')
+    expect(patchOps[0]!.content).toContain('The lighthouse beam cut through the winter gale.')
     expect(patchOps[0]!.content).not.toContain('"tag":"button"')
-    expect(patchOps[0]!.content).not.toContain('The lighthouse beam cut through the winter gale.')
+    expect(patchOps[0]!.content).not.toContain('stopped before it answered')
 
     recovery.dispose()
   })
 
   it.each([
-    ['stopped', 'cancellation' as const, 'Stopped', false],
+    ['stopped', 'cancellation' as const, 'Stopped'],
     [
       'failed',
       'failure' as const,
-      'Claude ran into an error, so Scout stopped. Send again to retry.',
-      true
+      'Claude ran into an error, so Scout stopped. Send again to retry.'
     ]
   ])(
-    'settles the pre-restart card cleanly without recall when a resumed turn is %s',
-    async (_label, outcome, expectedText, postsNewMessage) => {
+    'settles the pre-restart card in place when a resumed turn is %s',
+    async (_label, outcome, expectedText) => {
       const cutAlias = `claude:sess-restart-${outcome}:turn-cut`
       const resumeAlias = `claude:sess-restart-${outcome}:turn-resumed`
       const inboundMessageId = `om_dm_${outcome}_1`
@@ -526,9 +523,8 @@ describe('Lark mid-turn restart recovery (fake WS/REST + real SQLite reply journ
         expect(
           server.ops.some(
             (op) =>
-              (postsNewMessage
-                ? op.kind === 'send' && op.messageId !== preRestartStatusCardId
-                : op.kind === 'patch' && op.messageId === preRestartStatusCardId) &&
+              op.kind === 'patch' &&
+              op.messageId === preRestartStatusCardId &&
               op.content?.includes(expectedText)
           )
         ).toBe(true)
@@ -538,17 +534,14 @@ describe('Lark mid-turn restart recovery (fake WS/REST + real SQLite reply journ
       const extraSends = server.ops.filter(
         (op) => op.kind === 'send' && op.messageId !== preRestartStatusCardId
       )
-      expect(extraSends).toHaveLength(postsNewMessage ? 1 : 0)
+      expect(extraSends).toEqual([])
       const patchOps = server.ops.filter(
         (op) => op.kind === 'patch' && op.messageId === preRestartStatusCardId
       )
       expect(patchOps).toHaveLength(1)
+      expect(patchOps[0]!.content).toContain(expectedText)
       expect(patchOps[0]!.content).not.toContain('"tag":"button"')
-      if (postsNewMessage) {
-        expect(patchOps[0]!.content).toContain('Failed')
-        expect(extraSends[0]!.content).toContain(expectedText)
-      } else {
-        expect(patchOps[0]!.content).toContain('Stopped')
+      if (outcome === 'cancellation') {
         expect(patchOps[0]!.content).not.toContain('Stopped on Orca.')
       }
 
@@ -556,7 +549,7 @@ describe('Lark mid-turn restart recovery (fake WS/REST + real SQLite reply journ
     }
   )
 
-  it('folds the pre-restart card and posts a new message when an uncontinued restart cut resolves as interrupted', async () => {
+  it('replaces the pre-restart card when an uncontinued restart cut resolves as interrupted', async () => {
     const cutAlias = 'claude:sess-2:turn-uncontinued-1'
     const { dir, server, bot, preRestartStatusCardId } = await runUntilMidTurnRestart({
       dirPrefix: 'lark-restart-uncontinued-',
@@ -582,20 +575,15 @@ describe('Lark mid-turn restart recovery (fake WS/REST + real SQLite reply journ
       expect(
         server.ops.some(
           (op) =>
-            op.kind === 'send' &&
-            op.messageId !== preRestartStatusCardId &&
+            op.kind === 'patch' &&
+            op.messageId === preRestartStatusCardId &&
             op.content?.includes('stopped before it answered')
         )
       ).toBe(true)
     )
     expect(
-      server.ops.some(
-        (op) =>
-          op.kind === 'patch' &&
-          op.messageId === preRestartStatusCardId &&
-          op.content?.includes('Failed')
-      )
-    ).toBe(true)
+      server.ops.some((op) => op.kind === 'send' && op.messageId !== preRestartStatusCardId)
+    ).toBe(false)
     expect(server.ops.filter((op) => op.kind === 'delete')).toEqual([])
     recovery.dispose()
   })

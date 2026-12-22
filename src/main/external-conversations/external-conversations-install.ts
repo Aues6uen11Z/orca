@@ -52,7 +52,6 @@ import { wakeReplyDrainers } from './connector-replies-filled'
 import { LocalTurnReplyQueue } from './local-turn-reply-queue'
 
 type ExternalConversationRuntime = {
-  feishuLocal?: { repliesFilled(): void } | null
   getOrchestrationDb: () => DeliveryReceiptDb & OrchestrationDb
   getExistingOrchestrationDb: BotConversationActsForSources['getExistingOrchestrationDb']
   listAutomationRuns: BotConversationActsForSources['listAutomationRuns']

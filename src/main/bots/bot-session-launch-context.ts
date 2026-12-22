@@ -1,7 +1,7 @@
 import type { Bot } from '../../shared/bot-types'
 import type { AgentSessionRecord } from '../../shared/agent-session/lifecycle/agent-session-record'
 import type { StructuredAgentSessionRuntimeDeps } from '../runtime/agent-session/installation/structured-agent-session-runtime-contract'
-import { LARK_CLI_PROFILE_ENV } from '../feishu-local/feishu-lark-cli'
+import { LARK_CLI_PROFILE_ENV } from '../lark/lark-cli-profile'
 import { botSessionInstructions } from './bot-session-instructions'
 import { appendBotBoundProjectInstructions } from './bot-project-session-context'
 import { resolveBotSessionEnv, type BotProjectRuntimeEnvStore } from './bot-project-runtime-env'

@@ -25,7 +25,7 @@ export function findLarkPersonName(
   const bot = app ? bots.find((b) => b.id === app.botId) : undefined
   const member = bot?.members.find(
     (m) =>
-      botMemberSource(m) === 'lark' &&
+      (botMemberSource(m) === 'lark' || botMemberSource(m) === 'lark-p2p') &&
       m.kind !== 'group' &&
       m.workspaceId === appId &&
       m.id === openId

@@ -35021,18 +35021,7 @@
       "statusBrief": "Resumo de status",
       "workspaceHygiene": "Manutenção de espaços de trabalho"
     },
-    "feishu": {
-      "scan": "Escaneie com o Feishu para criar um app para este bot ou escolha um app existente na mesma página.",
-      "qrAlt": "Código QR do app Feishu",
-      "scanHint": "Escaneie com o Feishu e confirme o app. O código expira em {{minutes}} minutos.",
-      "openLink": "Abrir no navegador",
-      "manual": "Usar as credenciais de um app existente",
-      "create": "Criar app do Feishu",
-      "credentialsRequired": "O host não conseguiu abrir o segredo do app salvo. Desconecte e conecte o app novamente.",
-      "error": "Não foi possível conectar o app do Feishu. Tente novamente ou insira as credenciais de um app existente.",
-      "listening": "Ouvindo seus DMs verificados do Feishu, tópicos de grupo e ações de cartão.",
-      "scopes": "O app precisa de conexões longas, do evento Receber mensagem e do callback de ação de cartão. Se as mensagens não chegarem, verifique no console do desenvolvedor e publique uma versão."
-    },
+    "feishu": {},
     "teamShare": {
       "shareWithTeammates": "Compartilhar com colegas…",
       "addLabel": "Adicionar pessoas",
@@ -35414,18 +35403,14 @@
       },
       "whoCanAsk": {
         "peopleIn": "Pessoas em {{org}}",
-        "outsiders": "Todos os outros em {{org}} são informados de que apenas o proprietário ou pessoas convidadas podem fazer solicitações.",
         "notYet": "Reconecte o {{service}} para adicionar pessoas de {{org}}.",
         "groupTag": "Grupo",
         "addOneGroup": "Adicionar 1 grupo",
         "addManyGroups": "Adicionar {{count}} grupos",
         "loadFailedWithGroups": "Não foi possível carregar as pessoas ou os grupos de {{service}}. Tente novamente.",
         "searchInWithGroups": "Buscar grupos ou pessoas em {{org}}",
-        "groupsHeading": "Grupos de {{service}}",
-        "addPeopleOrGroups": "Adicionar pessoas ou grupos",
         "noMatchWithGroups": "Nenhum grupo ou pessoa corresponde a “{{query}}”",
         "noMatchWithGroupsDetail": "Aqui aparecem os grupos dos quais {{name}} participa e as pessoas que o bot já viu em {{org}}.",
-        "outsidersWithGroups": "As demais pessoas de {{org}} que não fazem parte de {{groups}} são informadas de que só o proprietário e as pessoas convidadas podem fazer pedidos.",
         "groupNoteOne": "Os membros de {{groups}} podem fazer pedidos a {{name}} usando uma menção com @ nesse grupo. Não podem enviar mensagens diretas ao bot nem aprovar ações.",
         "groupNoteMany": "Os membros de {{groups}} podem fazer pedidos a {{name}} usando uma menção com @ nesses grupos. Não podem enviar mensagens diretas ao bot nem aprovar ações."
       },

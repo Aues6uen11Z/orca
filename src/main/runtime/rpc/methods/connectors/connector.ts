@@ -28,7 +28,6 @@ import {
 import { CONNECTOR_REACT_METHOD } from '../connector-react'
 import { chatPaneKey } from '../../../../../shared/agent-session/view/structured-agent-session-projection'
 import { CONNECTOR_LEAVE_THREAD_METHOD } from '../connector-leave-thread'
-import { replyToFeishu } from './connector-reply-feishu'
 import { splitSlackHtmlReply } from '../../../../../shared/connectors/slack-html-reply'
 import type { ConnectorCloudFeature } from '../../../../../shared/connector-cloud-features'
 import { botOfSession } from '../../../../bots/bot-session-tabs'
@@ -82,9 +81,6 @@ export const CONNECTOR_METHODS = [
       )
       if (botRefusal) {
         throw new Error(botRefusal)
-      }
-      if (target.key.source === 'feishu-local') {
-        return replyToFeishu(params, context, target)
       }
       if (!conversation && !localReplyAccount(target.key)) {
         throw new Error('not_a_cloud_conversation')

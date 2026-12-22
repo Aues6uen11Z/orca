@@ -21,6 +21,7 @@ import { LarkReplyDrainer } from './lark-reply-drainer'
 import type { LarkRestClient } from './lark-rest-client'
 import type { LarkPendingPrompt, LarkRoutedMessage, LarkRouter } from './lark-router'
 import type { LarkStateStore } from './lark-state-store'
+import { DEFAULT_LARK_APP_SETTINGS, type LarkAppSettings } from './lark-app-settings'
 import { patchLiveStatusCard } from './lark-status-card-patch'
 import { cancelLarkConversation, settleLarkTurnEnd } from './lark-status-card-updater'
 import {
@@ -37,7 +38,7 @@ import {
 } from './lark-topic-turn'
 
 const DEFAULT_PATCH_THROTTLE_MS = 3_000
-const ACK_REACTION_EMOJI = 'OnIt'
+const ACK_REACTION_EMOJI = 'Get'
 
 export type LarkBridgeDeps = {
   seam: () => ExternalConversationSeam | null
@@ -48,6 +49,7 @@ export type LarkBridgeDeps = {
   getBotNameForApp: (appId: string) => string
   resolveLocalBotName?: (appId: string) => string | undefined
   resolveActorName?: (appId: string, openId: string) => string
+  settingsOfApp?: (appId: string) => LarkAppSettings
   getRouter: () => LarkRouter
   replyJournal?: () => ConnectorReplyJournal | null
   onSendOutcome?: (appId: string, outcome: LarkSendOutcome) => void
@@ -177,12 +179,14 @@ export class LarkBridge {
     const ack = client.addReaction(messageId, ACK_REACTION_EMOJI).then((r) => r.reactionId || null)
     this.ackReactions.track(appId, messageId, ack)
 
+    const settings = this.deps.settingsOfApp?.(appId) ?? DEFAULT_LARK_APP_SETTINGS
     const { containerId, statusMessageId, replyToMessageId, existingThread } =
       await openOrReuseLarkContainer({
         client,
         routed,
         stateStore: this.deps.stateStore,
         replyInThreadDisabled: this.replyInThreadDisabled,
+        groupConversationMode: settings.groupConversationMode,
         now: this.now()
       })
     const externalId = larkConversationExternalId(appId, containerId)
@@ -209,6 +213,7 @@ export class LarkBridge {
       routed,
       ...prepared,
       existingThread,
+      settings,
       timeoutMs: this.deps.topicHistoryTimeoutMs,
       now: this.now
     }).catch(async (error: unknown) => {
