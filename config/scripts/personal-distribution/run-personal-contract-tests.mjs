@@ -5,6 +5,7 @@ const tests = [
   'src/main/traex',
   'src/main/doubao',
   'src/main/lark/lark-personal-features.test.ts',
+  'src/main/lark/lark-bridge.test.ts',
   'src/main/lark/lark-cli-profile.test.ts',
   'src/main/lark/lark-post.test.ts',
   'src/main/lark/lark-register-client.test.ts',

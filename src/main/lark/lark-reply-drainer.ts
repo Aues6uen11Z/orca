@@ -3,6 +3,7 @@ import type { JournalConnectorReplyRow } from '../../shared/agent-session/journa
 import type { ConversationEvent } from '../external-conversations/external-conversation-events'
 import {
   drainLocalReplies,
+  isLocalDirectDeliveryId,
   localReplyText
 } from '../external-conversations/local-connector-replies'
 import type { ConnectorReplyJournal } from '../connector-cloud/connector-reply-outbox'
@@ -208,6 +209,10 @@ export class LarkReplyDrainer {
       markdown !== null
         ? resolveLarkDeliveryTarget(stateStore, getBotNameForApp, appId, externalId)
         : null
+    const replyToMessageId = deliveryIds.findLast((id) => !isLocalDirectDeliveryId(id))
+    if (target && replyToMessageId) {
+      target.replyToMessageId = replyToMessageId
+    }
     if (markdown === null || !target) {
       await this.deps.recallStatusCard(client, externalId, deliveryIds)
       return false

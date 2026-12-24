@@ -180,7 +180,7 @@ export class LarkBridge {
     this.ackReactions.track(appId, messageId, ack)
 
     const settings = this.deps.settingsOfApp?.(appId) ?? DEFAULT_LARK_APP_SETTINGS
-    const { containerId, statusMessageId, replyToMessageId, existingThread } =
+    const { containerId, statusMessageId, replyToMessageId, replyInThread, existingThread } =
       await openOrReuseLarkContainer({
         client,
         routed,
@@ -200,7 +200,8 @@ export class LarkBridge {
         routed,
         externalId,
         statusMessageId,
-        replyToMessageId
+        replyToMessageId,
+        replyInThread
       )
     const turn = existing ? undefined : await openTurn()
     const { delivery, markAccepted } = await deliverLarkTopicTurn({

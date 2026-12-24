@@ -6,7 +6,7 @@ import type { ExternalConversationSeam } from '../external-conversations/externa
 import type { Delivery } from '../external-conversations/external-conversation-types'
 import { deliverLocalMessage } from '../external-conversations/local-connector-admission'
 import { localConnectorContextItem } from '../local-connectors/admission'
-import { buildConnectorAsker, openLarkGroupThread } from './lark-bridge-delivery'
+import { buildConnectorAsker } from './lark-bridge-delivery'
 import { larkGroupContainerId, larkReplyAccount } from './lark-message-text'
 import type { LarkRestClient } from './lark-rest-client'
 import type { LarkRoutedMessage } from './lark-router-types'
@@ -53,7 +53,7 @@ export async function openOrReuseLarkContainer(params: {
   groupConversationMode?: LarkGroupConversationMode
   now: number
 }) {
-  const { client, routed, stateStore, replyInThreadDisabled, now } = params
+  const { routed, stateStore, now } = params
   if (
     routed.isGroup &&
     params.groupConversationMode === 'shared' &&
@@ -63,7 +63,8 @@ export async function openOrReuseLarkContainer(params: {
     return {
       containerId: larkGroupContainerId(routed.event.chatId),
       statusMessageId: undefined,
-      replyToMessageId: undefined,
+      replyToMessageId: routed.event.messageId,
+      replyInThread: false,
       existingThread: null
     }
   }
@@ -75,14 +76,12 @@ export async function openOrReuseLarkContainer(params: {
         })
       : null
   let containerId = routed.event.chatId
-  let statusMessageId: string | undefined
   let replyToMessageId: string | undefined = routed.event.messageId
   if (routed.isGroup && routed.existingThreadId) {
     containerId = routed.existingThreadId
-    replyToMessageId = routed.existingRootMessageId ?? routed.event.messageId
+    replyToMessageId = routed.event.messageId
   } else if (routed.isGroup) {
-    const opened = await openLarkGroupThread(client, routed, replyInThreadDisabled)
-    ;({ threadId: containerId, statusMessageId } = opened)
+    containerId = routed.event.threadId ?? routed.event.messageId
     stateStore.upsertThread({
       appId: routed.app.appId,
       threadId: containerId,
@@ -92,7 +91,13 @@ export async function openOrReuseLarkContainer(params: {
       now
     })
   }
-  return { containerId, statusMessageId, replyToMessageId, existingThread }
+  return {
+    containerId,
+    statusMessageId: undefined,
+    replyToMessageId,
+    replyInThread: routed.isGroup,
+    existingThread
+  }
 }
 
 const bareMentionNote = (context?: readonly ConnectorContextItem[]): string =>

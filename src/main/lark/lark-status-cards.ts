@@ -1,13 +1,8 @@
 // Lark adapter over shared LocalTurnUi: Working/Stop cards, Get ack reactions, in-place claim, and orphan sweep.
 import type { ConnectorReplyJournal } from '../connector-cloud/connector-reply-outbox'
-import { LocalTurnUi, type ActiveTurnSlot } from '../local-connectors/turn-ui'
 import { INITIAL_STATUS_KEY, clearTrailingPatchTimer } from './lark-activity-patch'
-import {
-  deliverLarkMessage,
-  type ActiveLarkTurnUi,
-  type LarkDeliveryTarget
-} from './lark-bridge-delivery'
-import { LARK_WORKING_STATUS_TEXT, buildStatusCard } from './lark-cards'
+import { LocalTurnUi, type ActiveTurnSlot } from '../local-connectors/turn-ui'
+import type { ActiveLarkTurnUi, LarkDeliveryTarget } from './lark-bridge-delivery'
 import type { LarkTurnActivityState } from './lark-turn-progress'
 import { larkReplyAccount, parseLarkConversationExternalId } from './lark-message-text'
 import type { LarkRestClient } from './lark-rest-client'
@@ -47,34 +42,12 @@ export function createLarkTurnUi(p: {
   now: () => number
   patchThrottleMs: number
 }): LarkTurnUi {
-  const { stateStore, getClient, replyInThreadDisabled, now, patchThrottleMs } = p
+  const { stateStore, getClient, now, patchThrottleMs } = p
   return new LocalTurnUi<LarkTurnContext, string>({
     now,
     activityThrottleMs: patchThrottleMs,
     onSlotStop: (s) => clearTrailingPatchTimer(s.meta),
-    postStatus: async (s) => {
-      const client = getClient(s.accountId)
-      const card = buildStatusCard({
-        statusText: LARK_WORKING_STATUS_TEXT,
-        canStop: true,
-        stopValue: {
-          action: 'stop',
-          externalId: s.externalId,
-          ...(s.turnId !== undefined ? { turnId: String(s.turnId) } : {})
-        }
-      })
-      const messageId = client
-        ? (
-            await deliverLarkMessage(client, s.meta, 'interactive', card, {
-              replyInThreadDisabled
-            }).catch(() => null)
-          )?.messageId
-        : undefined
-      if (messageId) {
-        s.meta.lastPatchedKey = INITIAL_STATUS_KEY
-      }
-      return messageId
-    },
+    postStatus: async () => undefined,
     removeStatus: async (appId, id) => {
       const card = stateStore.listPendingStatusCards(appId).find((c) => c.messageId === id)
       if (card?.patchedAnswerDeliveryId) {
@@ -110,7 +83,8 @@ export function openLarkMessageTurn(
   routed: LarkRoutedMessage,
   externalId: string,
   statusMessageId?: string,
-  replyToMessageId?: string
+  replyToMessageId?: string,
+  replyInThread?: boolean
 ): Promise<LarkTurnSlot> {
   const { appId } = routed.app
   const { messageId } = routed.event
@@ -123,7 +97,8 @@ export function openLarkMessageTurn(
       appId,
       botName: routed.bot.name,
       chatId: routed.event.chatId,
-      replyToMessageId: routed.isGroup ? replyToMessageId : undefined,
+      replyToMessageId: replyToMessageId ?? routed.event.messageId,
+      replyInThread,
       isGroup: routed.isGroup,
       inboundMessageId: messageId,
       ...(statusMessageId ? { lastPatchedKey: INITIAL_STATUS_KEY } : {})

@@ -797,11 +797,11 @@ describe('Feishu/Lark connector end-to-end (fake WS + REST + QR registration)', 
     })
     await vi.waitFor(() =>
       expect(
-        server.ops.filter((op) => op.kind === 'send' && op.content?.includes('Approve Bash'))
+        server.ops.filter((op) => op.kind === 'reply' && op.content?.includes('Approve Bash'))
       ).toHaveLength(2)
     )
     const secondCard = server.ops.filter(
-      (op) => op.kind === 'send' && op.content?.includes('Approve Bash')
+      (op) => op.kind === 'reply' && op.content?.includes('Approve Bash')
     )[1]!
     await server.pushEvent(APP_PIP, 'card.action.trigger', {
       operator: { open_id: 'ou_owner_named' },
@@ -824,15 +824,15 @@ describe('Feishu/Lark connector end-to-end (fake WS + REST + QR registration)', 
 
     // If posting an interactive prompt card fails, log a warning and fall back to a short text prompt.
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
-    const origSend = LarkRestClient.prototype.sendMessage
-    vi.spyOn(LarkRestClient.prototype, 'sendMessage').mockImplementation(async function (
+    const origReply = LarkRestClient.prototype.replyMessage
+    vi.spyOn(LarkRestClient.prototype, 'replyMessage').mockImplementation(async function (
       this: LarkRestClient,
       input
     ) {
       if (input.msgType === 'interactive') {
         throw new Error('card_payload_rejected')
       }
-      return origSend.call(this, input)
+      return origReply.call(this, input)
     })
     emit({
       kind: 'prompt',
@@ -852,7 +852,7 @@ describe('Feishu/Lark connector end-to-end (fake WS + REST + QR registration)', 
       expect(
         server.ops.some(
           (op) =>
-            op.kind === 'send' &&
+            op.kind === 'reply' &&
             op.msgType === 'text' &&
             op.content?.includes('Approve Bash: please approve or deny in Orca.')
         )

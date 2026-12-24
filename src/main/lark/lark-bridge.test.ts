@@ -378,7 +378,7 @@ describe('LarkHostService + LarkBridge', () => {
     expect(fake.starts.some((s) => s.prompt === 'lunch at noon?')).toBe(false)
   })
 
-  it('supports Stop on the initial group status card, recalls superseded cards, and cleans up turn state at turn end', async () => {
+  it('handles group top-level mentions without a status card, merges follow-ups, and posts prompts while running', async () => {
     const { server, fake } = await createHarness()
 
     await server.pushEvent(APP_SCOUT, 'im.message.receive_v1', {
@@ -394,24 +394,9 @@ describe('LarkHostService + LarkBridge', () => {
     })
     await vi.waitFor(() => expect(fake.starts).toHaveLength(1))
     const externalId = fake.starts[0]!.externalId
-    const statusReply = server.ops.find(
-      (op) => op.kind === 'reply' && op.targetId === 'om_grp_root' && op.replyInThread
-    )!
+    expect(externalId).toBe(larkConversationExternalId(APP_SCOUT, 'om_grp_root'))
+    expect(server.ops.filter((op) => op.kind === 'send' || op.kind === 'reply')).toEqual([])
 
-    // Click Stop using the exact payload on the initial status card (patched to canonical threadId).
-    const patchOp = server.ops.find(
-      (op) => op.kind === 'patch' && op.messageId === statusReply.messageId
-    )
-    expect(patchOp?.content).toContain(externalId)
-    await server.pushEvent(APP_SCOUT, 'card.action.trigger', {
-      operator: { open_id: 'ou_member_sam' },
-      action: { tag: 'button', value: { action: 'stop', externalId } },
-      context: { open_message_id: statusReply.messageId, open_chat_id: 'oc_eng' }
-    })
-    expect(fake.cancels).toEqual([{ externalId }])
-
-    // Second message mid-turn reuses the single active status card without posting a second card.
-    const repliesBeforeSecond = server.ops.filter((op) => op.kind === 'reply').length
     await server.pushEvent(APP_SCOUT, 'im.message.receive_v1', {
       sender: { sender_id: { open_id: 'ou_member_sam' }, sender_type: 'user' },
       message: {
@@ -425,12 +410,9 @@ describe('LarkHostService + LarkBridge', () => {
       }
     })
     await vi.waitFor(() => expect(fake.sends).toHaveLength(1))
-    expect(server.ops.filter((op) => op.kind === 'reply')).toHaveLength(repliesBeforeSecond)
-    expect(
-      server.ops.some((op) => op.kind === 'delete' && op.messageId === statusReply.messageId)
-    ).toBe(false)
+    expect(fake.sends[0]!.externalId).toBe(externalId)
+    expect(server.ops.filter((op) => op.kind === 'reply')).toEqual([])
 
-    // Prompts still post while the merged turn is active.
     fake.emit({
       kind: 'prompt',
       conversation: { source: 'lark', externalId },
@@ -447,52 +429,6 @@ describe('LarkHostService + LarkBridge', () => {
     })
     await vi.waitFor(() =>
       expect(server.ops.some((op) => op.content?.includes('Approve Bash'))).toBe(true)
-    )
-
-    // Single turn-ended recalls the single status card and leaves no stale slot behind.
-    fake.emit({
-      kind: 'turn-ended',
-      conversation: { source: 'lark', externalId },
-      worktreeId: 'folder:scout',
-      paneKey: 'pane:1',
-      turnId: 1,
-      stopReason: 'success',
-      stateOnly: true,
-      at: 1_700_000_008_000
-    })
-    await vi.waitFor(() =>
-      expect(
-        server.ops.some((op) => op.kind === 'delete' && op.messageId === statusReply.messageId)
-      ).toBe(true)
-    )
-
-    // A Stop callback carrying turnId forwards turnId to seam.cancel so late taps never stop a newer turn.
-    await server.pushEvent(APP_SCOUT, 'card.action.trigger', {
-      operator: { open_id: 'ou_member_sam' },
-      action: { tag: 'button', value: { action: 'stop', externalId, turnId: '42' } },
-      context: { open_message_id: statusReply.messageId, open_chat_id: 'oc_eng' }
-    })
-    expect(fake.cancels.at(-1)).toEqual({ externalId, turnId: 42 })
-
-    // Subsequent Orca-typed turn-ended must NOT post to Lark; flush with a sentinel DM so async handlers finish.
-    fake.emit({
-      kind: 'turn-ended',
-      conversation: { source: 'lark', externalId },
-      worktreeId: 'folder:scout',
-      paneKey: 'pane:1',
-      turnId: 3,
-      stopReason: 'success',
-      lastAssistantMessage: 'should not leak from cleared turn',
-      at: 1_700_000_010_000
-    })
-    await server.pushEvent(
-      APP_SCOUT,
-      'im.message.receive_v1',
-      dmMessage('om_flush_after_cleanup', 'oc_dm_flush', 'flush cleanup')
-    )
-    await vi.waitFor(() => expect(fake.starts.some((s) => s.prompt === 'flush cleanup')).toBe(true))
-    expect(server.ops.some((op) => op.content?.includes('should not leak from cleared turn'))).toBe(
-      false
     )
   })
 
@@ -667,15 +603,7 @@ describe('LarkHostService + LarkBridge', () => {
     const mention = groupMention('om_plain_root', 'oc_no_threads')
     await server.pushEvent(APP_SCOUT, 'im.message.receive_v1', mention)
     await vi.waitFor(() => expect(fake.starts).toHaveLength(1))
-    expect(warnSpy).toHaveBeenCalledWith(
-      expect.stringContaining('reply_in_thread rejected'),
-      expect.objectContaining({ appId: APP_SCOUT, chatId: 'oc_no_threads' })
-    )
-
-    const statusOp = server.ops.find(
-      (op) => op.kind === 'reply' && op.targetId === 'om_plain_root'
-    )!
-    expect(statusOp.replyInThread).toBe(false)
+    expect(server.ops.filter((op) => op.kind === 'reply')).toEqual([])
 
     const externalId = fake.starts[0]!.externalId
     replyOutbox.rows.push({
@@ -699,15 +627,17 @@ describe('LarkHostService + LarkBridge', () => {
       expect(
         server.ops.some(
           (op) =>
-            op.kind === 'patch' &&
-            op.messageId === statusOp.messageId &&
+            op.kind === 'reply' &&
+            op.targetId === 'om_plain_root' &&
+            op.replyInThread === false &&
             op.content?.includes('Plain reply answer delivered.')
         )
       ).toBe(true)
     )
-    expect(
-      server.ops.filter((op) => op.kind === 'reply' && op.targetId === 'om_plain_root')
-    ).toHaveLength(1)
+    expect(warnSpy).toHaveBeenCalledWith(
+      expect.stringContaining('reply_in_thread rejected'),
+      expect.objectContaining({ appId: APP_SCOUT, chatId: 'oc_no_threads' })
+    )
     expect(server.ops.filter((op) => op.kind === 'delete')).toEqual([])
 
     // A later send in the same chat skips reply_in_thread without logging a second fallback warning.
@@ -717,14 +647,36 @@ describe('LarkHostService + LarkBridge', () => {
       'im.message.receive_v1',
       groupMention('om_plain_next', 'oc_no_threads')
     )
+    await vi.waitFor(() => expect(fake.starts).toHaveLength(2))
+    const nextExternalId = fake.starts[1]!.externalId
+    replyOutbox.rows.push({
+      account: larkReplyAccount(APP_SCOUT),
+      deliveryId: 'om_plain_next',
+      conversation: { source: 'lark', externalId: nextExternalId },
+      sessionId: 'sess_plain_next',
+      epoch: 'ep_1',
+      messageId: 'm_plain_next',
+      queued: false,
+      fill: {
+        outcome: 'answered',
+        answerDeliveryId: 'om_plain_next',
+        prose: 'Next plain reply.',
+        tookMs: 1_000,
+        filledAt: 1_700_000_004_000
+      }
+    })
+    service.repliesFilled()
     await vi.waitFor(() =>
-      expect(server.ops.some((op) => op.kind === 'reply' && op.targetId === 'om_plain_next')).toBe(
-        true
-      )
+      expect(
+        server.ops.some(
+          (op) =>
+            op.kind === 'reply' &&
+            op.targetId === 'om_plain_next' &&
+            op.replyInThread === false &&
+            op.content?.includes('Next plain reply.')
+        )
+      ).toBe(true)
     )
-    expect(
-      server.ops.find((op) => op.kind === 'reply' && op.targetId === 'om_plain_next')?.replyInThread
-    ).toBe(false)
     expect(warnSpy).not.toHaveBeenCalled()
   })
 
@@ -736,23 +688,57 @@ describe('LarkHostService + LarkBridge', () => {
       server.pushEvent(APP_SCOUT, 'im.message.receive_v1', groupMention(messageId, 'oc_ok', thread))
     const threaded = (messageId: string) =>
       server.ops.find((op) => op.kind === 'reply' && op.targetId === messageId)?.replyInThread
+    const answer = (externalId: string, text: string) =>
+      fake.emit({
+        kind: 'turn-ended',
+        conversation: { source: 'lark', externalId },
+        worktreeId: 'folder:scout',
+        paneKey: 'pane:1',
+        turnId: 1,
+        stopReason: 'success',
+        origin: 'delivery',
+        lastAssistantMessage: text,
+        at: 1_700_000_020_000
+      })
 
-    // Opening a thread on a root recalled before the bot replied.
+    // A reply to a recalled root fails, but does not turn threads off for the chat.
     await mention('om_recalled_root')
+    await vi.waitFor(() => expect(fake.starts).toHaveLength(1))
+    answer(fake.starts[0]!.externalId, 'recalled root answer')
     await vi.waitFor(() =>
-      expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('handler'), expect.anything())
+      expect(warnSpy).toHaveBeenCalledWith(
+        expect.stringContaining('direct turn-end delivery failed'),
+        expect.anything()
+      )
     )
     await mention('om_live_root')
-    await vi.waitFor(() => expect(fake.starts).toHaveLength(1))
+    await vi.waitFor(() => expect(fake.starts).toHaveLength(2))
+    answer(fake.starts[1]!.externalId, 'live root answer')
+    await vi.waitFor(() =>
+      expect(
+        server.ops.some(
+          (op) =>
+            op.kind === 'reply' &&
+            op.targetId === 'om_live_root' &&
+            op.content?.includes('live root answer')
+        )
+      ).toBe(true)
+    )
     expect(threaded('om_live_root')).toBe(true)
 
-    // Replying in a thread whose root was recalled after it opened.
-    recalledMessageIds.push('om_live_root')
-    await mention('om_follow_up', { root_id: 'om_live_root', thread_id: 'omt_om_live_root' })
-    await vi.waitFor(() => expect(fake.sends).toHaveLength(1))
-
     await mention('om_next_root')
-    await vi.waitFor(() => expect(fake.starts).toHaveLength(2))
+    await vi.waitFor(() => expect(fake.starts).toHaveLength(3))
+    answer(fake.starts[2]!.externalId, 'next root answer')
+    await vi.waitFor(() =>
+      expect(
+        server.ops.some(
+          (op) =>
+            op.kind === 'reply' &&
+            op.targetId === 'om_next_root' &&
+            op.content?.includes('next root answer')
+        )
+      ).toBe(true)
+    )
     expect(threaded('om_next_root')).toBe(true)
   })
 
@@ -800,7 +786,7 @@ describe('LarkHostService + LarkBridge', () => {
     const { server, fake } = await createHarness()
     const externalId = larkConversationExternalId(APP_SCOUT, 'oc_dm_slots')
 
-    // 1) Refused start immediately recalls its status card and drops the slot.
+    // 1) Refused start leaves no status card and drops its slot.
     fake.setNextStartOutcome({ outcome: 'refused', reason: 'agent_not_reachable' })
     await server.pushEvent(
       APP_SCOUT,
@@ -808,16 +794,9 @@ describe('LarkHostService + LarkBridge', () => {
       dmMessage('om_refused', 'oc_dm_slots', 'hello while offline')
     )
     await vi.waitFor(() => expect(fake.starts).toHaveLength(1))
-    const refusedCard = server.ops.find(
-      (op) => op.kind === 'send' && op.targetId === 'oc_dm_slots' && op.content?.includes('Working')
-    )!
-    await vi.waitFor(() =>
-      expect(
-        server.ops.some((op) => op.kind === 'delete' && op.messageId === refusedCard.messageId)
-      ).toBe(true)
-    )
+    expect(server.ops.filter((op) => op.kind === 'send')).toEqual([])
 
-    // 2) First accepted DM + second DM joining the running turn (inTurn: true) share one turn-ended.
+    // 2) First accepted DM + second DM joining the running turn (inTurn: true) share one turn.
     await server.pushEvent(
       APP_SCOUT,
       'im.message.receive_v1',
@@ -833,9 +812,6 @@ describe('LarkHostService + LarkBridge', () => {
     )
     await vi.waitFor(() => expect(fake.sends).toHaveLength(1))
 
-    const secondCard = server.ops.findLast(
-      (op) => op.kind === 'send' && op.targetId === 'oc_dm_slots' && op.content?.includes('Working')
-    )!
     fake.emit({
       kind: 'turn-ended',
       conversation: { source: 'lark', externalId },
@@ -846,11 +822,6 @@ describe('LarkHostService + LarkBridge', () => {
       stateOnly: true,
       at: 1_700_000_010_000
     })
-    await vi.waitFor(() =>
-      expect(
-        server.ops.some((op) => op.kind === 'delete' && op.messageId === secondCard.messageId)
-      ).toBe(true)
-    )
 
     // No stale slot remains: a turn-ended emitted after that single turn-ended must not post.
     fake.emit({

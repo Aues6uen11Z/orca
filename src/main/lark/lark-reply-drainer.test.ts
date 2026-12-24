@@ -223,7 +223,7 @@ describe('LarkReplyDrainer', () => {
       }
     }
     const client = new LarkRestClient({ appId: APP, appSecret: 'sec_test_1', region: 'feishu' })
-    vi.spyOn(client, 'sendMessage').mockImplementation(async (input) => {
+    vi.spyOn(client, 'replyMessage').mockImplementation(async (input) => {
       sentMessages.push({ msgType: input.msgType, content: input.content })
       return { messageId: `om_${sentMessages.length}` }
     })
@@ -403,12 +403,12 @@ describe('LarkReplyDrainer', () => {
 
       // Scheduled retry delivers all 6 retried rows cleanly.
       await vi.waitFor(() => expect(sent.size).toBe(owed.length))
-      expect(server.ops.map((op) => op.targetId)).toContain('oc_perm2')
-      expect(server.ops.map((op) => op.targetId)).toContain('oc_rate')
-      expect(server.ops.map((op) => op.targetId)).toContain('oc_403')
-      expect(server.ops.map((op) => op.targetId)).toContain('oc_404')
-      expect(server.ops.map((op) => op.targetId)).toContain('oc_off')
-      expect(server.ops.map((op) => op.targetId)).toContain('oc_file')
+      expect(server.ops.map((op) => op.targetId)).toContain('d_02_perm_230027')
+      expect(server.ops.map((op) => op.targetId)).toContain('d_05_rate_230020')
+      expect(server.ops.map((op) => op.targetId)).toContain('d_06_proxy_403')
+      expect(server.ops.map((op) => op.targetId)).toContain('d_07_proxy_404')
+      expect(server.ops.map((op) => op.targetId)).toContain('d_08_bot_off')
+      expect(server.ops.map((op) => op.targetId)).toContain('d_09_file_perm')
       expect(outcomes.at(-1)).toBe('sent')
     } finally {
       warnSpy.mockRestore()
@@ -471,7 +471,8 @@ describe('LarkReplyDrainer', () => {
             typeof parsed.receive_id === 'string'
               ? parsed.receive_id
               : ''
-          order.push(`send:${receiveId}`)
+          const replyTarget = /\/messages\/([^/]+)\/reply$/.exec(url.pathname)?.[1]
+          order.push(`${replyTarget ? 'reply' : 'send'}:${replyTarget ?? receiveId}`)
           return jsonResp({ code: 0, data: { message_id: `om_out_${order.length}` } })
         }
         return jsonResp({ code: 0, data: {} })
@@ -530,7 +531,7 @@ describe('LarkReplyDrainer', () => {
       await vi.waitFor(() => expect(order).toContain('delete:om_a:start'))
       expect(order.indexOf('sent:om_a')).toBeGreaterThan(-1)
       expect(order.indexOf('sent:om_a')).toBeLessThan(order.indexOf('delete:om_a:start'))
-      expect(order).toContain('send:oc_b')
+      expect(order).toContain('reply:om_b')
       expect(order).toContain('sent:om_b')
       expect(order).not.toContain('delete:om_a:end')
 
@@ -626,6 +627,10 @@ describe('LarkReplyDrainer', () => {
           sent.push(input.content)
           return { messageId: `om_out_${sent.length}` }
         })
+        vi.spyOn(client, 'replyMessage').mockImplementation(async (input) => {
+          sent.push(input.content)
+          return { messageId: `om_out_${sent.length}` }
+        })
         vi.spyOn(client, 'deleteMessage').mockImplementation(async (id) => {
           deleted.push(id)
         })
@@ -710,6 +715,7 @@ describe('LarkReplyDrainer', () => {
                   appId: APP,
                   botName: 'Scout',
                   chatId: 'oc_dm_parity',
+                  replyToMessageId: 'd_1',
                   isGroup: false,
                   deliveryIds: ['d_1'],
                   statusMessageId: cardId,

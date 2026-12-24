@@ -4,17 +4,10 @@ import type {
   ConnectorContextItem
 } from '../../shared/connectors/connector-cloud-contract'
 import { localConnectorContextItem } from '../local-connectors/admission'
-import {
-  LARK_WORKING_STATUS_TEXT,
-  buildNoteCard,
-  buildStatusCard,
-  prepareAnswerDelivery,
-  type LarkCard2
-} from './lark-cards'
+import { buildNoteCard, prepareAnswerDelivery, type LarkCard2 } from './lark-cards'
 import type { LarkTurnActivityState } from './lark-turn-progress'
 import { LarkApiError } from './lark-http-transport'
 import {
-  larkConversationExternalId,
   parseLarkConversationExternalId,
   parseLarkGroupContainerId,
   parseLarkOwnerOpenIdContainer
@@ -30,6 +23,7 @@ export type LarkDeliveryTarget = {
   receiveIdType?: 'chat_id' | 'open_id'
   replyToMessageId?: string
   isGroup: boolean
+  replyInThread?: boolean
 }
 
 export type ActiveLarkTurnUi = LarkDeliveryTarget &
@@ -54,11 +48,18 @@ export function resolveLarkDeliveryTarget(
   const botName = getBotNameForApp(appId)
   const sharedGroupChatId = parseLarkGroupContainerId(parsed.containerId)
   if (sharedGroupChatId) {
-    return { appId, botName, chatId: sharedGroupChatId, isGroup: true }
+    return { appId, botName, chatId: sharedGroupChatId, isGroup: true, replyInThread: false }
   }
   const ownerOpenId = parseLarkOwnerOpenIdContainer(parsed.containerId)
   if (ownerOpenId) {
-    return { appId, botName, chatId: ownerOpenId, receiveIdType: 'open_id', isGroup: false }
+    return {
+      appId,
+      botName,
+      chatId: ownerOpenId,
+      receiveIdType: 'open_id',
+      isGroup: false,
+      replyInThread: false
+    }
   }
   const thread = stateStore.findThread(appId, { threadId: parsed.containerId })
   return thread
@@ -67,9 +68,10 @@ export function resolveLarkDeliveryTarget(
         botName,
         chatId: thread.chatId,
         replyToMessageId: thread.rootMessageId,
-        isGroup: true
+        isGroup: true,
+        replyInThread: true
       }
-    : { appId, botName, chatId: parsed.containerId, isGroup: false }
+    : { appId, botName, chatId: parsed.containerId, isGroup: false, replyInThread: false }
 }
 
 export function buildConnectorAsker(
@@ -137,12 +139,21 @@ export async function deliverLarkMessage(
   options: { replyInThreadDisabled?: Set<string>; uuid?: string } = {}
 ): Promise<{ messageId: string }> {
   const replyToMessageId = target.replyToMessageId
-  if (!target.isGroup || !replyToMessageId) {
+  if (!replyToMessageId) {
     return client.sendMessage({
       receiveIdType: target.receiveIdType ?? 'chat_id',
       receiveId: target.chatId,
       msgType,
       content,
+      uuid: options.uuid
+    })
+  }
+  if (!target.isGroup || target.replyInThread === false) {
+    return client.replyMessage({
+      messageId: replyToMessageId,
+      msgType,
+      content,
+      replyInThread: false,
       uuid: options.uuid
     })
   }
@@ -159,43 +170,6 @@ export async function deliverLarkMessage(
     target.appId,
     target.chatId
   )
-}
-
-export async function openLarkGroupThread(
-  client: LarkRestClient,
-  routed: LarkRoutedMessage,
-  replyInThreadDisabled: Set<string>
-): Promise<{ threadId: string; statusMessageId?: string }> {
-  const initialContainerId = routed.event.threadId ?? routed.event.messageId
-  const provisionalExternalId = larkConversationExternalId(routed.app.appId, initialContainerId)
-  const buildInitialCard = (externalId: string) =>
-    buildStatusCard({
-      statusText: LARK_WORKING_STATUS_TEXT,
-      canStop: true,
-      stopValue: { action: 'stop', externalId }
-    })
-  const res = await replyPreferringThread(
-    (replyInThread) =>
-      client.replyMessage({
-        messageId: routed.event.messageId,
-        msgType: 'interactive',
-        content: buildInitialCard(provisionalExternalId),
-        replyInThread
-      }),
-    replyInThreadDisabled,
-    routed.app.appId,
-    routed.event.chatId
-  )
-  const threadId = routed.event.threadId ?? res.threadId ?? routed.event.messageId
-  const statusMessageId = res.messageId || undefined
-  // Patch the initial card immediately when the platform minted a distinct threadId so Stop matches at t=0.
-  if (statusMessageId && threadId !== initialContainerId) {
-    const canonicalExternalId = larkConversationExternalId(routed.app.appId, threadId)
-    await client
-      .patchCardMessage(statusMessageId, buildInitialCard(canonicalExternalId))
-      .catch(() => undefined)
-  }
-  return { threadId, statusMessageId }
 }
 
 /** Updates the turn's status card in place when possible, otherwise sends a new interactive card. */

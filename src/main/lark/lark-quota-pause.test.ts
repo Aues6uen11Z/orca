@@ -475,8 +475,8 @@ describe('Feishu/Lark monthly API quota pause (99991403)', () => {
       expect(secondRes).toEqual({ sent: 0, failed: 'unreachable' })
       expect(fileCalls).toEqual(['POST /open-apis/im/v1/images'])
 
-      // 3. Live status-card PATCH hitting 99991403 through LarkBridge pauses the client so
-      // subsequent activity PATCHes and file uploads hit Feishu 0 times during the pause.
+      // 3. An answer send hitting 99991403 through LarkBridge pauses the client so
+      // subsequent file uploads hit Feishu 0 times during the pause.
       const liveExternalId = `${appId}:oc_dm_live`
       allowFirstTurnOpen = true
       await bridge.dispatchInbound({
@@ -509,46 +509,27 @@ describe('Feishu/Lark monthly API quota pause (99991403)', () => {
       })
       allowFirstTurnOpen = false
       await vi.advanceTimersByTimeAsync(200)
-      const callsBeforePatch = httpCalls.length
-
+      const callsBeforeSend = httpCalls.length
       seamHandler?.({
-        kind: 'activity',
+        kind: 'turn-ended',
         conversation: { source: 'lark', externalId: liveExternalId },
         worktreeId: 'ws-1',
         paneKey: 'pane:1',
-        text: 'Step 1',
-        turnId: 1
+        turnId: 1,
+        stopReason: 'success',
+        origin: 'delivery',
+        lastAssistantMessage: 'Quota answer',
+        at: Date.now()
       })
-      await vi.waitFor(() => expect(httpCalls).toHaveLength(callsBeforePatch + 1))
-      expect(httpCalls.at(-1)).toBe('PATCH /open-apis/im/v1/messages/om_live_card')
-
-      await vi.advanceTimersByTimeAsync(200)
-      seamHandler?.({
-        kind: 'activity',
-        conversation: { source: 'lark', externalId: liveExternalId },
-        worktreeId: 'ws-1',
-        paneKey: 'pane:1',
-        text: 'Step 2',
-        turnId: 1
-      })
-      await vi.advanceTimersByTimeAsync(500)
-      seamHandler?.({
-        kind: 'activity',
-        conversation: { source: 'lark', externalId: liveExternalId },
-        worktreeId: 'ws-1',
-        paneKey: 'pane:1',
-        text: 'Step 3',
-        turnId: 1
-      })
-      await vi.advanceTimersByTimeAsync(500)
-      expect(httpCalls).toHaveLength(callsBeforePatch + 1)
+      await vi.waitFor(() => expect(httpCalls).toHaveLength(callsBeforeSend + 1))
+      expect(httpCalls.at(-1)).toBe('POST /open-apis/im/v1/messages/om_in_1/reply')
 
       expect(
         await bridge.sendFiles(liveExternalId, 'r_after_patch_pause', [
           { path: imgPath, name: 'shot.png', isImage: true, imageMimeType: 'image/png' }
         ])
       ).toEqual({ sent: 0, failed: 'unreachable' })
-      expect(httpCalls).toHaveLength(callsBeforePatch + 1)
+      expect(httpCalls).toHaveLength(callsBeforeSend + 1)
     } finally {
       warnSpy.mockRestore()
       bridge.stopWatching()

@@ -262,18 +262,17 @@ describe('Lark mid-turn restart recovery (fake WS/REST + real SQLite reply journ
       }
     })
     await vi.waitFor(() => expect(admitted).toBe(true))
-
-    const statusCardOp = server.ops.find(
-      (op) => op.kind === 'send' && op.content?.includes('Working…') && op.content?.includes('Stop')
-    )
-    expect(statusCardOp).toBeDefined()
-    const preRestartStatusCardId = statusCardOp!.messageId
+    expect(
+      server.ops.some(
+        (op) => (op.kind === 'send' || op.kind === 'reply') && op.content?.includes('Working')
+      )
+    ).toBe(false)
 
     service1.stop()
     await service1.stateStore.flush()
     run1.db.close()
 
-    return { dir, server, bot, preRestartStatusCardId }
+    return { dir, server, bot }
   }
 
   /** Reopens SQLite + lark-state.json and wires ConnectorReplyRecovery backed by real journal_item_aliases. */
@@ -358,10 +357,10 @@ describe('Lark mid-turn restart recovery (fake WS/REST + real SQLite reply journ
     return { run2, items, recovery, service2 }
   }
 
-  it('replaces the pre-restart Thinking/Stop card with the auto-resumed reply without recalling it', async () => {
+  it('posts the auto-resumed reply as a reply after restart', async () => {
     const cutAlias = 'claude:sess-restart-1:turn-cut-1'
     const resumeAlias = 'claude:sess-restart-1:turn-resumed-2'
-    const { dir, server, bot, preRestartStatusCardId } = await runUntilMidTurnRestart({
+    const { dir, server, bot } = await runUntilMidTurnRestart({
       dirPrefix: 'lark-restart-',
       inboundMessageId: 'om_dm_lighthouse_1',
       admittedMessageId: 'm-before-restart',
@@ -432,25 +431,20 @@ describe('Lark mid-turn restart recovery (fake WS/REST + real SQLite reply journ
       expect(
         server.ops.some(
           (op) =>
-            op.kind === 'patch' &&
-            op.messageId === preRestartStatusCardId &&
+            op.kind === 'reply' &&
+            op.targetId === 'om_dm_lighthouse_1' &&
             op.content?.includes('The lighthouse beam cut through the winter gale.')
         )
       ).toBe(true)
     )
 
     expect(server.ops.filter((op) => op.kind === 'delete')).toEqual([])
-    const answerSends = server.ops.filter(
-      (op) => op.kind === 'send' && op.messageId !== preRestartStatusCardId
-    )
-    expect(answerSends).toEqual([])
-    const patchOps = server.ops.filter(
-      (op) => op.kind === 'patch' && op.messageId === preRestartStatusCardId
-    )
-    expect(patchOps).toHaveLength(1)
-    expect(patchOps[0]!.content).toContain('The lighthouse beam cut through the winter gale.')
-    expect(patchOps[0]!.content).not.toContain('"tag":"button"')
-    expect(patchOps[0]!.content).not.toContain('stopped before it answered')
+    expect(server.ops.filter((op) => op.kind === 'patch')).toEqual([])
+    const answerReplies = server.ops.filter((op) => op.kind === 'reply')
+    expect(answerReplies).toHaveLength(1)
+    expect(answerReplies[0]!.targetId).toBe('om_dm_lighthouse_1')
+    expect(answerReplies[0]!.content).toContain('The lighthouse beam cut through the winter gale.')
+    expect(answerReplies[0]!.content).not.toContain('stopped before it answered')
 
     recovery.dispose()
   })
@@ -463,14 +457,14 @@ describe('Lark mid-turn restart recovery (fake WS/REST + real SQLite reply journ
       'Claude ran into an error, so Scout stopped. Send again to retry.'
     ]
   ])(
-    'settles the pre-restart card in place when a resumed turn is %s',
+    'posts the resumed turn result as a reply when a resumed turn is %s',
     async (_label, outcome, expectedText) => {
       const cutAlias = `claude:sess-restart-${outcome}:turn-cut`
       const resumeAlias = `claude:sess-restart-${outcome}:turn-resumed`
       const inboundMessageId = `om_dm_${outcome}_1`
       const admittedMessageId = `m-${outcome}-1`
       const continuationId = `c-${outcome}-1`
-      const { dir, server, bot, preRestartStatusCardId } = await runUntilMidTurnRestart({
+      const { dir, server, bot } = await runUntilMidTurnRestart({
         dirPrefix: `lark-restart-${outcome}-`,
         inboundMessageId,
         admittedMessageId,
@@ -523,35 +517,31 @@ describe('Lark mid-turn restart recovery (fake WS/REST + real SQLite reply journ
         expect(
           server.ops.some(
             (op) =>
-              op.kind === 'patch' &&
-              op.messageId === preRestartStatusCardId &&
+              op.kind === 'reply' &&
+              op.targetId === inboundMessageId &&
               op.content?.includes(expectedText)
           )
         ).toBe(true)
       )
 
       expect(server.ops.filter((op) => op.kind === 'delete')).toEqual([])
-      const extraSends = server.ops.filter(
-        (op) => op.kind === 'send' && op.messageId !== preRestartStatusCardId
-      )
-      expect(extraSends).toEqual([])
-      const patchOps = server.ops.filter(
-        (op) => op.kind === 'patch' && op.messageId === preRestartStatusCardId
-      )
-      expect(patchOps).toHaveLength(1)
-      expect(patchOps[0]!.content).toContain(expectedText)
-      expect(patchOps[0]!.content).not.toContain('"tag":"button"')
+      expect(server.ops.filter((op) => op.kind === 'patch')).toEqual([])
+      const replies = server.ops.filter((op) => op.kind === 'reply')
+      expect(replies).toHaveLength(1)
+      expect(replies[0]!.targetId).toBe(inboundMessageId)
+      expect(replies[0]!.content).toContain(expectedText)
+      expect(replies[0]!.content).not.toContain('"tag":"button"')
       if (outcome === 'cancellation') {
-        expect(patchOps[0]!.content).not.toContain('Stopped on Orca.')
+        expect(replies[0]!.content).not.toContain('Stopped on Orca.')
       }
 
       recovery.dispose()
     }
   )
 
-  it('replaces the pre-restart card when an uncontinued restart cut resolves as interrupted', async () => {
+  it('posts a failure reply when an uncontinued restart cut resolves as interrupted', async () => {
     const cutAlias = 'claude:sess-2:turn-uncontinued-1'
-    const { dir, server, bot, preRestartStatusCardId } = await runUntilMidTurnRestart({
+    const { dir, server, bot } = await runUntilMidTurnRestart({
       dirPrefix: 'lark-restart-uncontinued-',
       inboundMessageId: 'om_dm_uncontinued_1',
       admittedMessageId: 'm-uncontinued-1',
@@ -575,15 +565,13 @@ describe('Lark mid-turn restart recovery (fake WS/REST + real SQLite reply journ
       expect(
         server.ops.some(
           (op) =>
-            op.kind === 'patch' &&
-            op.messageId === preRestartStatusCardId &&
+            op.kind === 'reply' &&
+            op.targetId === 'om_dm_uncontinued_1' &&
             op.content?.includes('stopped before it answered')
         )
       ).toBe(true)
     )
-    expect(
-      server.ops.some((op) => op.kind === 'send' && op.messageId !== preRestartStatusCardId)
-    ).toBe(false)
+    expect(server.ops.filter((op) => op.kind === 'patch')).toEqual([])
     expect(server.ops.filter((op) => op.kind === 'delete')).toEqual([])
     recovery.dispose()
   })

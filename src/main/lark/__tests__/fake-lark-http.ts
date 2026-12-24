@@ -132,10 +132,10 @@ export function handleFakeLarkHttp(
   }
   const replyMatch = /^\/open-apis\/im\/v1\/messages\/([^/]+)\/reply$/.exec(path)
   if (replyMatch && req.method === 'POST') {
-    if (maybeRejectSendMessage(app, undefined, res, sendJson, false)) {
+    const data = readFakeRecord(body)
+    if (maybeRejectSendMessage(app, str(data.msg_type), res, sendJson)) {
       return
     }
-    const data = readFakeRecord(body)
     if (app.recalledMessageIds?.includes(replyMatch[1] ?? '')) {
       return sendJson(res, 400, { code: 230011, msg: 'The message was withdrawn.' })
     }

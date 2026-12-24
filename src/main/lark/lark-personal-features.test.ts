@@ -22,7 +22,8 @@ import {
   leaveEligibleBatch
 } from '../external-conversations/external-conversation-leave-eligibility'
 import { openOrReuseLarkContainer } from './lark-topic-turn'
-import { resolveLarkDeliveryTarget } from './lark-bridge-delivery'
+import { deliverLarkMessage, resolveLarkDeliveryTarget } from './lark-bridge-delivery'
+import { openLarkMessageTurn } from './lark-status-cards'
 import type { LarkInboundMessageEvent } from './lark-ws-events'
 
 const APP = 'cli_a1b2c3d4e5f60001'
@@ -157,7 +158,8 @@ describe('Lark group conversation mode and default model settings', () => {
     })
     expect(shared).toMatchObject({
       containerId: larkGroupContainerId('oc_group'),
-      replyToMessageId: undefined,
+      replyToMessageId: 'om_1',
+      replyInThread: false,
       existingThread: null
     })
     const target = resolveLarkDeliveryTarget(
@@ -166,7 +168,47 @@ describe('Lark group conversation mode and default model settings', () => {
       APP,
       larkConversationExternalId(APP, shared.containerId)
     )
-    expect(target).toEqual({ appId: APP, botName: 'Scout', chatId: 'oc_group', isGroup: true })
+    expect(target).toEqual({
+      appId: APP,
+      botName: 'Scout',
+      chatId: 'oc_group',
+      isGroup: true,
+      replyInThread: false
+    })
+    const calls: { messageId: string; replyInThread?: boolean }[] = []
+    const client = {
+      replyMessage: async (input: { messageId: string; replyInThread?: boolean }) => {
+        calls.push(input)
+        return { messageId: 'om_reply' }
+      }
+    }
+    await deliverLarkMessage(
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: test double implements only replyMessage
+      client as never,
+      { ...target!, replyToMessageId: shared.replyToMessageId },
+      'interactive',
+      { schema: '2.0' }
+    )
+    expect(calls).toEqual([expect.objectContaining({ messageId: 'om_1', replyInThread: false })])
+    const slot = await openLarkMessageTurn(
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: test double implements only open
+      {
+        open: async (input: { meta: unknown }) => ({
+          active: true,
+          statusRef: undefined,
+          meta: input.meta
+        })
+      } as never,
+      new LarkStateStore(':memory:'),
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: shared group returns before using the client
+      {} as never,
+      routed,
+      larkConversationExternalId(APP, shared.containerId),
+      undefined,
+      shared.replyToMessageId,
+      shared.replyInThread
+    )
+    expect(slot.meta).toMatchObject({ replyToMessageId: 'om_1', replyInThread: false })
   })
 })
 

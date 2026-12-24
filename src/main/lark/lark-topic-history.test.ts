@@ -71,9 +71,6 @@ describe('Feishu/Lark group topic context (real router + bridge + stubbed REST)'
       botName: 'Pip'
     })
     await vi.waitFor(() => expect(fake.turns).toHaveLength(1))
-    const pipStatusOp = server.ops.find(
-      (op) => op.kind === 'reply' && op.targetId === 'om_pip_ask'
-    )!
     outbox.rows.push({
       account: larkReplyAccount(APP_PIP),
       deliveryId: 'om_pip_ask',
@@ -98,17 +95,14 @@ describe('Feishu/Lark group topic context (real router + bridge + stubbed REST)'
       expect(
         server.ops.some(
           (op) =>
-            op.kind === 'patch' &&
-            op.messageId === pipStatusOp.messageId &&
+            op.kind === 'reply' &&
             op.content?.includes('Latency p99 jumped to 840ms after build 412.')
         )
       ).toBe(true)
     )
     const pipAnswerOp = server.ops.find(
       (op) =>
-        op.kind === 'patch' &&
-        op.messageId === pipStatusOp.messageId &&
-        op.content?.includes('Latency p99 jumped to 840ms after build 412.')
+        op.kind === 'reply' && op.content?.includes('Latency p99 jumped to 840ms after build 412.')
     )!
 
     threadMessages.omt_alpha = [
