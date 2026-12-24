@@ -14,7 +14,7 @@ import type {
 } from '../external-conversations/external-conversation-events'
 import type { Delivery } from '../external-conversations/external-conversation-types'
 import type { ExternalConversationSeam } from '../external-conversations/external-conversation-seam'
-import { FakeLarkServer } from './__tests__/fake-lark-server'
+import { FakeLarkServer, type FakeLarkAppConfig } from './__tests__/fake-lark-server'
 import { LarkCredentialStore } from './lark-credential-store'
 import { LarkHostService } from './lark-host-service'
 import { larkConversationExternalId, larkReplyAccount } from './lark-message-text'
@@ -36,8 +36,8 @@ const dmMessage = (messageId: string, chatId: string, text: string, openId = 'ou
   }
 })
 
-const groupMention = (messageId: string, chatId: string, thread = {}) => ({
-  sender: { sender_id: { open_id: 'ou_owner_ada' }, sender_type: 'user' },
+const groupMention = (messageId: string, chatId: string, thread = {}, openId = 'ou_owner_ada') => ({
+  sender: { sender_id: { open_id: openId }, sender_type: 'user' },
   message: {
     ...thread,
     message_id: messageId,
@@ -54,6 +54,7 @@ type RecordedStart = {
   botId: string
   prompt: string
   role?: string
+  askerName?: string
   replyAccount?: string
   model?: string
   noAccessCount: number
@@ -91,7 +92,7 @@ function makeFakeSeam() {
         prompt: string
         reply?: { account: string }
         model?: string
-        asker?: { role: string; context: { kind: string }[] }
+        asker?: { role: string; name?: string; context: { kind: string }[] }
       }
     ) => {
       const initial = nextStartOutcome ?? ({ outcome: 'accepted' } as const)
@@ -104,6 +105,7 @@ function makeFakeSeam() {
         botId: input.target.botId,
         prompt: input.prompt,
         role: input.asker?.role,
+        askerName: input.asker?.name,
         replyAccount: input.reply?.account,
         ...(input.model ? { model: input.model } : {}),
         noAccessCount: input.asker?.context.filter((c) => c.kind === 'no_access').length ?? 0
@@ -222,7 +224,11 @@ describe('LarkHostService + LarkBridge', () => {
   })
 
   async function createHarness(
-    options: { replyInThreadUnsupported?: boolean; recalledMessageIds?: string[] } = {}
+    options: {
+      replyInThreadUnsupported?: boolean
+      recalledMessageIds?: string[]
+      chats?: FakeLarkAppConfig['chats']
+    } = {}
   ) {
     const dir = mkdtempSync(join(tmpdir(), 'lark-bridge-test-'))
     dirs.push(dir)
@@ -234,7 +240,8 @@ describe('LarkHostService + LarkBridge', () => {
       botOpenId: 'ou_bot_scout',
       botName: 'Scout',
       replyInThreadUnsupported: options.replyInThreadUnsupported,
-      recalledMessageIds: options.recalledMessageIds
+      recalledMessageIds: options.recalledMessageIds,
+      chats: options.chats
     })
     server.registerApp({
       appId: APP_PIP,
@@ -406,7 +413,8 @@ describe('LarkHostService + LarkBridge', () => {
         thread_id: 'omt_om_grp_root',
         root_id: 'om_grp_root',
         message_type: 'text',
-        content: JSON.stringify({ text: 'second question' })
+        content: JSON.stringify({ text: '@_user_1 second question' }),
+        mentions: [{ key: '@_user_1', id: { open_id: 'ou_bot_scout' }, name: 'Scout' }]
       }
     })
     await vi.waitFor(() => expect(fake.sends).toHaveLength(1))
@@ -569,6 +577,15 @@ describe('LarkHostService + LarkBridge', () => {
     await Promise.all([p1, p2])
     expect(server.ops.filter((op) => op.content?.includes('Overlap answer one.'))).toHaveLength(1)
     expect(server.ops.filter((op) => op.content?.includes('Overlap answer two.'))).toHaveLength(1)
+  })
+
+  it('resolves a group member name from chat members for the asker', async () => {
+    const { server, fake } = await createHarness({
+      chats: [{ chatId: 'oc_eng', name: 'Eng', members: [{ openId: 'ou_owner_ada', name: 'Ada' }] }]
+    })
+    await server.pushEvent(APP_SCOUT, 'im.message.receive_v1', groupMention('om_ada', 'oc_eng'))
+    await vi.waitFor(() => expect(fake.starts).toHaveLength(1))
+    expect(fake.starts[0]!.askerName).toBe('Ada')
   })
 
   it('uses the app default model and shared group conversation mode from the bot record', async () => {

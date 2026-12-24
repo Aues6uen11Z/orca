@@ -4,9 +4,11 @@ import type { ConnectorAsker } from '../../shared/connectors/connector-cloud-con
 import { PlaceNameCache } from '../external-conversations/external-conversation-place'
 import type { LarkAppCredential } from './lark-credential-store'
 import type { LarkOwnerPairedMetadata } from './lark-host-service-types'
+import { loadLarkChatMembers } from './lark-chat-members'
 import { parseLarkConversationExternalId } from './lark-message-text'
 import type { LarkRestClient } from './lark-rest-client'
 import type { LarkStateStore } from './lark-state-store'
+import type { LarkInboundMessageEvent } from './lark-ws-events'
 
 /** Finds a person's display name from local metadata/member/seen data; null if unknown (never a raw open_id). */
 export function findLarkPersonName(
@@ -38,6 +40,56 @@ export function findLarkPersonName(
     return seen.name
   }
   return null
+}
+
+/** Resolves an inbound sender's display name from local metadata, chat members, or message details. */
+export async function resolveLarkInboundSenderName(input: {
+  client: Pick<LarkRestClient, 'listChatMembers' | 'getMessage'> | null
+  app: LarkAppCredential | undefined
+  bots: readonly Bot[]
+  stateStore: LarkStateStore
+  event: Pick<
+    LarkInboundMessageEvent,
+    'senderOpenId' | 'senderName' | 'chatId' | 'chatType' | 'messageId'
+  >
+  now?: number
+}): Promise<string | undefined> {
+  const { app, event, stateStore } = input
+  if (!app || !event.senderOpenId) {
+    return undefined
+  }
+  const known = findLarkPersonName(app.appId, event.senderOpenId, {
+    app,
+    bots: input.bots,
+    stateStore
+  })
+  if (known) {
+    return known
+  }
+  let name = event.senderName?.trim()
+  if (!name || name === event.senderOpenId) {
+    name = undefined
+    const client = input.client
+    if (client && event.chatType === 'group') {
+      const members = await loadLarkChatMembers(client, app.appId, event.chatId).catch(
+        () => new Map<string, string>()
+      )
+      name = members.get(event.senderOpenId)
+    }
+    if (!name && client) {
+      const items = await client
+        .getMessage(event.messageId, { maxRateLimitRetries: 0, timeoutMs: 2_000 })
+        .catch(() => [])
+      const item = items.find((m) => m.messageId === event.messageId) ?? items[0]
+      if (item?.senderName && item.senderName !== event.senderOpenId) {
+        name = item.senderName
+      }
+    }
+  }
+  if (name) {
+    stateStore.recordSeenPerson(app.appId, event.senderOpenId, name, input.now)
+  }
+  return name
 }
 
 /** Resolves a display name from local metadata/chat-member data only; never returns a raw open_id. */

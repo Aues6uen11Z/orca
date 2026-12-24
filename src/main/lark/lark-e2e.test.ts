@@ -469,7 +469,7 @@ describe('Feishu/Lark connector end-to-end (fake WS + REST + QR registration)', 
     expect(approvedProbe.groupMsgStatus).toBe('active')
     expect(approvedProbe.appEnabled).toBe(true)
 
-    // 5) Unmentioned thread follow-up routes in; forced WS drop + reconnect deduplicates replayed message_id.
+    // 5) Mentioned thread follow-up routes in; forced WS drop + reconnect deduplicates replayed message_id.
     await server.pushEvent(APP_SCOUT, 'im.message.receive_v1', {
       sender: { sender_id: { open_id: 'ou_member_daniel' }, sender_type: 'user' },
       message: {
@@ -479,7 +479,8 @@ describe('Feishu/Lark connector end-to-end (fake WS + REST + QR registration)', 
         thread_id: 'omt_om_e2e_root',
         root_id: 'om_e2e_root',
         message_type: 'text',
-        content: JSON.stringify({ text: 'follow up question' })
+        content: JSON.stringify({ text: '@_user_1 follow up question' }),
+        mentions: [{ key: '@_user_1', id: { open_id: 'ou_bot_scout' }, name: 'Scout' }]
       }
     })
     await vi.waitFor(() =>
@@ -502,8 +503,8 @@ describe('Feishu/Lark connector end-to-end (fake WS + REST + QR registration)', 
         chat_type: 'group',
         thread_id: 'omt_om_e2e_root',
         root_id: 'om_e2e_root',
-        message_type: 'text',
-        content: JSON.stringify({ text: 'follow up question' })
+        content: JSON.stringify({ text: '@_user_1 follow up question' }),
+        mentions: [{ key: '@_user_1', id: { open_id: 'ou_bot_scout' }, name: 'Scout' }]
       }
     })
     // Push a sentinel in the same thread so the duplicate handler has definitely finished before asserting.
@@ -516,7 +517,8 @@ describe('Feishu/Lark connector end-to-end (fake WS + REST + QR registration)', 
         thread_id: 'omt_om_e2e_root',
         root_id: 'om_e2e_root',
         message_type: 'text',
-        content: JSON.stringify({ text: 'after reconnect sentinel' })
+        content: JSON.stringify({ text: '@_user_1 after reconnect sentinel' }),
+        mentions: [{ key: '@_user_1', id: { open_id: 'ou_bot_scout' }, name: 'Scout' }]
       }
     })
     await vi.waitFor(() =>

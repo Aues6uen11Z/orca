@@ -396,7 +396,7 @@ describe('LarkRouter', () => {
       content: JSON.stringify({ file_key: 'file_v2_sticker' }),
       senderOpenId: 'ou_member_sam',
       senderType: 'user',
-      mentions: []
+      mentions: [{ key: '@_user_1', openId: 'ou_bot_scout', name: 'Scout' }]
     })
     expect(routed).toHaveLength(0)
     expect(notes).toEqual([
@@ -416,10 +416,10 @@ describe('LarkRouter', () => {
       threadId: 'omt_thread_1',
       rootId: 'om_root_1',
       msgType: 'text',
-      content: JSON.stringify({ text: 'check staging health' }),
+      content: JSON.stringify({ text: '@_user_1 check staging health' }),
       senderOpenId: 'ou_member_sam',
       senderType: 'user',
-      mentions: []
+      mentions: [{ key: '@_user_1', openId: 'ou_bot_scout', name: 'Scout' }]
     })
     expect(routed).toHaveLength(1)
     expect(routed[0]!.teammateContext).toEqual([
@@ -628,7 +628,7 @@ describe('LarkRouter', () => {
     ])
   })
 
-  it('in a bound topic, ignores messages mentioning another bot while admitting self-mentions, plain replies, and @all', async () => {
+  it('in a bound topic, ignores messages that do not mention the bot or mention another bot', async () => {
     const { router, stateStore, routed } = setup([
       makeApp({ appId: APP_A, botOpenId: 'ou_bot_scout' })
     ])
@@ -685,23 +685,15 @@ describe('LarkRouter', () => {
       text: 'coordinate with @Pip'
     })
 
-    // Plain reply with no mention -> admitted.
+    // Plain reply with no mention -> ignored.
     await router.handleMessage(topicMsg('om_plain', 'sounds good, keep going', []))
-    expect(routed).toHaveLength(2)
-    expect(routed[1]).toMatchObject({
-      mentionedBot: false,
-      text: 'sounds good, keep going'
-    })
+    expect(routed).toHaveLength(1)
 
-    // Broadcast @all -> admitted and @all text left intact.
+    // Broadcast @all without mentioning the bot -> ignored.
     await router.handleMessage(
       topicMsg('om_all', '@all status update?', [{ key: '@all', openId: 'all', name: 'All' }])
     )
-    expect(routed).toHaveLength(3)
-    expect(routed[2]).toMatchObject({
-      mentionedBot: false,
-      text: '@all status update?'
-    })
+    expect(routed).toHaveLength(1)
   })
 
   it('keeps admitting bound-topic mentions when botOpenId is unavailable on the credential', async () => {

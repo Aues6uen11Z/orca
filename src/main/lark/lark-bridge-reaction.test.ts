@@ -394,7 +394,8 @@ describe('Lark acknowledgement reaction', () => {
         root_id: 'om_grp_root',
         thread_id: 'omt_om_grp_root',
         message_type: 'text',
-        content: JSON.stringify({ text: 'also check linting' })
+        content: JSON.stringify({ text: '@_user_1 also check linting' }),
+        mentions: [{ key: '@_user_1', id: { open_id: 'ou_bot_scout' }, name: 'Scout' }]
       }
     })
     await vi.waitFor(() =>

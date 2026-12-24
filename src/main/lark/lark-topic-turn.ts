@@ -235,18 +235,23 @@ export async function deliverLarkTopicTurn(params: {
   existingThread: { lastHandledCreateTime?: string } | null
   stateStore: LarkStateStore
   resolveLocalBotName?: (appId: string) => string | undefined
+  resolveSenderName?: (routed: LarkRoutedMessage) => Promise<string | undefined>
   settings?: LarkAppSettings
   timeoutMs?: number
   now: () => number
 }): Promise<{ delivery: Delivery; markAccepted: () => void }> {
   const { seam, host, externalId, routed, images } = params
+  const senderName =
+    routed.senderName ??
+    (routed.isGroup && routed.event.threadId ? undefined : await params.resolveSenderName?.(routed))
+  const namedRouted = senderName && !routed.senderName ? { ...routed, senderName } : routed
   const buildInput = (turn: Awaited<ReturnType<typeof resolveLarkTopicTurnContext>>) => ({
     agent: routed.bot.agent,
     target: { kind: 'bot' as const, botId: routed.bot.id },
     prompt: turn.text,
     asker: (() => {
       const asker = buildConnectorAsker(
-        { ...routed, text: turn.text },
+        { ...namedRouted, text: turn.text },
         {
           ...turn,
           note: [turn.note, LARK_MESSAGE_INSTRUCTIONS].filter(Boolean).join('\n\n')
@@ -260,7 +265,7 @@ export async function deliverLarkTopicTurn(params: {
     ...(params.settings?.defaultModel ? { model: params.settings.defaultModel } : {}),
     ...(images.length > 0 ? { images } : {})
   })
-  const ctxParams = { ...params, hasImages: images.length > 0 }
+  const ctxParams = { ...params, routed: namedRouted, hasImages: images.length > 0 }
   let topicTurn = await resolveLarkTopicTurnContext(ctxParams)
   const delivery = await deliverLocalMessage(
     seam,

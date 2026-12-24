@@ -141,7 +141,11 @@ export class LocalConnectorAdmission {
 
   constructor(
     readonly source: LocalConnectorSource,
-    private readonly options: { ownerOnly?: boolean; now?: () => number } = {}
+    private readonly options: {
+      ownerOnly?: boolean
+      now?: () => number
+      requireGroupMention?: boolean
+    } = {}
   ) {}
 
   isIgnoredSender(
@@ -215,6 +219,9 @@ export class LocalConnectorAdmission {
         return IGNORED
       }
       return this.options.ownerOnly ? IGNORED : this.takeNotice(bot, msg, 'not_allowed', null, now)
+    }
+    if (isGroup && !mentioned && this.options.requireGroupMention) {
+      return IGNORED
     }
     if (inBoundThread && !mentioned && msg.addressedToOther) {
       return IGNORED

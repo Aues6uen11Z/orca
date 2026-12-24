@@ -155,6 +155,7 @@ export function extractLarkFetchedMessage(
     .filter((m) => botMemberSource(m) === 'lark' && m.workspaceId === app.appId)
     .forEach((m) => addName(m.id, m.name))
   input.stateStore.listSeenPeople(app.appId).forEach((p) => addName(p.openId, p.name))
+  items.forEach((m) => addName(m.senderId, m.senderName))
   ;[...event.mentions, ...items.flatMap((m) => m.mentions ?? [])].forEach((m) =>
     addName(m.openId, m.name)
   )

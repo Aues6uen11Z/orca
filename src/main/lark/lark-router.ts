@@ -63,7 +63,10 @@ export class LarkRouter {
   constructor(deps: LarkRouterDeps) {
     this.deps = deps
     this.now = deps.now ?? Date.now
-    this.admission = new LocalConnectorAdmission('lark', { now: this.now })
+    this.admission = new LocalConnectorAdmission('lark', {
+      now: this.now,
+      requireGroupMention: true
+    })
     this.pairingCodes = new LarkPairingCodeBook(this.now)
   }
 
@@ -91,7 +94,12 @@ export class LarkRouter {
     if (!app || !bot || this.admission.isIgnoredSender(author, app.botOpenId)) {
       return
     }
-    this.deps.stateStore.recordSeenPerson(app.appId, event.senderOpenId, '', this.now())
+    this.deps.stateStore.recordSeenPerson(
+      app.appId,
+      event.senderOpenId,
+      event.senderName ?? '',
+      this.now()
+    )
     const text = extractLarkMessageText(event.msgType, event.content, event.mentions, app.botOpenId)
     if (event.chatType === 'p2p') {
       if (text !== null && !bot.paused && (await this.tryManualOwnerPairing(app, event, text))) {
@@ -128,6 +136,7 @@ export class LarkRouter {
       : null
     const attachments =
       text === null ? listLarkMessageAttachments(event.msgType, event.content) : []
+    const mentioned = mentionedBot || Boolean(!app.botOpenId && thread && event.mentions.length > 0)
     const decision = this.admission.evaluate(bot, app.ownerOpenId, {
       accountId: app.appId,
       botSenderId: app.botOpenId,
@@ -135,7 +144,7 @@ export class LarkRouter {
       author,
       text,
       hasContent: text !== null || attachments.some((a) => a.kind !== 'unsupported'),
-      mentioned: mentionedBot,
+      mentioned,
       addressedToOther: isGroup && isLarkAddressedToOther(event.mentions, app.botOpenId),
       bufferTeammate: Boolean(thread)
     })

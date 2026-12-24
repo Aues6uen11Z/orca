@@ -265,7 +265,7 @@ describe('LocalConnectorAdmission invariants', () => {
         content: JSON.stringify({ file_key: 'file_v2_sticker' }),
         senderOpenId: 'ou_member_sam',
         senderType: 'user',
-        mentions: []
+        mentions: [{ key: '@_user_1', openId: 'ou_bot_scout', name: 'Scout' }]
       })
 
       // Top-level group mention whose post body extracts to null triggers the paused notice for the owner.

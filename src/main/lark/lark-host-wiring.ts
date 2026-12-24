@@ -5,7 +5,11 @@ import { LarkCommands } from './lark-commands'
 import type { LarkAppCredential } from './lark-credential-store'
 import type { LarkAppSettings } from './lark-app-settings'
 import type { LarkHostServiceDeps } from './lark-host-service-types'
-import { completeLarkOwnerPairing, resolveLarkActorName } from './lark-identity-lookup'
+import {
+  completeLarkOwnerPairing,
+  resolveLarkActorName,
+  resolveLarkInboundSenderName
+} from './lark-identity-lookup'
 import { invalidateLarkDirectory } from './lark-people-directory'
 import { LarkRouter } from './lark-router'
 import { recordLarkSendOutcome } from './lark-send-permission'
@@ -46,6 +50,15 @@ export function createLarkHostWiring(input: {
         app: appsCache.get(appId),
         bots: deps.getBots(),
         stateStore
+      }),
+    resolveSenderName: (routed) =>
+      resolveLarkInboundSenderName({
+        client: clients.get(routed.app.appId) ?? null,
+        app: routed.app,
+        bots: deps.getBots(),
+        stateStore,
+        event: routed.event,
+        now: deps.now?.()
       }),
     getRouter: () => router,
     replyJournal:

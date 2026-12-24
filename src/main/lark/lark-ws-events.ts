@@ -20,6 +20,7 @@ export type LarkInboundMessageEvent = {
   content: string
   senderOpenId: string
   senderType: string
+  senderName?: string
   mentions: LarkMessageMention[]
   createTime?: string
 }
@@ -79,6 +80,7 @@ export type LarkListedMessage = {
   deleted?: boolean
   senderId?: string
   senderType?: string
+  senderName?: string
   bodyContent?: string
   mentions?: LarkMessageMention[]
 }
@@ -101,6 +103,7 @@ export function decodeListedLarkMessage(rec: LarkRawRecord): LarkListedMessage |
     ...(rec.deleted === true ? { deleted: true } : {}),
     senderId: asLarkString(sender?.id),
     senderType: asLarkString(sender?.sender_type),
+    senderName: asLarkString(sender?.sender_name) ?? asLarkString(sender?.name),
     bodyContent: asLarkString(asLarkRecord(rec.body)?.content),
     ...(mentions.length > 0 ? { mentions } : {})
   }
@@ -135,6 +138,7 @@ export function decodeInboundMessageEvent(
     content: asLarkString(message.content) ?? '',
     senderOpenId: asLarkString(senderId?.open_id) ?? '',
     senderType: asLarkString(sender?.sender_type) ?? 'user',
+    senderName: asLarkString(sender?.sender_name) ?? asLarkString(sender?.name),
     mentions: decodeLarkMentions(message.mentions),
     createTime: asLarkString(message.create_time)
   }

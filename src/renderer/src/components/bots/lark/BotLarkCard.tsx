@@ -182,12 +182,12 @@ export function BotLarkCard(p: {
     : sharedGroup
       ? t(
           'bots.lark.connection.howToAskShared',
-          'Send a direct message to <code>{{name}}</code>, or mention <code>@{{name}}</code> in a group. Group top-level messages share one conversation; reply inside a topic to continue that topic.',
+          'Send a direct message to <code>{{name}}</code>, or mention <code>@{{name}}</code> in a group. All group messages share one conversation; mention again for each follow-up.',
           { name: appName, ...HOW_TO_ASK_ESCAPED }
         )
       : t(
           'bots.lark.connection.howToAsk',
-          'Send a direct message to <code>{{name}}</code>, or mention <code>@{{name}}</code> in a group to start a thread. Reply inside the thread to continue.',
+          'Send a direct message to <code>{{name}}</code>, or mention <code>@{{name}}</code> in a group to start a thread. Mention again inside the thread for each follow-up.',
           { name: appName, ...HOW_TO_ASK_ESCAPED }
         )
 
