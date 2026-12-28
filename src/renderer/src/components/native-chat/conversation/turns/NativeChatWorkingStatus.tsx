@@ -1,7 +1,7 @@
-import type { BotChatIdentity } from '../../../bots/use-bot-chat-identity'
-import { BotAvatarTile } from '../../../bots/BotAvatar'
-import type { ReactNode } from 'react'
-import { ChevronRight } from 'lucide-react'
+import type { BotChatIdentity } from '../../../bots/chats/use-bot-chat-identity'
+import { BotAvatarTile } from '../../../bots/avatars/BotAvatar'
+import { useContext, type ReactNode } from 'react'
+import { NativeChatTranscriptScrollContext } from '../../viewport/scroll/native-chat-transcript-scroll-context'
 import { translate } from '@/i18n/i18n'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
@@ -11,6 +11,7 @@ import {
 } from '../../../../../../shared/native-chat/transcript/turns/native-chat-turn-status'
 import type { AgentTurnOutcome } from '../../../../../../shared/agent-status/lifecycle/agent-turn-outcome'
 import { useNativeChatElapsedSeconds } from './use-native-chat-elapsed-seconds'
+import { NativeChatTimelineRightSlot } from '../../messages/events/native-chat-timeline-row'
 
 // Literal keys with literal fallbacks: a dynamic key registers no catalog reference.
 function turnStatusLabel(
@@ -73,6 +74,7 @@ export function NativeChatWorkingStatus({
   joinsBelow?: boolean
 }): React.JSX.Element {
   const t = useTranslate()
+  const transcriptScroll = useContext(NativeChatTranscriptScrollContext)
   const elapsedSeconds = useNativeChatElapsedSeconds(
     startedAt,
     workedSeconds == null && !pendingLabel
@@ -106,16 +108,15 @@ export function NativeChatWorkingStatus({
       : 'gap-1',
     !hasHeader && joinsBelow && '-mb-2'
   )
-  const canToggle = onToggleExpanded !== undefined && (workedSeconds != null || foldableActive)
-  const caret = canToggle ? (
-    <ChevronRight
-      className={cn(
-        'size-3.5 shrink-0 transition-transform motion-reduce:transition-none',
-        expanded && 'rotate-90'
-      )}
-      aria-hidden="true"
-    />
-  ) : null
+  const caret =
+    (workedSeconds != null || foldableActive) && onToggleExpanded ? (
+      <NativeChatTimelineRightSlot
+        kind="chevron"
+        open={expanded}
+        revealOnHover={false}
+        className="ms-0 size-3.5 text-current group-hover/timeline-row:text-current"
+      />
+    ) : null
   const active = workedSeconds == null && !pendingLabel
   const content = bot?.showName ? (
     <>
@@ -138,39 +139,48 @@ export function NativeChatWorkingStatus({
     </>
   )
   // Built inline, not in a nested function, so the React Compiler memoizes this component.
-  const line = canToggle ? (
-    <button
-      type="button"
-      data-native-chat-turn-status={active ? 'active' : 'settled'}
-      className={cn(
-        className,
-        'w-full text-left hover:text-chat-foreground-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring'
-      )}
-      aria-label={bot ? `${bot.name}, ${label}, ${detailsLabel}` : detailsLabel}
-      aria-expanded={expanded}
-      onClick={onToggleExpanded}
-    >
-      {content}
-    </button>
-  ) : (
-    <div
-      className={className}
-      data-native-chat-turn-status={active ? 'active' : 'settled'}
-      // Once settled, screen readers read the visible "Worked for…" text instead.
-      aria-label={
-        active
-          ? [
-              bot?.name,
-              t('components.native-chat.status.responding', NATIVE_CHAT_TURN_STATUS_COPY.responding)
-            ]
-              .filter(Boolean)
-              .join(', ')
-          : undefined
-      }
-    >
-      {content}
-    </div>
-  )
+  const line =
+    (workedSeconds != null || foldableActive) && onToggleExpanded ? (
+      <button
+        type="button"
+        data-native-chat-turn-status={active ? 'active' : 'settled'}
+        className={cn(
+          className,
+          'group/timeline-row w-full text-left hover:text-chat-foreground-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring'
+        )}
+        aria-label={bot ? `${bot.name}, ${label}, ${detailsLabel}` : detailsLabel}
+        aria-expanded={expanded}
+        onClick={() => {
+          if (!expanded) {
+            transcriptScroll?.readerLeavesEnd()
+          }
+          onToggleExpanded()
+        }}
+      >
+        {content}
+      </button>
+    ) : (
+      <div
+        className={className}
+        data-native-chat-turn-status={active ? 'active' : 'settled'}
+        // Once settled, screen readers read the visible "Worked for…" text instead.
+        aria-label={
+          active
+            ? [
+                bot?.name,
+                t(
+                  'components.native-chat.status.responding',
+                  NATIVE_CHAT_TURN_STATUS_COPY.responding
+                )
+              ]
+                .filter(Boolean)
+                .join(', ')
+            : undefined
+        }
+      >
+        {content}
+      </div>
+    )
   // Share the action column so narrow turns can use the entire second line for the duration.
   return hasHeader ? (
     <div
@@ -181,7 +191,7 @@ export function NativeChatWorkingStatus({
     >
       {line}
       {actions ? (
-        <div className="col-start-2 row-start-1 flex items-center gap-1 @[18em]/turn:pl-2">
+        <div className="col-start-2 row-start-1 flex items-center gap-1 self-start @[18em]/turn:pl-2">
           {actions}
         </div>
       ) : null}

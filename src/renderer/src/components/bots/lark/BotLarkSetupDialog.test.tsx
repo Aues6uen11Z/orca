@@ -5,11 +5,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ConfirmationDialogProvider } from '@/components/dismiss/confirmation/confirmation-dialog'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { stampBotHost } from '@/lib/bot-catalog-snapshot'
-import type { Bot } from '../../../../../shared/bot-types'
+import type { Bot } from '#shared/bot-types'
 import {
   LOCAL_EXECUTION_HOST_ID,
   toRuntimeExecutionHostId
-} from '../../../../../shared/execution-host/execution-host'
+} from '#shared/execution-host/execution-host'
 import { BotLarkSetupDialog } from './BotLarkSetupDialog'
 import type * as AppHttpLinkOpenModule from '@/lib/browser/navigation/app-http-link-open'
 
@@ -55,7 +55,7 @@ vi.mock('@/lib/browser/navigation/app-http-link-open', async (importOriginal) =>
   return { ...actual, openAppHttpLink: (...args: unknown[]) => openAppHttpLinkMock(...args) }
 })
 
-vi.mock('../use-bot-host-label', () => ({
+vi.mock('../hosts/use-bot-host-label', () => ({
   useBotHostLabel: () => null,
   useBotComputerLabel: () => "Maya's MacBook",
   selectBotComputerLabel: (state: unknown, hostId: string) =>
@@ -161,7 +161,7 @@ describe('BotLarkSetupDialog manual-finish polling', () => {
     view.rerender(
       <TooltipProvider>
         <ConfirmationDialogProvider>
-          <BotLarkSetupDialog bot={BOT} open={true} onOpenChange={vi.fn()} />
+          <BotLarkSetupDialog bot={BOT} open onOpenChange={vi.fn()} />
         </ConfirmationDialogProvider>
       </TooltipProvider>
     )

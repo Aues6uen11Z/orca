@@ -11,11 +11,14 @@ import { isRuntimeEnvironmentPairingChangedError } from '@/runtime/rpc/environme
 import { remoteServerUpdateErrorMessage } from '@/runtime/hosts/updates/remote-server-update-errors'
 import { getManagedOrcadApi } from '@/runtime/hosts/installation/managed-orcad-api-availability'
 import { readIpcErrorDetail } from '@/runtime/errors/ipc-error'
-import { orcadUpdateAnywayConfirmation } from '../../../../../shared/remote-runtime/orcad-lifecycle/orcad-managed-runtime'
+import {
+  orcadUpdateAnywayConfirmation,
+  orcadUpdateConsent
+} from '../../../../../shared/remote-runtime/orcad-lifecycle/orcad-managed-runtime'
 import {
   forceUpdateMessage,
   managedServerOutcomeLabel
-} from '@/components/settings/runtime-environments/managed-servers/managed-server-copy'
+} from '@/runtime/hosts/updates/managed-server-copy'
 
 /**
  * With `pairings`, the host refuses updater calls for a server re-paired since they were read.
@@ -108,18 +111,13 @@ export function createTransport(
               })
             ),
           describeManagedOutcome: (result, held) => {
-            if (!held) {
-              return managedServerOutcomeLabel(result)
-            }
-            const confirmation = orcadUpdateAnywayConfirmation(result)
-            return forceUpdateMessage(
-              undefined,
-              confirmation === 'uncounted'
-                ? { uncounted: true }
-                : confirmation === 'chats'
-                  ? { chats: true }
-                  : { liveTerminals: result.liveTerminals }
-            )
+            const confirmation = held && orcadUpdateAnywayConfirmation(result)
+            return confirmation
+              ? forceUpdateMessage(undefined, {
+                  ...orcadUpdateConsent(null, confirmation),
+                  liveTerminals: result.liveTerminals
+                })
+              : managedServerOutcomeLabel(result)
           }
         }
       : {})

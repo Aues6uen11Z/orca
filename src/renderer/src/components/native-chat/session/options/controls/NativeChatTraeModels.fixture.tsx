@@ -2,15 +2,15 @@ import { defineFixture } from '../../../../../component-fixtures/component-fixtu
 import { useState } from 'react'
 import { NativeChatSessionOptionPickers } from './NativeChatSessionOptionPickers'
 import { NativeChatComposerActions } from '../../../composer/controls/NativeChatComposerActions'
-import type { SessionOptionDescriptor } from '../../../../../../../shared/native-chat/input/native-chat-session-options'
-import type { AgentPickerEntry } from '../../../../../../../shared/agent-launch/picker/agent-launch-picker'
+import type { SessionOptionDescriptor } from '#shared/native-chat/input/native-chat-session-options'
+import type { AgentPickerEntry } from '#shared/agent-launch/picker/agent-launch-picker'
 import {
   applyStructuredAgentSessionOptions,
   commitStructuredAgentSessionOption,
   createStructuredAgentSessionOptionState
-} from '../../../../../../../shared/agent-session/options/structured-agent-session-options'
-import { structuredAgentSessionOptionSnapshot } from '../../../../../../../shared/agent-session/options/view/structured-agent-session-option-snapshot'
-import type { AgentSessionContextMode } from '../../../../../../../shared/agent-session/options/model-catalog/agent-session-context-mode'
+} from '#shared/agent-session/options/structured-agent-session-options'
+import { structuredAgentSessionOptionSnapshot } from '#shared/agent-session/options/view/structured-agent-session-option-snapshot'
+import type { AgentSessionContextMode } from '#shared/agent-session/options/model-catalog/agent-session-context-mode'
 
 const choices = [
   {

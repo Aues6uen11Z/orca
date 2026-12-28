@@ -1,16 +1,16 @@
 import { openTestAgentSessionDatabase } from '../runtime/agent-session/records/agent-session-record-store-test-harness'
-import { readTestJournalItems } from '../native-chat/agent-session-journal/journal-observation.test-support'
+import { readTestJournalItems } from '../native-chat/agent-session-journal/chat-reads/journal-observation.test-support'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { expect, it } from 'vitest'
 import { TraexSessionAdapter } from './traex-session-adapter'
-import { AgentSessionJournal } from '../native-chat/agent-session-journal/journal-store'
+import { AgentSessionJournal } from '../native-chat/agent-session-journal/store/journal-store'
 import { closeTestJournalHostDatabases } from '../native-chat/agent-session-journal/store-lifecycle/journal-host-database-test-support'
 import { createDeferredStructuredAgentSessionEventSink } from '../native-chat/agent-session-wire/journal-ingress/structured-agent-session-event-sink'
 import { recordingStructuredAgentSessionLogger } from '../native-chat/agent-session-wire/host/testing/structured-agent-session-logger.test-fixture'
-import type { AgentChildWorkEvidence } from '../../shared/agent-status/child-work/agent-status-child-work-evidence'
+import type { AgentChildWorkEvidence } from '#shared/agent-status/child-work/agent-status-child-work-evidence'
 
 it('keeps nested child activity out of root turns and stops only the named child work', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'orca-trae-child-work-'))

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import type { NativeChatMessage } from '../../../../../../shared/native-chat/native-chat-types'
+import type { NativeChatMessage } from '#shared/native-chat/native-chat-types'
 import { buildNativeChatTranscript } from './native-chat-transcript-slots'
 
 it('folds running work behind its turn status and keeps the reply visible', () => {

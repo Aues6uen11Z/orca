@@ -7,7 +7,7 @@ import {
   type TraexChildCommand
 } from './traex-child-work-evidence'
 export type { TraexChildAgent, TraexChildCommand } from './traex-child-work-evidence'
-import type { AgentChildWorkEvidence } from '../../shared/agent-status/child-work/agent-status-child-work-evidence'
+import type { AgentChildWorkEvidence } from '#shared/agent-status/child-work/agent-status-child-work-evidence'
 import { boundSubagentLabel } from '../native-chat/agent-session-journal/item-lifecycle/journal-subagent-item'
 import {
   traexContentText,

@@ -2,7 +2,10 @@
 import type { JournalConnectorReplyOutcome } from '../../shared/agent-session/journal/journal-connector-reply'
 import { connectorReplyTurnOutcome } from '../../shared/agent-session/journal/journal-connector-reply-turn'
 import type { ConnectorFailure } from '../../shared/connectors/connector-cloud-contract'
-import type { ConnectorTurnActivityStep } from '../../shared/connectors/connector-turn-activity-contract'
+import type {
+  ConnectorTurnActivity,
+  ConnectorTurnActivityStep
+} from '../../shared/connectors/connector-turn-activity-contract'
 import type { ConversationEvent } from '../external-conversations/external-conversation-events'
 import {
   localReplyText,
@@ -12,11 +15,15 @@ import { LARK_STEP_TITLE_MAX_CHARS, clipCardChars } from './lark-progress-cards'
 
 export type LarkTurnActivityState = {
   currentActivity?: string
+  currentIsCommand?: boolean
+  currentOwn?: ConnectorTurnActivity['own']
   planSteps?: ConnectorTurnActivityStep[]
   lastPatchedKey?: string
   pendingPatch?: { messageId: string; key: string; count: number }
   trailingPatchTimer?: ReturnType<typeof setTimeout>
   failedPatchRetries?: number
+  /** Rate limits in a row, and how long the last one holds the next patch back. */
+  rateLimit?: { count: number; waitMs: number }
 }
 
 const MAX_TRACKED_PLAN_STEPS = 20
@@ -24,11 +31,15 @@ const MAX_TRACKED_PLAN_STEPS = 20
 /** Records the latest live activity line and bounded explicit plan snapshot on a running turn. */
 export function recordLarkTurnActivity(
   state: LarkTurnActivityState,
-  event: { text?: string; steps?: readonly ConnectorTurnActivityStep[] }
+  event: Pick<ConnectorTurnActivity, 'text' | 'command' | 'own'> & {
+    steps?: readonly ConnectorTurnActivityStep[]
+  }
 ): void {
   const text = event.text ? clipCardChars(event.text, LARK_STEP_TITLE_MAX_CHARS) : ''
   if (text) {
     state.currentActivity = text
+    state.currentIsCommand = event.command === true
+    state.currentOwn = event.own
   }
   state.planSteps = event.steps?.length
     ? event.steps.slice(0, MAX_TRACKED_PLAN_STEPS).map((step) => ({
@@ -36,6 +47,21 @@ export function recordLarkTurnActivity(
         status: step.status
       }))
     : undefined
+}
+
+export function resolveLarkSettledStatusKind(outcome: string): 'done' | 'failed' | 'stopped' {
+  if (outcome === 'stop_covered') {
+    return 'stopped'
+  }
+  if (
+    outcome === 'failed' ||
+    outcome === 'interrupted' ||
+    outcome === 'cleared' ||
+    outcome === 'not_found'
+  ) {
+    return 'failed'
+  }
+  return 'done'
 }
 
 export function resolveLarkSettledTurnFields(

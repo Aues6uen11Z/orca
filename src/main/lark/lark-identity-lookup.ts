@@ -1,14 +1,27 @@
 // Local actor display-name resolution (no extra Lark scopes) and owner-pairing completion.
-import { botMemberSource, type Bot } from '../../shared/bot-types'
+import { larkMembersOf, type Bot } from '../../shared/bot-types'
 import type { ConnectorAsker } from '../../shared/connectors/connector-cloud-contract'
 import { PlaceNameCache } from '../external-conversations/external-conversation-place'
 import type { LarkAppCredential } from './lark-credential-store'
 import type { LarkOwnerPairedMetadata } from './lark-host-service-types'
-import { loadLarkChatMembers } from './lark-chat-members'
+import { larkChatMembersWithin } from './lark-chat-members'
 import { parseLarkConversationExternalId } from './lark-message-text'
 import type { LarkRestClient } from './lark-rest-client'
 import type { LarkStateStore } from './lark-state-store'
+import { NAMES_WAIT_MS } from './lark-mentions'
 import type { LarkInboundMessageEvent } from './lark-ws-events'
+
+/** How Who can ask names someone on this app: a person, or another bot. */
+function larkMemberName(
+  bot: Pick<Bot, 'members'> | undefined,
+  appId: string,
+  openId: string
+): string | undefined {
+  const name = larkMembersOf(bot?.members ?? [], appId).find(
+    (m) => m.kind !== 'group' && m.id === openId
+  )?.name
+  return name && name !== openId ? name : undefined
+}
 
 /** Finds a person's display name from local metadata/member/seen data; null if unknown (never a raw open_id). */
 export function findLarkPersonName(
@@ -25,26 +38,17 @@ export function findLarkPersonName(
     return app.ownerName
   }
   const bot = app ? bots.find((b) => b.id === app.botId) : undefined
-  const member = bot?.members.find(
-    (m) =>
-      (botMemberSource(m) === 'lark' || botMemberSource(m) === 'lark-p2p') &&
-      m.kind !== 'group' &&
-      m.workspaceId === appId &&
-      m.id === openId
-  )
-  if (member?.name && member.name !== openId) {
-    return member.name
+  const memberName = larkMemberName(bot, appId, openId)
+  if (memberName) {
+    return memberName
   }
-  const seen = stateStore.listSeenPeople(appId).find((p) => p.openId === openId)
-  if (seen?.name && seen.name !== openId) {
-    return seen.name
-  }
-  return null
+  const seenName = stateStore.findSeenPersonName(appId, openId)
+  return seenName && seenName !== openId ? seenName : null
 }
 
 /** Resolves an inbound sender's display name from local metadata, chat members, or message details. */
 export async function resolveLarkInboundSenderName(input: {
-  client: Pick<LarkRestClient, 'listChatMembers' | 'getMessage'> | null
+  client: LarkRestClient | null
   app: LarkAppCredential | undefined
   bots: readonly Bot[]
   stateStore: LarkStateStore
@@ -71,12 +75,10 @@ export async function resolveLarkInboundSenderName(input: {
     name = undefined
     const client = input.client
     if (client && event.chatType === 'group') {
-      const members = await loadLarkChatMembers(client, app.appId, event.chatId).catch(
-        () => new Map<string, string>()
-      )
+      const members = await larkChatMembersWithin(client, event.chatId, NAMES_WAIT_MS)
       name = members.get(event.senderOpenId)
     }
-    if (!name && client) {
+    if (!name && client && event.chatType === 'group') {
       const items = await client
         .getMessage(event.messageId, { maxRateLimitRetries: 0, timeoutMs: 2_000 })
         .catch(() => [])
@@ -92,23 +94,7 @@ export async function resolveLarkInboundSenderName(input: {
   return name
 }
 
-/** Resolves a display name from local metadata/chat-member data only; never returns a raw open_id. */
-export function resolveLarkActorName(
-  appId: string,
-  openId: string,
-  ctx: {
-    app: LarkAppCredential | undefined
-    bots: readonly Bot[]
-    stateStore: LarkStateStore
-  }
-): string {
-  return (
-    findLarkPersonName(appId, openId, ctx) ??
-    (ctx.app?.ownerOpenId === openId ? 'the owner' : 'a member')
-  )
-}
-
-/** Resolves Feishu/Lark conversation place names (groups via shared TTL cache, DMs from local metadata). */
+/** Resolves group names via a TTL cache and direct-message names from local metadata. */
 export function createLarkPlaceNamer(
   appsCache: ReadonlyMap<string, LarkAppCredential>,
   clients: ReadonlyMap<string, Pick<LarkRestClient, 'getChat'>>,

@@ -38,7 +38,7 @@ it('keeps an unanswered question across Feishu turn steering but closes it for a
       blocks: [{ type: 'text', text: 'Additional context' }],
       connectorDelivery: {
         account: 'account',
-        conversation: { source: 'feishu-local', externalId: 'lane' },
+        conversation: { source: 'lark', externalId: 'lane' },
         deliveryId
       }
     }
@@ -46,7 +46,7 @@ it('keeps an unanswered question across Feishu turn steering but closes it for a
   const steers = [question, user(2, 'om_one'), user(3, 'om_two'), user(4, 'om_three')]
   expect(newestOpenStructuredAgentSessionAsyncQuestion(steers, [])?.itemId).toBe('question')
   expect(
-    newestOpenStructuredAgentSessionAsyncQuestion([...steers, user(5, 'om_orca_choice_answer')], [])
+    newestOpenStructuredAgentSessionAsyncQuestion([...steers, user(5, 'prompt-answer:q:1')], [])
   ).toBeUndefined()
   expect(
     newestOpenStructuredAgentSessionAsyncQuestion([...steers, user(5, 'om_new', 'new-turn')], [])

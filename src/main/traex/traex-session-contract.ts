@@ -1,5 +1,5 @@
 import type { StructuredAgentLaunchResolver } from '../runtime/agent-session/launch/structured-agent-launch-composition'
-import type { AgentJournalItemIdentity } from '../../shared/agent-session/journal/agent-session-journal-identity'
+import type { AgentJournalItemIdentity } from '#shared/agent-session/journal/agent-session-journal-identity'
 import type {
   StructuredAgentSessionAdapter,
   StructuredAgentSessionLifecycleEvent
@@ -11,7 +11,7 @@ import type {
 import type { TraexLaunch } from './traex-launch-resolution'
 import type { StructuredAgentSessionLogger } from '../native-chat/agent-session-wire/host/structured-agent-session-logger'
 import type { StructuredAgentSessionChildWorkProducer } from '../native-chat/agent-session-wire/observations/structured-agent-session-subagent-rows'
-import type { AgentChildWorkEvidence } from '../../shared/agent-status/child-work/agent-status-child-work-evidence'
+import type { AgentChildWorkEvidence } from '#shared/agent-status/child-work/agent-status-child-work-evidence'
 
 export type TraexSessionDeps = {
   logger?: StructuredAgentSessionLogger

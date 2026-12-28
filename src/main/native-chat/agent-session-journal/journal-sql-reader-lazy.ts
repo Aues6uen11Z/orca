@@ -1,10 +1,11 @@
-import type { JournalProviderHistoryPages } from './journal-provider-history-pages'
+import type { JournalProviderHistoryPages } from './provider-history/journal-provider-history-pages'
 
 let historyPages: Promise<JournalProviderHistoryPages> | undefined
 export const loadHistoryPages = () =>
-  (historyPages ??= import('./journal-provider-history-pages').then(
+  (historyPages ??= import('./provider-history/journal-provider-history-pages').then(
     (module) => new module.JournalProviderHistoryPages()
   ))
-export const loadLegacyProofReply = () => import('./journal-legacy-proof-reply')
-export const loadPrepareEmptyConversion = () => import('./journal-sql-reader-empty-conversion')
-export const loadConversionStorage = () => import('./journal-conversion-storage')
+export const loadLegacyProofReply = () => import('./legacy-retirement/journal-legacy-proof-reply')
+export const loadPrepareEmptyConversion = () =>
+  import('./conversion/journal-sql-reader-empty-conversion')
+export const loadConversionStorage = () => import('./conversion/journal-conversion-storage')

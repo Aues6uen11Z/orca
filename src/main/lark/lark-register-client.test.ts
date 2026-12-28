@@ -8,7 +8,7 @@ import {
   LARK_GROUP_MSG_SCOPE,
   LARK_SETUP_TENANT_SCOPES,
   LARK_TENANT_EVENTS
-} from '../../shared/connector-bot-lark-contract'
+} from '#shared/connector-bot-lark-contract'
 import { beginLarkRegistration, pollLarkRegistration } from './lark-register-client'
 
 type FormHandler = (params: URLSearchParams, res: ServerResponse) => void

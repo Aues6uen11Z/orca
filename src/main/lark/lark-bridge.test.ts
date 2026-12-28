@@ -6,15 +6,17 @@ import type { JournalConnectorReplyRow } from '../../shared/agent-session/journa
 import { answersThroughOutbox } from '../../shared/agent-session/journal/journal-connector-reply'
 import { setSecretStore } from '../../shared/secure-storage/secret-store'
 import type { Bot } from '../../shared/bot-types'
-import { makeTestBot } from '../bots/bot.test-fixture'
+import { makeTestBot } from '../bots/core/bot.test-fixture'
 import type { ConnectorReplyJournal } from '../connector-cloud/connector-reply-outbox'
 import type {
   ConversationEvent,
   ConversationWatchListener
 } from '../external-conversations/external-conversation-events'
 import type { Delivery } from '../external-conversations/external-conversation-types'
+import type { ReadyAsker } from '../external-conversations/external-conversation-chain'
 import type { ExternalConversationSeam } from '../external-conversations/external-conversation-seam'
-import { FakeLarkServer, type FakeLarkAppConfig } from './__tests__/fake-lark-server'
+import type { FakeLarkAppConfig } from './__tests__/fake-lark-http-types'
+import { FakeLarkServer } from './__tests__/fake-lark-server'
 import { LarkCredentialStore } from './lark-credential-store'
 import { LarkHostService } from './lark-host-service'
 import { larkConversationExternalId, larkReplyAccount } from './lark-message-text'
@@ -25,14 +27,21 @@ const APP_SCOUT = 'cli_a1b2c3d4e5f60001'
 const APP_PIP = 'cli_a1b2c3d4e5f60002'
 const SECRET_STORE_SLOT = Symbol.for('orca.host.secretStore')
 
-const dmMessage = (messageId: string, chatId: string, text: string, openId = 'ou_owner_ada') => ({
+const dmMessage = (
+  messageId: string,
+  chatId: string,
+  text: string,
+  openId = 'ou_owner_ada',
+  createTime?: string
+) => ({
   sender: { sender_id: { open_id: openId }, sender_type: 'user' },
   message: {
     message_id: messageId,
     chat_id: chatId,
     chat_type: 'p2p',
     message_type: 'text',
-    content: JSON.stringify({ text })
+    content: JSON.stringify({ text }),
+    ...(createTime ? { create_time: createTime } : {})
   }
 })
 
@@ -81,6 +90,7 @@ function makeFakeSeam() {
       listeners.add(listener)
       return () => listeners.delete(listener)
     },
+    receipts: { known: () => false },
     linkedChat: (key: { externalId: string }) =>
       linked.has(key.externalId) ? { sessionId: `sess_${key.externalId}` } : null,
     start: async (
@@ -93,8 +103,13 @@ function makeFakeSeam() {
         reply?: { account: string }
         model?: string
         asker?: { role: string; name?: string; context: { kind: string }[] }
-      }
+      },
+      prepare?: ReadyAsker
     ) => {
+      const asker = prepare ? await prepare() : input.asker
+      if (asker && 'outcome' in asker) {
+        return { conversation: key, initial: asker }
+      }
       const initial = nextStartOutcome ?? ({ outcome: 'accepted' } as const)
       nextStartOutcome = null
       if (initial.outcome === 'accepted') {
@@ -104,11 +119,11 @@ function makeFakeSeam() {
         externalId: key.externalId,
         botId: input.target.botId,
         prompt: input.prompt,
-        role: input.asker?.role,
-        askerName: input.asker?.name,
+        role: asker?.role,
+        askerName: asker?.name,
         replyAccount: input.reply?.account,
         ...(input.model ? { model: input.model } : {}),
-        noAccessCount: input.asker?.context.filter((c) => c.kind === 'no_access').length ?? 0
+        noAccessCount: asker?.context.filter((c) => c.kind === 'no_access').length ?? 0
       })
       return { conversation: key, initial }
     },
@@ -224,11 +239,16 @@ describe('LarkHostService + LarkBridge', () => {
   })
 
   async function createHarness(
-    options: {
-      replyInThreadUnsupported?: boolean
-      recalledMessageIds?: string[]
-      chats?: FakeLarkAppConfig['chats']
-    } = {}
+    options: Partial<
+      Pick<
+        FakeLarkAppConfig,
+        | 'replyInThreadUnsupported'
+        | 'recalledMessageIds'
+        | 'messagesById'
+        | 'getMessageError'
+        | 'chats'
+      >
+    > = {}
   ) {
     const dir = mkdtempSync(join(tmpdir(), 'lark-bridge-test-'))
     dirs.push(dir)
@@ -239,9 +259,7 @@ describe('LarkHostService + LarkBridge', () => {
       appSecret: 'sec_scout_1',
       botOpenId: 'ou_bot_scout',
       botName: 'Scout',
-      replyInThreadUnsupported: options.replyInThreadUnsupported,
-      recalledMessageIds: options.recalledMessageIds,
-      chats: options.chats
+      ...options
     })
     server.registerApp({
       appId: APP_PIP,
@@ -385,6 +403,83 @@ describe('LarkHostService + LarkBridge', () => {
     expect(fake.starts.some((s) => s.prompt === 'lunch at noon?')).toBe(false)
   })
 
+  // The harness clock reads 1_700_000_000_000.
+  const SENT_65_MIN_AGO = '1699996100000'
+  const SENT_JUST_NOW = '1699999990000'
+  const lateItem = (fields: Record<string, unknown> = {}) => ({
+    om_first: [
+      { message_id: 'om_first', msg_type: 'text', create_time: SENT_65_MIN_AGO, ...fields }
+    ]
+  })
+  const pushFirstThenNext = async (
+    { server, fake }: Awaited<ReturnType<typeof createHarness>>,
+    createTime: string
+  ) => {
+    for (const [id, text, sentAt] of [
+      ['om_first', 'first', createTime],
+      ['om_next', 'next', SENT_JUST_NOW]
+    ] as const) {
+      await server.pushEvent(
+        APP_SCOUT,
+        'im.message.receive_v1',
+        dmMessage(id, 'oc_dm_ada', text, 'ou_owner_ada', sentAt)
+      )
+    }
+    const prompts = () => [...fake.starts.map((s) => s.prompt), ...fake.sends.map((s) => s.text)]
+    // One chat's messages keep their order, so the first is settled once the next arrived.
+    await vi.waitFor(() => expect(prompts()).toContain('next'))
+    return prompts()
+  }
+
+  it.each([
+    ['marked deleted', { messagesById: lateItem({ deleted: true }) }],
+    ['refused as deleted', { getMessageError: { httpStatus: 400, code: 230110, msg: 'deleted' } }],
+    ['refused as recalled', { getMessageError: { httpStatus: 400, code: 230011, msg: 'recalled' } }]
+  ])('drops a late redelivery of a message that is %s', async (_name, options) => {
+    const harness = await createHarness(options)
+    const { fake, server } = harness
+    expect(await pushFirstThenNext(harness, SENT_65_MIN_AGO)).toEqual(['next'])
+    await vi.waitFor(() => expect(server.reactions).toHaveLength(1))
+    expect(server.reactions[0]?.messageId).toBe('om_next')
+    expect(server.ops.filter((op) => op.kind === 'send' || op.kind === 'reply')).toEqual([])
+    fake.emit({
+      kind: 'turn-ended',
+      conversation: {
+        source: 'lark',
+        externalId: larkConversationExternalId(APP_SCOUT, 'oc_dm_ada')
+      },
+      worktreeId: 'folder:scout',
+      paneKey: 'pane:1',
+      turnId: 1,
+      stopReason: 'success',
+      origin: 'delivery',
+      lastAssistantMessage: 'Answer to the live message.',
+      answers: ['om_next'],
+      at: 1_700_000_000_000
+    })
+    await vi.waitFor(() =>
+      expect(server.ops.filter((op) => op.kind === 'send' || op.kind === 'reply')).toMatchObject([
+        { kind: 'reply', targetId: 'om_next' }
+      ])
+    )
+    expect(server.ops.filter((op) => op.targetId === 'om_first')).toEqual([])
+  })
+
+  it.each([
+    ['still exists', { messagesById: lateItem() }],
+    ['cannot be looked up', { getMessageError: { httpStatus: 500, code: 1, msg: 'server error' } }]
+  ])('delivers a late message once when it %s', async (_name, options) => {
+    const harness = await createHarness(options)
+    expect(await pushFirstThenNext(harness, SENT_65_MIN_AGO)).toEqual(['first', 'next'])
+    expect(harness.server.getMessageRequests).toEqual([{ appId: APP_SCOUT, messageId: 'om_first' }])
+  })
+
+  it('delivers a fresh message without looking it up', async () => {
+    const harness = await createHarness({ messagesById: lateItem({ deleted: true }) })
+    expect(await pushFirstThenNext(harness, SENT_JUST_NOW)).toEqual(['first', 'next'])
+    expect(harness.server.getMessageRequests).toEqual([])
+  })
+
   it('handles group top-level mentions without a status card, merges follow-ups, and posts prompts while running', async () => {
     const { server, fake } = await createHarness()
 
@@ -438,6 +533,38 @@ describe('LarkHostService + LarkBridge', () => {
     await vi.waitFor(() =>
       expect(server.ops.some((op) => op.content?.includes('Approve Bash'))).toBe(true)
     )
+  })
+
+  it('resolves a group member name from chat members for the asker', async () => {
+    const { server, fake } = await createHarness({
+      chats: [{ chatId: 'oc_eng', name: 'Eng', members: [{ openId: 'ou_owner_ada', name: 'Ada' }] }]
+    })
+    await server.pushEvent(APP_SCOUT, 'im.message.receive_v1', groupMention('om_ada', 'oc_eng'))
+    await vi.waitFor(() => expect(fake.starts).toHaveLength(1))
+    expect(fake.starts[0]!.askerName).toBe('Ada')
+  })
+
+  it('uses the app default model and shared group conversation mode from the bot record', async () => {
+    const { server, bots, fake } = await createHarness()
+    bots[0]!.larkApps = [
+      {
+        appId: APP_SCOUT,
+        region: 'feishu',
+        defaultModel: 'gpt-5',
+        groupConversationMode: 'shared'
+      }
+    ]
+    await server.pushEvent(
+      APP_SCOUT,
+      'im.message.receive_v1',
+      groupMention('om_group_shared', 'oc_shared')
+    )
+    await vi.waitFor(() => expect(fake.starts).toHaveLength(1))
+    expect(fake.starts[0]).toMatchObject({
+      externalId: `${APP_SCOUT}:group:oc_shared`,
+      prompt: 'run check',
+      model: 'gpt-5'
+    })
   })
 
   it('delivers answers from shared journal outbox across transient send failures and restarts', async () => {
@@ -521,7 +648,7 @@ describe('LarkHostService + LarkBridge', () => {
       ).toBe(true)
     )
 
-    // Overlapping drains send each owed answer exactly once (B3).
+    // Overlapping drains send each owed answer exactly once.
     let releaseGate: (() => void) | undefined
     const firstGate = new Promise<void>((resolve) => {
       releaseGate = resolve
@@ -577,287 +704,5 @@ describe('LarkHostService + LarkBridge', () => {
     await Promise.all([p1, p2])
     expect(server.ops.filter((op) => op.content?.includes('Overlap answer one.'))).toHaveLength(1)
     expect(server.ops.filter((op) => op.content?.includes('Overlap answer two.'))).toHaveLength(1)
-  })
-
-  it('resolves a group member name from chat members for the asker', async () => {
-    const { server, fake } = await createHarness({
-      chats: [{ chatId: 'oc_eng', name: 'Eng', members: [{ openId: 'ou_owner_ada', name: 'Ada' }] }]
-    })
-    await server.pushEvent(APP_SCOUT, 'im.message.receive_v1', groupMention('om_ada', 'oc_eng'))
-    await vi.waitFor(() => expect(fake.starts).toHaveLength(1))
-    expect(fake.starts[0]!.askerName).toBe('Ada')
-  })
-
-  it('uses the app default model and shared group conversation mode from the bot record', async () => {
-    const { server, bots, fake } = await createHarness()
-    bots[0]!.larkApps = [
-      {
-        appId: APP_SCOUT,
-        region: 'feishu',
-        defaultModel: 'gpt-5',
-        groupConversationMode: 'shared'
-      }
-    ]
-    await server.pushEvent(
-      APP_SCOUT,
-      'im.message.receive_v1',
-      groupMention('om_group_shared', 'oc_shared')
-    )
-    await vi.waitFor(() => expect(fake.starts).toHaveLength(1))
-    expect(fake.starts[0]).toMatchObject({
-      externalId: `${APP_SCOUT}:group:oc_shared`,
-      prompt: 'run check',
-      model: 'gpt-5'
-    })
-  })
-
-  it('falls back to plain reply and logs when reply_in_thread is rejected, remembering fallback for later sends', async () => {
-    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
-    const { server, service, fake, replyOutbox } = await createHarness({
-      replyInThreadUnsupported: true
-    })
-
-    const mention = groupMention('om_plain_root', 'oc_no_threads')
-    await server.pushEvent(APP_SCOUT, 'im.message.receive_v1', mention)
-    await vi.waitFor(() => expect(fake.starts).toHaveLength(1))
-    expect(server.ops.filter((op) => op.kind === 'reply')).toEqual([])
-
-    const externalId = fake.starts[0]!.externalId
-    replyOutbox.rows.push({
-      account: larkReplyAccount(APP_SCOUT),
-      deliveryId: 'om_plain_root',
-      conversation: { source: 'lark', externalId },
-      sessionId: 'sess_plain',
-      epoch: 'ep_1',
-      messageId: 'm_plain',
-      queued: false,
-      fill: {
-        outcome: 'answered',
-        answerDeliveryId: 'om_plain_root',
-        prose: 'Plain reply answer delivered.',
-        tookMs: 3_000,
-        filledAt: 1_700_000_003_000
-      }
-    })
-    service.repliesFilled()
-    await vi.waitFor(() =>
-      expect(
-        server.ops.some(
-          (op) =>
-            op.kind === 'reply' &&
-            op.targetId === 'om_plain_root' &&
-            op.replyInThread === false &&
-            op.content?.includes('Plain reply answer delivered.')
-        )
-      ).toBe(true)
-    )
-    expect(warnSpy).toHaveBeenCalledWith(
-      expect.stringContaining('reply_in_thread rejected'),
-      expect.objectContaining({ appId: APP_SCOUT, chatId: 'oc_no_threads' })
-    )
-    expect(server.ops.filter((op) => op.kind === 'delete')).toEqual([])
-
-    // A later send in the same chat skips reply_in_thread without logging a second fallback warning.
-    warnSpy.mockClear()
-    await server.pushEvent(
-      APP_SCOUT,
-      'im.message.receive_v1',
-      groupMention('om_plain_next', 'oc_no_threads')
-    )
-    await vi.waitFor(() => expect(fake.starts).toHaveLength(2))
-    const nextExternalId = fake.starts[1]!.externalId
-    replyOutbox.rows.push({
-      account: larkReplyAccount(APP_SCOUT),
-      deliveryId: 'om_plain_next',
-      conversation: { source: 'lark', externalId: nextExternalId },
-      sessionId: 'sess_plain_next',
-      epoch: 'ep_1',
-      messageId: 'm_plain_next',
-      queued: false,
-      fill: {
-        outcome: 'answered',
-        answerDeliveryId: 'om_plain_next',
-        prose: 'Next plain reply.',
-        tookMs: 1_000,
-        filledAt: 1_700_000_004_000
-      }
-    })
-    service.repliesFilled()
-    await vi.waitFor(() =>
-      expect(
-        server.ops.some(
-          (op) =>
-            op.kind === 'reply' &&
-            op.targetId === 'om_plain_next' &&
-            op.replyInThread === false &&
-            op.content?.includes('Next plain reply.')
-        )
-      ).toBe(true)
-    )
-    expect(warnSpy).not.toHaveBeenCalled()
-  })
-
-  it('keeps threads on for the chat when a reply fails because its root message was recalled', async () => {
-    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
-    const recalledMessageIds = ['om_recalled_root']
-    const { server, fake } = await createHarness({ recalledMessageIds })
-    const mention = (messageId: string, thread = {}) =>
-      server.pushEvent(APP_SCOUT, 'im.message.receive_v1', groupMention(messageId, 'oc_ok', thread))
-    const threaded = (messageId: string) =>
-      server.ops.find((op) => op.kind === 'reply' && op.targetId === messageId)?.replyInThread
-    const answer = (externalId: string, text: string) =>
-      fake.emit({
-        kind: 'turn-ended',
-        conversation: { source: 'lark', externalId },
-        worktreeId: 'folder:scout',
-        paneKey: 'pane:1',
-        turnId: 1,
-        stopReason: 'success',
-        origin: 'delivery',
-        lastAssistantMessage: text,
-        at: 1_700_000_020_000
-      })
-
-    // A reply to a recalled root fails, but does not turn threads off for the chat.
-    await mention('om_recalled_root')
-    await vi.waitFor(() => expect(fake.starts).toHaveLength(1))
-    answer(fake.starts[0]!.externalId, 'recalled root answer')
-    await vi.waitFor(() =>
-      expect(warnSpy).toHaveBeenCalledWith(
-        expect.stringContaining('direct turn-end delivery failed'),
-        expect.anything()
-      )
-    )
-    await mention('om_live_root')
-    await vi.waitFor(() => expect(fake.starts).toHaveLength(2))
-    answer(fake.starts[1]!.externalId, 'live root answer')
-    await vi.waitFor(() =>
-      expect(
-        server.ops.some(
-          (op) =>
-            op.kind === 'reply' &&
-            op.targetId === 'om_live_root' &&
-            op.content?.includes('live root answer')
-        )
-      ).toBe(true)
-    )
-    expect(threaded('om_live_root')).toBe(true)
-
-    await mention('om_next_root')
-    await vi.waitFor(() => expect(fake.starts).toHaveLength(3))
-    answer(fake.starts[2]!.externalId, 'next root answer')
-    await vi.waitFor(() =>
-      expect(
-        server.ops.some(
-          (op) =>
-            op.kind === 'reply' &&
-            op.targetId === 'om_next_root' &&
-            op.content?.includes('next root answer')
-        )
-      ).toBe(true)
-    )
-    expect(threaded('om_next_root')).toBe(true)
-  })
-
-  it('closes sockets unconditionally on bot delete even if credential delete throws, and isolates connect failures across apps', async () => {
-    const { service, credStore } = await createHarness()
-    vi.spyOn(credStore, 'deleteAppsForBot').mockRejectedValueOnce(new Error('keychain_locked'))
-
-    await expect(service.forgetBot('bot-scout')).rejects.toThrow('keychain_locked')
-    expect(service.wsManager.getConnectionState(APP_SCOUT)).toBe('disconnected')
-    await vi.waitFor(() => expect(service.wsManager.getConnectionState(APP_PIP)).toBe('connected'))
-
-    // Isolate connect failures: one failing app does not abort the rest, and retries back off exponentially (B1).
-    let remainingFailures = 3
-    const scheduledDelays: number[] = []
-    const realSetTimeout = globalThis.setTimeout
-    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: spy wrapper forwards all arguments to real setTimeout and preserves its return type
-    vi.spyOn(globalThis, 'setTimeout').mockImplementation(((
-      fn: (...args: unknown[]) => void,
-      delay?: number,
-      ...args: unknown[]
-    ) => {
-      if (typeof delay === 'number' && delay >= 20 && delay <= 200) {
-        scheduledDelays.push(delay)
-      }
-      return realSetTimeout(fn, delay, ...args)
-    }) as typeof setTimeout)
-    const realConnect = service.wsManager.connectApp.bind(service.wsManager)
-    vi.spyOn(service.wsManager, 'connectApp').mockImplementation(async (cfg) => {
-      if (cfg.appId === APP_SCOUT && remainingFailures > 0) {
-        remainingFailures -= 1
-        throw new Error('connect_blip')
-      }
-      return realConnect(cfg)
-    })
-    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
-    await service.syncSavedApps()
-    await vi.waitFor(() => expect(service.wsManager.getConnectionState(APP_PIP)).toBe('connected'))
-    await vi.waitFor(() =>
-      expect(service.wsManager.getConnectionState(APP_SCOUT)).toBe('connected')
-    )
-    expect(scheduledDelays.slice(0, 3)).toEqual([20, 40, 80])
-  })
-
-  it('drops turn slots on refused sends and merges inTurn messages so no stale slots remain', async () => {
-    const { server, fake } = await createHarness()
-    const externalId = larkConversationExternalId(APP_SCOUT, 'oc_dm_slots')
-
-    // 1) Refused start leaves no status card and drops its slot.
-    fake.setNextStartOutcome({ outcome: 'refused', reason: 'agent_not_reachable' })
-    await server.pushEvent(
-      APP_SCOUT,
-      'im.message.receive_v1',
-      dmMessage('om_refused', 'oc_dm_slots', 'hello while offline')
-    )
-    await vi.waitFor(() => expect(fake.starts).toHaveLength(1))
-    expect(server.ops.filter((op) => op.kind === 'send')).toEqual([])
-
-    // 2) First accepted DM + second DM joining the running turn (inTurn: true) share one turn.
-    await server.pushEvent(
-      APP_SCOUT,
-      'im.message.receive_v1',
-      dmMessage('om_dm_1', 'oc_dm_slots', 'first turn')
-    )
-    await vi.waitFor(() => expect(fake.starts).toHaveLength(2))
-
-    fake.setNextSendOutcome({ outcome: 'accepted', inTurn: true })
-    await server.pushEvent(
-      APP_SCOUT,
-      'im.message.receive_v1',
-      dmMessage('om_dm_2', 'oc_dm_slots', 'joined running turn')
-    )
-    await vi.waitFor(() => expect(fake.sends).toHaveLength(1))
-
-    fake.emit({
-      kind: 'turn-ended',
-      conversation: { source: 'lark', externalId },
-      worktreeId: 'folder:scout',
-      paneKey: 'pane:1',
-      turnId: 1,
-      stopReason: 'success',
-      stateOnly: true,
-      at: 1_700_000_010_000
-    })
-
-    // No stale slot remains: a turn-ended emitted after that single turn-ended must not post.
-    fake.emit({
-      kind: 'turn-ended',
-      conversation: { source: 'lark', externalId },
-      worktreeId: 'folder:scout',
-      paneKey: 'pane:1',
-      turnId: 2,
-      stopReason: 'success',
-      lastAssistantMessage: 'stale-slot-leak',
-      at: 1_700_000_011_000
-    })
-    // Drain the event loop with a sentinel message on another chat.
-    await server.pushEvent(
-      APP_SCOUT,
-      'im.message.receive_v1',
-      dmMessage('om_sentinel', 'oc_dm_other', 'sentinel')
-    )
-    await vi.waitFor(() => expect(fake.starts).toHaveLength(3))
-    expect(server.ops.some((op) => op.content?.includes('stale-slot-leak'))).toBe(false)
   })
 })

@@ -1,11 +1,13 @@
+import type { Ref } from 'react'
 import type {
   SessionOptionsSurface,
   SessionOptionDescriptor
-} from '../../../../../../../shared/native-chat/input/native-chat-session-options'
+} from '#shared/native-chat/input/native-chat-session-options'
 import type { NativeChatOptionPickerRequest } from './native-chat-option-picker-request'
 import type { NativeChatHarnessSwitchControl } from '../structured/use-native-chat-harness-switch'
 
 export type NativeChatSessionOptionPickersProps = {
+  stepEffortRef?: Ref<(direction: 1 | -1) => boolean>
   surface: SessionOptionsSurface | null
   snapshot: SessionOptionDescriptor[]
   isWorking: boolean

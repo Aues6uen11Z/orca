@@ -8,11 +8,11 @@ import {
   SelectTrigger,
   SelectValue
 } from '@/components/ui/select'
-import { botLarkApps, type Bot, type BotLarkApp } from '../../../../../shared/bot-types'
-import type { LarkGroupConversationMode as Mode } from '../../../../../shared/connector-bot-lark-contract'
+import { botLarkApps, type Bot, type BotLarkApp } from '#shared/bot-types'
+import type { LarkGroupConversationMode as Mode } from '#shared/connector-bot-lark-contract'
 import { updateBot } from '@/lib/bot-catalog'
-import { BotConnectorSection } from '../bot-connector-people'
-import { botErrorMessage } from '../bot-presentation'
+import { BotConnectorSection } from '../connectors/bot-connector-people'
+import { botErrorMessage } from '../core/bot-presentation'
 
 export function LarkGroupConversationMode({
   bot,

@@ -1,9 +1,9 @@
 import { expect, it } from 'vitest'
-import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
+import type { AgentSessionRecord } from '#shared/agent-session/lifecycle/agent-session-record'
 import {
   agentSessionLeaseFixture,
   agentSessionRecordFixture
-} from '../../../../shared/agent-session/lifecycle/records/agent-session-record.test-fixture'
+} from '#shared/agent-session/lifecycle/records/agent-session-record.test-fixture'
 import { pickAgentSessionOption } from './agent-session-record-options'
 
 it('clears incompatible saved Trae efforts while preserving compatible and unknown choices', () => {

@@ -1,7 +1,7 @@
 import { afterEach, expect, it } from 'vitest'
 import { sqlRewindFixture, rewindMessage } from './journal-sql-provider-rewind.test-fixture'
-import { planJournalDomainRewindCut } from './journal-domain-rewind-cut'
-import { JournalSqlScope } from './journal-sql-scope'
+import { planJournalDomainRewindCut } from './rewind/journal-domain-rewind-cut'
+import { JournalSqlScope } from './chat-reads/journal-sql-scope'
 
 const cleanups: (() => void)[] = []
 afterEach(() => cleanups.splice(0).forEach((close) => close()))

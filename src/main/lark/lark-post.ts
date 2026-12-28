@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { buildAnswerCard } from './lark-cards'
 import type { LarkRestClient } from './lark-rest-client'
-import type { LarkPostPlaces } from '../../shared/bots/lark-post'
+import type { LarkPostPlaces } from '#shared/bots/lark-post'
 
 export class LarkPostRefused extends Error {
   constructor(readonly reason: 'invalid_request' | 'not_in_group' | 'ambiguous' | 'not_connected') {
@@ -101,7 +101,7 @@ export async function postLarkMessage(
       receiveIdType: place.receiveIdType,
       receiveId: place.receive,
       msgType: 'interactive',
-      content: buildAnswerCard({ markdown: text }),
+      content: await buildAnswerCard({ markdown: text }),
       uuid
     })
     return { place: place.place, label: place.label, messageId: sent.messageId }

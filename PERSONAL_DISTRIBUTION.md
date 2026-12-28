@@ -28,7 +28,7 @@ In **Bots → Connectors → Feishu / Lark**, scan the QR code or enter an exist
 
 ## Build the remote runtime template
 
-Pushing a verified `main` commit runs `personal-orcad-template.yml`. It reuses Orca's qualified template workflow with the personal target profile: Mac ARM (`darwin-arm64`) and Linux x64 (`linux-x64-glibc`). Mac ARM persistence and the Linux x64 glibc-floor lane qualify the exact shipped slots; Windows, Mac Intel, Linux ARM, musl and glibc 2.17 lanes are skipped. Template assembly and packaged-file verification require exactly these two targets. The cache key separates personal and full-platform templates. The upstream workflow's default profile keeps every platform.
+Pushing a verified `main` commit runs `personal-orcad-template.yml`. It reuses Orca's qualified template workflow with the personal target profile: Mac ARM (`darwin-arm64`), Linux x64 (`linux-x64-glibc`) and Windows x64 (`win32-x64`). Mac ARM and Windows x64 persistence and the Linux x64 glibc-floor lane qualify the shipped slots. Template assembly and packaged-file verification require exactly these three targets. The cache key separates personal and full-platform templates. The upstream workflow's default profile keeps every platform.
 
 Download the artifact from the successful run for the exact commit:
 

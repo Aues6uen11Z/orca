@@ -37,13 +37,35 @@ export function structuredAgentSessionInteractionDescriptor(
   }
 }
 
+/** Agents whose chat host takes Plan mode, known before its first options answer. */
+export const PLAN_MODE_AGENTS: ReadonlySet<string> = new Set([
+  'claude',
+  'codex',
+  'copilot',
+  'kilo',
+  'mimo-code',
+  'minimax-code',
+  'opencode',
+  'opencode2',
+  'zcode'
+])
+
+/** Agents whose chat classifies a typed /default as a host mode command. */
+export const INTERACTION_MODE_COMMAND_AGENTS: ReadonlySet<string> = new Set([
+  'trae',
+  'codex',
+  'opencode',
+  'opencode2',
+  'zcode'
+])
+
 export type AgentSessionInteractionCommand = {
   mode: AgentSessionInteractionMode
   token: '/plan' | '/default'
   prompt: string
 }
 
-/** Line-leading `/plan` (and Codex `/default`) with optional prompt text. */
+/** Line-leading `/plan` (and `/default` on mode-command agents) with optional prompt text. */
 export function parseAgentSessionInteractionCommand(
   agent: string,
   draft: string
@@ -61,7 +83,7 @@ export function parseAgentSessionInteractionCommand(
   const mode: AgentSessionInteractionMode | null =
     command === 'plan'
       ? 'plan'
-      : command === 'default' && (agent === 'codex' || agent === 'trae')
+      : command === 'default' && INTERACTION_MODE_COMMAND_AGENTS.has(agent)
         ? 'default'
         : null
   if (mode === null) {
@@ -85,4 +107,14 @@ export function agentSessionInteractionCommand(
 ): AgentSessionInteractionMode | null {
   const parsed = parseAgentSessionInteractionCommand(agent, draft)
   return parsed !== null && parsed.prompt === '' ? parsed.mode : null
+}
+
+/** A staged cross-agent switch keeps the running session's interaction mode off the composer until handoff. */
+export function structuredAgentSessionComposerSnapshot(
+  snapshot: SessionOptionDescriptor[],
+  switchingAgent: boolean
+): SessionOptionDescriptor[] {
+  return switchingAgent && snapshot.some((entry) => entry.id === 'interactionMode')
+    ? snapshot.filter((entry) => entry.id !== 'interactionMode')
+    : snapshot
 }

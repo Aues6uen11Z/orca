@@ -3,7 +3,6 @@ import {
   waitForAiVaultScan
 } from '../scan-lifecycle/ai-vault-scan-cancellation'
 import { parseQoderSessionFile } from '../scanners/qoder/session-scanner-qoder-parser'
-import { parseDoubaoHistoryFile } from '../scanners/doubao/session-scanner-doubao-parser'
 import { parseCodebuddySessionFile } from '../scanners/codebuddy/session-scanner-codebuddy-parser'
 import type { AiVaultSession } from '../../../shared/ai-vault/contracts/ai-vault-types'
 import { parseDevinSessionFile } from '../scanners/devin/session-scanner-devin-parser'
@@ -32,7 +31,7 @@ import {
   parseForHost
 } from '../scanners/opencode/reader-transport/session-scanner-opencode-sqlite-worker-spawn'
 import { parseClaudeSessionFile } from '../scanners/claude/session-scanner-primary-parsers'
-import { parseTraexSessionHistory } from '../../traex/traex-session-history-scan'
+import { parseTraexSessionHistory } from '../scanners/trae/traex-session-history-scan'
 import { parseGeminiSessionFile } from '../scanners/gemini/session-scanner-gemini-parsers'
 import { parseCodexSessionFile } from '../scanners/codex/session-scanner-codex-parser'
 import { parseCopilotSessionFile } from '../scanners/copilot/session-scanner-copilot-parser'
@@ -89,12 +88,16 @@ export async function parseAgentSessionFile(
       ...orcaJournal,
       platform,
       signal,
-      folderWorkspacePathsById: candidate.folderWorkspacePathsById
+      folderWorkspacePathsById: candidate.folderWorkspacePathsById,
+      taskFolderRootsByWorkspaceId: candidate.taskFolderRootsByWorkspaceId
     })
   }
   switch (candidate.agent) {
-    case 'doubao':
+    case 'doubao': {
+      const { parseDoubaoHistoryFile } =
+        await import('../scanners/doubao/session-scanner-doubao-parser')
       return parseDoubaoHistoryFile(candidate.file, platform, messages, signal)
+    }
     case 'qoder':
       return parseQoderSessionFile(candidate.file, platform, messages)
     case 'codebuddy':

@@ -1,18 +1,18 @@
 import { randomBytes } from 'node:crypto'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { hardenExistingSecureFile } from '../../shared/secure-storage/secure-file'
-import { classifyUnenvelopedCredential } from '../../shared/secure-storage/secret-at-rest-protection'
+import { hardenExistingSecureFile } from '#shared/secure-storage/secure-file'
+import { classifyUnenvelopedCredential } from '#shared/secure-storage/secret-at-rest-protection'
 import type {
   SecretSealing,
   SecretStore,
   SecretStoreFormat
-} from '../../shared/secure-storage/secret-store'
+} from '#shared/secure-storage/secret-store'
 import {
   decodeMasterKey,
   publishRecordExclusively,
   readStoredRecord
-} from '../orcad/credentials/orcad-secret-key-record'
+} from '#shared/secure-storage/orcad-secret-key-record'
 import {
   deriveOrcadSealingKey,
   isOrcadSecretCiphertext,
@@ -20,7 +20,7 @@ import {
   ORCAD_MASTER_KEY_BYTES,
   orcadSealingKeyCheck,
   sealOrcadSecret
-} from '../orcad/credentials/orcad-secret-sealing'
+} from '#shared/secure-storage/orcad-secret-sealing'
 import { guardedSafeStorage, safeStorageWithheldReason } from './safe-storage-availability'
 
 export const PERSONAL_SECRET_KEY_FILE_NAME = 'personal-secret-store.json'

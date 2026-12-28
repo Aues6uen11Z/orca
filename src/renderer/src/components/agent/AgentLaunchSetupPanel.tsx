@@ -1,6 +1,7 @@
 import { useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { AgentLaunchTextModelDefault } from './AgentLaunchTextModelDefault'
+import { piModelProviderDetail } from './agent-launch-model-label'
 import { AgentPickerModelRow } from './AgentPickerModelRow'
 import {
   agentLaunchSetupModelFilter,
@@ -91,14 +92,16 @@ export function AgentLaunchSetupPanel(props: AgentLaunchSetupPanelProps) {
         ? 'command'
         : 'none'
   const choiceList = useRef<HTMLDivElement>(null)
+  const flatModelList = Boolean(props.flatModelList)
   const [legacyExpanded, toggleLegacy] = useLegacyModelsExpanded(
-    models.some((model) => model.id === currentModel && model.isLegacy)
+    !flatModelList && models.some((model) => model.id === currentModel && model.isLegacy)
   )
   const modelRows = agentLaunchSetupModelRows(
+    entry.agent,
     searching ? [] : models,
     currentModel,
     modelQuery,
-    legacyExpanded,
+    flatModelList || legacyExpanded,
     modelInArguments
   )
   const modelList = useRef<HTMLDivElement>(null)
@@ -124,7 +127,7 @@ export function AgentLaunchSetupPanel(props: AgentLaunchSetupPanelProps) {
         key={model.id}
         value={model.id}
         label={model.label}
-        detail={modelRows.details.get(model.id)}
+        detail={piModelProviderDetail(entry, model) ?? modelRows.details.get(model.id)}
         description={entry.agent === 'trae' ? model.description : undefined}
         legacy={Boolean(modelQuery.trim() && model.legacy)}
         current={current}
@@ -297,15 +300,17 @@ export function AgentLaunchSetupPanel(props: AgentLaunchSetupPanelProps) {
                       ) : null}
                       {[
                         ...modelRows.rows.map(renderModelRow),
-                        ...modelRows.legacyRows.map(renderModelRow),
-                        <AgentPickerLegacyModelsToggle
-                          key="legacy-toggle"
-                          total={modelRows.legacyCount}
-                          expanded={legacyExpanded}
-                          disabled={disabled}
-                          selection="palette"
-                          onToggle={toggleLegacy}
-                        />
+                        flatModelList ? null : (
+                          <AgentPickerLegacyModelsToggle
+                            key="legacy-toggle"
+                            total={modelRows.legacyCount}
+                            expanded={legacyExpanded}
+                            disabled={disabled}
+                            selection="palette"
+                            onToggle={toggleLegacy}
+                          />
+                        ),
+                        ...modelRows.legacyRows.map(renderModelRow)
                       ]}
                     </>
                   )}

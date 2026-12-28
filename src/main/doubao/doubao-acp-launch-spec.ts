@@ -2,13 +2,13 @@ import { join } from 'node:path'
 import type { AcpLaunchSpec } from '../acp/launch/acp-launch-contract'
 import { directoryAccountBinding } from '../acp/launch/acp-account-binding'
 import { AcpLaunchGate } from '../acp/launch/acp-launch-gate'
-import { parseDoubaoModelList } from '../../shared/agent-session/options/model-catalog/doubao-model-list-probe'
+import { parseDoubaoModelList } from '#shared/agent-session/options/model-catalog/doubao-model-list-probe'
 import { createDoubaoCliCaller } from './doubao-cli-caller'
 import { resumeInvocationFromOptions } from '../native-chat/conversation-adoption/structured-agent-cli-conversations'
 import {
   BOT_TOOLS_TOKEN_ENV,
   MCP_TOKEN_ENV
-} from '../../shared/agent-session/lifecycle/launch/agent-session-caller-env'
+} from '#shared/agent-session/lifecycle/launch/agent-session-caller-env'
 
 export const DOUBAO_LAUNCH_SPEC: AcpLaunchSpec = {
   agent: 'doubao',
@@ -49,7 +49,7 @@ export const DOUBAO_LAUNCH_SPEC: AcpLaunchSpec = {
     reopenReportsEnforcedMode: true
   },
   instructions: {
-    always: true,
+    withoutText: true,
     eachStart: true,
     launch: async ({ text, sessionId, env, emptyFolder }) => {
       const caller = await createDoubaoCliCaller(await emptyFolder(), {

@@ -35,7 +35,7 @@ export const ManagedServerUpdate = lazyZodSchema(() =>
       .object({
         incumbentVersion: z.string().nullable(),
         uncounted: z.literal(true).optional(),
-        chats: z.literal(true).optional()
+        legacyChatHandoff: z.literal(true).optional()
       })
       .optional()
   })

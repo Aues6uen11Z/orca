@@ -28,7 +28,7 @@ ORCA_CODE_QUALITY_BASE=upstream/main pnpm check:changed --base=upstream/main --m
 
 ## 构建远程运行时模板
 
-推送已验证的 `main` commit 会运行 `personal-orcad-template.yml`。它复用 Orca 的模板资格校验 workflow，并使用个人目标配置：Mac ARM（`darwin-arm64`）和 Linux x64（`linux-x64-glibc`）。Mac ARM 持久化测试和 Linux x64 glibc-floor 测试通道会验证实际发布的两个 slot；Windows、Mac Intel、Linux ARM、musl 和 glibc 2.17 通道会跳过。模板组装和打包文件校验要求恰好包含这两个目标。缓存 key 会区分个人模板和全平台模板。上游 workflow 的默认配置保留所有平台。
+推送已验证的 `main` commit 会运行 `personal-orcad-template.yml`。它复用 Orca 的模板资格校验 workflow，并使用个人目标配置：Mac ARM（`darwin-arm64`）、Linux x64（`linux-x64-glibc`）和 Windows x64（`win32-x64`）。Mac ARM 与 Windows x64 的持久化测试、Linux x64 的 glibc-floor 测试会验证实际发布的 slot。模板组装和打包文件校验要求恰好包含这三个目标。缓存 key 会区分个人模板和全平台模板。上游 workflow 的默认配置保留所有平台。
 
 下载该 commit 对应成功运行产生的 artifact：
 

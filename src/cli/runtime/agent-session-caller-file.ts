@@ -3,8 +3,8 @@ import { open } from 'node:fs/promises'
 import {
   AGENT_SESSION_CALLER_FILE_CLEAR_ENV,
   AGENT_SESSION_CALLER_FILE_ENV
-} from '../../shared/agent-session/lifecycle/launch/agent-session-caller-file'
-import { readNodeFileHandleWithinLimit } from '../../shared/file-content/node-bounded-file-reader'
+} from '#shared/agent-session/lifecycle/launch/agent-session-caller-file'
+import { readNodeFileHandleWithinLimit } from '#shared/file-content/node-bounded-file-reader'
 import { RuntimeClientError } from './connection/types'
 
 const allowed = new Set(AGENT_SESSION_CALLER_FILE_ENV)

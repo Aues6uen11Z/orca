@@ -6,7 +6,7 @@ import {
   type DesktopSecretsStatus,
   type DesktopSecretsUnsealResult
 } from '../../shared/backend/desktop-secrets-contract'
-import { getSecretStore, hasSecretStore } from '../../shared/secure-storage/secret-store'
+import { getSecretStore, hasSecretStore } from '#shared/secure-storage/secret-store'
 import { assessSecretProtection, type SecretProtectionAssessment } from './electron-secret-store'
 import { PersonalFileSecretStore } from './personal-file-secret-store'
 import { guardedSafeStorage, SafeStorageWithheldError } from './safe-storage-availability'

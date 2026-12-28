@@ -1,8 +1,8 @@
-import { readInjectedAgentSessionId } from '../../shared/agent-session/lifecycle/launch/agent-session-caller-env'
+import { readInjectedAgentSessionId } from '#shared/agent-session/lifecycle/launch/agent-session-caller-env'
 import {
   AGENT_SESSION_ATTACHMENT_CHUNK_BYTES,
   sanitizeAgentSessionAttachmentName
-} from '../../shared/agent-session/agent-session-attachments'
+} from '#shared/agent-session/agent-session-attachments'
 import { RuntimeClientError } from '../runtime/connection/types'
 import { printResult } from '../output/command-result-output'
 import type { HandlerContext } from '../dispatch/dispatch'
@@ -49,7 +49,7 @@ export async function replyWithGeneratedFile(
   if (!size) {
     throw new RuntimeClientError('invalid_argument', 'No file bytes were supplied.')
   }
-  const result = await client.call<{ staged: boolean }>('bots.lark.stageFile', {
+  const result = await client.call('bots.lark.stageFile', {
     sessionId,
     name,
     base64: Buffer.concat(chunks, size).toString('base64')

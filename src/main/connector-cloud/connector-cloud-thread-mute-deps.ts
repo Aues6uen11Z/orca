@@ -3,7 +3,7 @@ import type { ConnectorCloudStore } from './connector-cloud-install'
 import type { ThreadMuteDeps } from './connector-thread-mute'
 import { threadMuteSaves, threadMuteSaving } from './connector-thread-mute-saves'
 import { readThreadMute } from '../external-conversations/external-conversation-link-writes'
-import { CONNECTOR_CLOUD_MENTIONED_FEATURE } from '../../shared/connector-cloud-features'
+import { CONNECTOR_CLOUD_MENTIONED_FEATURE } from '#shared/connector-cloud-features'
 
 /** A bot thread's mute as its link keeps it. */
 export function threadMuteDeps(

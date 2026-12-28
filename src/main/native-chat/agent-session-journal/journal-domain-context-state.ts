@@ -1,9 +1,9 @@
 import type Database from '../../sqlite/sync-database'
 import type { JournalHistoryOrigin } from './context-epochs/journal-history-origin'
 import type { JournalReplacementItem } from './context-epochs/journal-epoch-replacement'
-import { parseAgentJournalItemKey } from '../../../shared/agent-session/journal/agent-session-journal-item-key'
-import { agentJournalLinkageFields } from '../../../shared/agent-session/journal/agent-session-journal-producer'
-import { readJournalStoredItem } from './journal-stored-output-rows'
+import { parseAgentJournalItemKey } from '#shared/agent-session/journal/agent-session-journal-item-key'
+import { agentJournalLinkageFields } from '#shared/agent-session/journal/agent-session-journal-producer'
+import { readJournalStoredItem } from './items/journal-stored-output-rows'
 
 type Target = { sessionId: string; epoch: string }
 

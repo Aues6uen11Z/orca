@@ -4,7 +4,7 @@ import { decodeStructuredAgentSessionOptionValue } from '../../../../shared/agen
 import { finishedListingIds } from '../../../../shared/agent-session/options/model-catalog/structured-agent-session-listing-verified-ids'
 import { savedEffectiveEffort } from '../../../../shared/agent-session/options/reconciliation/structured-agent-session-effective-effort'
 import { savedEffectiveServiceTier } from '../../../../shared/agent-session/options/reconciliation/structured-agent-session-effective-tier'
-import { effectiveAgentContextMode } from '../../../../shared/agent-session/options/model-catalog/agent-session-context-mode'
+import { effectiveAgentContextMode } from '#shared/agent-session/options/model-catalog/agent-session-context-mode'
 import {
   independentAgentModelCatalog,
   unpickedFastModeIsOff

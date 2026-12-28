@@ -1,4 +1,4 @@
-import type { AgentChatPermissionChoice } from '../../shared/agent-launch/permissions/agent-chat-permission-mode'
+import type { AgentChatPermissionChoice } from '#shared/agent-launch/permissions/agent-chat-permission-mode'
 import { traexRecord } from './traex-protocol'
 
 export function reportedTraexPermissionMode(value: unknown): AgentChatPermissionChoice | null {

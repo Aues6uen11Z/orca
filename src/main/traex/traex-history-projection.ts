@@ -1,8 +1,8 @@
-import { agentJournalItemKey } from '../../shared/agent-session/journal/agent-session-journal-item-key'
+import { agentJournalItemKey } from '#shared/agent-session/journal/agent-session-journal-item-key'
 import {
   agentJournalTurnBody,
   readAgentJournalTurn
-} from '../../shared/agent-session/lifecycle/records/agent-session-turn-record'
+} from '#shared/agent-session/lifecycle/records/agent-session-turn-record'
 import { createProviderTimelineAssembler } from '../native-chat/agent-session-timeline/provider-timeline-assembler'
 import {
   ProviderTimelineHistoryOverlay,
@@ -12,7 +12,7 @@ import { traexTimelineItemKey } from './traex-timeline-item-key'
 import { traexItemEvents } from './traex-item-translation'
 import type { TraexTurn } from './traex-protocol'
 import { traexTimestampMs, traexNonnegativeNumber } from './traex-protocol'
-import type { AgentJournalProducerLinkage } from '../../shared/agent-session/journal/agent-session-journal-types'
+import type { AgentJournalProducerLinkage } from '#shared/agent-session/journal/agent-session-journal-types'
 
 export function projectTraexHistoryTurn(input: {
   threadId: string

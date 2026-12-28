@@ -1,4 +1,4 @@
-import { AGENT_SESSION_GOAL_CONTROL_COPY } from '../../shared/agent-session/view/agent-session-goal-control-copy'
+import { AGENT_SESSION_GOAL_CONTROL_COPY } from '#shared/agent-session/view/agent-session-goal-control-copy'
 import type { StructuredAgentSessionAdapter } from '../native-chat/agent-session-wire/providers/structured-agent-session-adapter'
 import type { TraexSession } from './traex-session'
 import { installTraexExecutionSettings } from './traex-execution-settings'

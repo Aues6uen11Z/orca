@@ -1,4 +1,4 @@
-import type { Bot } from '../../shared/bot-types'
+import type { Bot } from '#shared/bot-types'
 import { deliverLarkMessage, resolveLarkDeliveryTarget } from './lark-bridge-delivery'
 import type { LarkAppCredential } from './lark-credential-store'
 import { parseLarkConversationExternalId, parseLarkGroupContainerId } from './lark-message-text'
@@ -39,7 +39,8 @@ export function larkHostIsGroupConversation(
   if (parseLarkGroupContainerId(parsed.containerId)) {
     return true
   }
-  return Boolean(stateStore.findThread(parsed.appId, { threadId: parsed.containerId }))
+  const thread = stateStore.findThread(parsed.appId, { threadId: parsed.containerId })
+  return Boolean(thread && !thread.direct)
 }
 
 export async function larkHostPostAs(

@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import type { Bot, BotMember } from '../../shared/bot-types'
-import { applyBotUpdates, type BotHostUpdates } from '../../shared/rpc-contract/bots-params'
+import type { Bot, BotMember } from '#shared/bot-types'
+import { applyBotUpdates, type BotHostUpdates } from '#shared/rpc-contract/bots-params'
 import {
   LARK_ALL_MEMBERS,
   LARK_DIRECT_SOURCE,
   larkAsker,
   larkSenderRole
-} from '../../shared/bots/lark-members'
-import { makeTestBot } from '../bots/bot.test-fixture'
+} from '#shared/bots/lark-members'
+import type { BotEdit } from '../bots/core/bot-controller-store'
+import { makeTestBot } from '../bots/core/bot.test-fixture'
 import { LocalConnectorAdmission } from '../local-connectors/admission'
-import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { larkAppSettings } from './lark-app-settings'
 import { LarkCommands, larkHelp, readLarkCommand } from './lark-commands'
 import type { LarkAppCredential } from './lark-credential-store'
@@ -148,11 +148,8 @@ describe('Lark group conversation mode and default model settings', () => {
       teammateContext: []
     } satisfies LarkRoutedMessage
     const shared = await openOrReuseLarkContainer({
-      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: shared group mode returns before touching the client
-      client: {} as never,
       routed,
       stateStore: new LarkStateStore(':memory:'),
-      replyInThreadDisabled: new Set(),
       groupConversationMode: 'shared',
       now: 1
     })
@@ -226,22 +223,14 @@ describe('Lark commands and post helpers', () => {
       larkApps: [{ appId: APP, region: 'feishu' }]
     })
     const updates: BotHostUpdates[] = []
-    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: test double implements the only runtime methods used here
-    const runtime = {
-      bots: {
-        update: async (_id: string, edit: (bot: Bot) => BotHostUpdates | null) => {
-          const update = edit(saved)
-          if (update) {
-            updates.push(update)
-            saved = applyBotUpdates(saved, update)
-          }
-          return saved
-        }
-      },
-      requireStore: () => {
-        throw new Error('unused')
+    const updateBot = async (_id: string, edit: BotEdit) => {
+      const update = typeof edit === 'function' ? edit(saved) : edit
+      if (update) {
+        updates.push(update)
+        saved = applyBotUpdates(saved, update)
       }
-    } as unknown as OrcaRuntimeService
+      return saved
+    }
     const replies: string[] = []
     const client = {
       listChatMembers: async () => ({
@@ -257,7 +246,16 @@ describe('Lark commands and post helpers', () => {
       }
     }
     const commands = new LarkCommands({
-      runtime,
+      store: () => {
+        throw new Error('unused')
+      },
+      ensureOwnerChat: async () => {
+        throw new Error('unused')
+      },
+      resetOwnerChat: async () => {
+        throw new Error('unused')
+      },
+      updateBot,
       getBot: () => saved,
       getApp: () => app(),
       // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: test double implements the only LarkRestClient methods used here
@@ -366,6 +364,51 @@ describe('Lark commands and post helpers', () => {
       )
     ).toBe('ambiguous')
   })
+})
+
+it('requires a group @mention to wake the bot, even in a bound topic', async () => {
+  const stateStore = new LarkStateStore(':memory:')
+  const bot = makeTestBot({ id: 'bot-scout', name: 'Scout' })
+  const routed: LarkRoutedMessage[] = []
+  const router = new LarkRouter({
+    stateStore,
+    getApp: () => app(),
+    getBot: () => bot,
+    onAuthorizedMessage: async (message) => void routed.push(message),
+    sendNotice: async () => undefined,
+    now: () => 1
+  })
+  stateStore.upsertThread({
+    appId: APP,
+    threadId: 'omt_1',
+    rootMessageId: 'om_root',
+    chatId: 'oc_group',
+    botId: bot.id,
+    now: 1
+  })
+  const event = (
+    messageId: string,
+    text: string,
+    mentions: LarkInboundMessageEvent['mentions']
+  ) => ({
+    appId: APP,
+    messageId,
+    chatId: 'oc_group',
+    chatType: 'group',
+    threadId: 'omt_1',
+    rootId: 'om_root',
+    msgType: 'text',
+    content: JSON.stringify({ text }),
+    senderOpenId: 'ou_owner',
+    senderType: 'user',
+    mentions
+  })
+  await router.handleMessage(event('om_plain', 'no mention here', []))
+  expect(routed).toHaveLength(0)
+  await router.handleMessage(
+    event('om_mention', '@_user_1 hi', [{ key: '@_user_1', openId: 'ou_bot', name: 'Scout' }])
+  )
+  expect(routed).toHaveLength(1)
 })
 
 it('routes a group command reply without dispatching it to the agent', async () => {

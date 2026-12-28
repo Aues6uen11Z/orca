@@ -6,8 +6,8 @@ export const CONNECTOR_SOURCES = [
   'github',
   'linear',
   'discord',
+  'teams',
   'telegram',
-  'feishu-local',
   'lark',
   'imessage'
 ] as const
@@ -15,11 +15,11 @@ export type ConnectorSource = (typeof CONNECTOR_SOURCES)[number]
 
 /** How agent-facing text names where a conversation comes from. */
 export const CONNECTOR_SOURCE_NAMES: Record<ConnectorSource, string> = {
-  'feishu-local': 'Feishu',
   slack: 'Slack',
   github: 'GitHub',
   linear: 'Linear',
   discord: 'Discord',
+  teams: 'Microsoft Teams',
   telegram: 'Telegram',
   lark: 'Feishu / Lark',
   imessage: 'iMessage'
@@ -81,6 +81,8 @@ export type ExternalConversationLink = {
   slackPlace?: SlackPlace
   /** Set once by startup backfill when no retained run existed; cleared when `slackPlace` self-heals. */
   slackPlaceChecked?: true
+  /** Teams only, whose external id doesn't say: a channel's thread, which a bot can leave. */
+  teamsChannel?: true
   sessionId: string
   agent: NativeChatAgent
   /** The chat's `providerSwitchedAtFence` from the last bot-driven switch; distinguishes manual round-trips. */
@@ -91,6 +93,9 @@ export type ExternalConversationLink = {
   paneKey: string
   /** Set for a bot's conversation, so every delivery checks the bot and a DM reaches its current Chat. */
   bot?: ExternalConversationBot
+  /** The Orca account whose cloud brought its last message: no other account's cloud hears of it.
+   *  Absent for a local app's, and until a cloud first watches on links an older Orca wrote. */
+  account?: string
   /** The row title, from the message that started it; absent on links an older Orca wrote. */
   title?: string
   /** Where it is, as people name it ("#orca", "orca#3412", "ENG-42"); absent until named and from older hosts. */

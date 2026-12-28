@@ -1,5 +1,5 @@
-import type { SecretStore } from '../../shared/secure-storage/secret-store'
-import { isPersonalBuildVersion } from '../../shared/updater/personal-update-feed'
+import type { SecretStore } from '#shared/secure-storage/secret-store'
+import { isPersonalBuildVersion } from '#shared/updater/personal-update-feed'
 import { ElectronSecretStore } from './electron-secret-store'
 import { PersonalFileSecretStore } from './personal-file-secret-store'
 

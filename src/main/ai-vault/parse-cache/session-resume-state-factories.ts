@@ -9,7 +9,7 @@ import { createCodebuddySessionResumeState } from '../scanners/codebuddy/session
 import { createGeminiJsonlSessionResumeState } from '../scanners/gemini/session-scanner-gemini-parsers'
 import { createCopilotSessionResumeState } from '../scanners/copilot/session-scanner-copilot-parser'
 import { createCursorSessionResumeState } from '../scanners/cursor/session-scanner-cursor-parser'
-import { createTraexSessionHistoryScan } from '../../traex/traex-session-history-scan'
+import { createTraexSessionHistoryScan } from '../scanners/trae/traex-session-history-scan'
 import { grokAgentHostMetadataPath } from '../scanners/grok/session-scanner-grok-agent-host-paths'
 import { isCursorAcpSessionStorePath } from '../../../shared/ai-vault/session-display/cursor-acp-session-path'
 import { isOrcaJournalSessionPath } from '../../../shared/ai-vault/session-display/orca-journal-session-path'

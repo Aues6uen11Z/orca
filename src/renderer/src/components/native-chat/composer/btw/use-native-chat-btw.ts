@@ -1,7 +1,8 @@
+import { errorMessage } from '#shared/errors/error-message'
 import { useCallback, useRef, useState } from 'react'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
-import type { RuntimeClientTarget } from '../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
-import type { AgentSessionBtwResult } from '../../../../../../shared/agent-session/conversation-context/agent-session-btw'
+import type { RuntimeClientTarget } from '#shared/remote-runtime/host-catalog/runtime-client-target'
+import type { AgentSessionBtwResult } from '#shared/agent-session/conversation-context/agent-session-btw'
 
 export type NativeChatBtwEntry = {
   id: string
@@ -38,12 +39,12 @@ export function useNativeChatBtw(args: {
       ])
       let result: AgentSessionBtwResult
       try {
-        result = await callRuntimeRpc<AgentSessionBtwResult>(target, 'agentSession.btw', {
+        result = await callRuntimeRpc(target, 'agentSession.btw', {
           sessionId,
           question
         })
       } catch (error) {
-        result = { refused: error instanceof Error ? error.message : String(error) }
+        result = { refused: errorMessage(error) }
       }
       const answer = 'answer' in result ? result.answer : null
       const refused = 'refused' in result ? result.refused : null

@@ -1,4 +1,4 @@
-import type { AiVaultSession } from '../../../shared/ai-vault/contracts/ai-vault-types'
+import type { AiVaultSession } from '#shared/ai-vault/contracts/ai-vault-types'
 
 /** Refresh cached titles independently: session_index.jsonl can change after the rollout stops growing. */
 export async function refreshSessionTitleFromIndex(

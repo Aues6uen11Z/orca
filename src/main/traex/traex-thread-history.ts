@@ -3,15 +3,15 @@ import {
   agentJournalItemKey,
   agentJournalSubmissionKey,
   parseAgentJournalItemKey
-} from '../../shared/agent-session/journal/agent-session-journal-item-key'
+} from '#shared/agent-session/journal/agent-session-journal-item-key'
 import {
   agentJournalTurnBody,
   readAgentJournalTurn
-} from '../../shared/agent-session/lifecycle/records/agent-session-turn-record'
+} from '#shared/agent-session/lifecycle/records/agent-session-turn-record'
 import type {
   AgentJournalProducerLinkage,
   AgentJournalRenderItem
-} from '../../shared/agent-session/journal/agent-session-journal-types'
+} from '#shared/agent-session/journal/agent-session-journal-types'
 import {
   createHistoryCatchUpBatch,
   captureHistoryCatchUpView,

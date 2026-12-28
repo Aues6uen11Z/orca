@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import { getSecretStore, hasSecretStore } from '../../../shared/secure-storage/secret-store'
+import { getSecretStore, hasSecretStore } from '#shared/secure-storage/secret-store'
 import { guardedSafeStorage as safeStorage } from '../../host/safe-storage-availability'
 import { PersonalFileSecretStore } from '../../host/personal-file-secret-store'
 import {
@@ -67,7 +67,8 @@ export class PluginSecretsStore {
         return empty
       }
       if (statSync(this.filePath).size > PLUGIN_STORAGE_TOTAL_MAX_BYTES) {
-        return empty
+        // Oversize is as unprovable as a read denial: the keys beyond the cap are still in the file.
+        return null
       }
       const parsed = JSON.parse(readFileSync(this.filePath, 'utf8')) as PersistedSecretsFile
       if (

@@ -1,5 +1,5 @@
-import type { AgentJournalItemIdentity } from '../../shared/agent-session/journal/agent-session-journal-identity'
-import type { AgentJournalProducerLinkage } from '../../shared/agent-session/journal/agent-session-journal-types'
+import type { AgentJournalItemIdentity } from '#shared/agent-session/journal/agent-session-journal-identity'
+import type { AgentJournalProducerLinkage } from '#shared/agent-session/journal/agent-session-journal-types'
 import { createProviderTimelineAssembler } from '../native-chat/agent-session-timeline/provider-timeline-assembler'
 import { createLegacyProviderTimelineIdentityScheme } from '../native-chat/agent-session-timeline/provider-timeline-identity'
 import { providerTimelineSink } from '../native-chat/agent-session-timeline/provider-timeline-plan'
@@ -12,7 +12,7 @@ import { traexTimelineItemKey } from './traex-timeline-item-key'
 import { TraexStreamItems } from './traex-stream-items'
 import { TraexGoalTimeline } from './traex-goal-timeline'
 import { readTraexContextUsage } from './traex-context-usage'
-import { normalizeNativeChatTaskList } from '../../shared/native-chat/input/task-lists/native-chat-task-list'
+import { normalizeNativeChatTaskList } from '#shared/native-chat/input/task-lists/native-chat-task-list'
 import { traexFailureNotice, traexNotificationNotice } from './traex-turn-notices'
 
 export class TraexTimeline {

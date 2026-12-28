@@ -1,6 +1,9 @@
 import { expect, it, vi } from 'vitest'
 import type { LarkAppCredential } from './lark-credential-store'
-import { ensureLarkCliProfile, requestLarkCliUserAuthorization } from './lark-cli-profile'
+import {
+  ensureLarkCliProfile,
+  requestLarkCliUserAuthorization
+} from '../../shared/lark/lark-cli-profile'
 import { LarkCliProfiles } from './lark-cli-profiles'
 import type { LarkRestClient } from './lark-rest-client'
 

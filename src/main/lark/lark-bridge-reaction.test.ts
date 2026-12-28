@@ -2,9 +2,9 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { JournalConnectorReplyRow } from '../../shared/agent-session/journal/journal-connector-reply'
-import { setSecretStore } from '../../shared/secure-storage/secret-store'
-import { makeTestBot } from '../bots/bot.test-fixture'
+import type { JournalConnectorReplyRow } from '#shared/agent-session/journal/journal-connector-reply'
+import { setSecretStore } from '#shared/secure-storage/secret-store'
+import { makeTestBot } from '../bots/core/bot.test-fixture'
 import type { ConnectorReplyJournal } from '../connector-cloud/connector-reply-outbox'
 import type {
   ConversationEvent,
@@ -36,6 +36,7 @@ function makeTestSeam() {
       listeners.add(listener)
       return () => listeners.delete(listener)
     },
+    receipts: { known: () => false },
     linkedChat: (key: { externalId: string }) =>
       linked.has(key.externalId) ? { sessionId: `sess_${key.externalId}` } : null,
     start: async (
@@ -330,8 +331,7 @@ describe('Lark acknowledgement reaction', () => {
     expect(server.deletedReactions).toEqual([])
 
     // Delivery fails: Get must remain until delivery actually succeeds.
-    scoutConfig.patchError = { httpStatus: 400, code: 230099, msg: 'patch rejected' }
-    scoutConfig.sendErrors!.push({ httpStatus: 400, code: 230099, msg: 'send rejected' })
+    scoutConfig.sendErrors!.push({ httpStatus: 502, code: null, msg: 'bad gateway' })
     owed.push({
       account: larkReplyAccount(APP_SCOUT),
       deliveryId: 'om_dm_deliv',
@@ -359,7 +359,6 @@ describe('Lark acknowledgement reaction', () => {
     expect(server.deletedReactions).toEqual([])
 
     // Retry succeeds: answer delivered, then Get deleted over HTTP.
-    scoutConfig.patchError = undefined
     service.repliesFilled()
     await vi.waitFor(() => expect(sent.has('om_dm_deliv')).toBe(true))
     expect(server.ops.some((op) => op.content?.includes('All checks passed.'))).toBe(true)

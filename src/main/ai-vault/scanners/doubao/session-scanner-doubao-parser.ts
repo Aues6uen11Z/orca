@@ -1,10 +1,10 @@
 import { wslGatedReadFile } from '../../../native-chat/transcript-filesystem/wsl-transcript-fs-access'
-import { doubaoHistorySnapshot } from '../../../doubao/doubao-session-history'
+import { doubaoHistorySnapshot } from './doubao-session-history'
 import { createAccumulator, finalizeSession } from '../../parsing/session-scanner-accumulator'
 import { addSessionText } from '../../parsing/session-scanner-messages'
 import type { FileWithMtime } from '../../session-scanner-types'
 import type { TranscriptMessageSink } from '../../transcripts/session-transcript-consumers'
-import type { AiVaultSession } from '../../../../shared/ai-vault/contracts/ai-vault-types'
+import type { AiVaultSession } from '#shared/ai-vault/contracts/ai-vault-types'
 
 export async function parseDoubaoHistoryFile(
   file: FileWithMtime,

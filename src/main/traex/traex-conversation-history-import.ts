@@ -1,4 +1,4 @@
-import { agentJournalItemKey } from '../../shared/agent-session/journal/agent-session-journal-item-key'
+import { agentJournalItemKey } from '#shared/agent-session/journal/agent-session-journal-item-key'
 import { assertAdoptedSourceIdentity } from '../native-chat/agent-session-journal/history-import/adopted-transcript-source'
 import { createNewestItemWindow } from '../native-chat/agent-session-journal/history-import/journal-newest-item-window'
 import { LEGACY_IMPORT_BLOCK_LIMITS } from '../native-chat/agent-session-journal/history-import/journal-legacy-import'

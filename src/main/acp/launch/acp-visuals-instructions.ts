@@ -104,6 +104,7 @@ export type AcpInstructionsLaunchFields = Pick<
   | 'takesSessionMeta'
   | 'sessionMetaOptional'
   | 'aroundSessionOpen'
+  | 'reopenNotice'
   | 'release'
 >
 
@@ -129,6 +130,7 @@ export function acpInstructionsLaunchFields(
     ...(instructions.aroundSessionOpen
       ? { aroundSessionOpen: instructions.aroundSessionOpen }
       : {}),
+    ...(instructions.reopenNotice ? { reopenNotice: instructions.reopenNotice } : {}),
     ...(instructions.release ? { release: instructions.release } : {})
   }
 }

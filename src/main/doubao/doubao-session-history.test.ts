@@ -3,12 +3,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
 import { parseAgentSessionFile } from '../ai-vault/parsing/session-scanner-agent-parser'
-import { acpLaunchSpecFor } from '../acp/launch/acp-launch-registry'
+import { acpLaunchSpecFor } from '../agent-acp/acp-launch-registry'
 import {
   parseDoubaoCloudSessionList,
   selectDoubaoCloudSessions,
   type DoubaoCloudSession
-} from './doubao-session-history'
+} from '../ai-vault/scanners/doubao/doubao-session-history'
 
 it('preserves cloud IDs and transcript bytes while rejecting non-string or unsafe IDs', async () => {
   const session = {

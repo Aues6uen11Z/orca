@@ -1,18 +1,20 @@
 // Host lifecycle coordinator for Feishu/Lark: runs on Desktop and paired orca serve / orcad.
 import { join } from 'node:path'
+import { createLocalReplyBinding } from '../local-connectors/disconnect-replies'
 import { listLarkAppStates } from './lark-app-runtime-states'
 import { recheckLarkApproval } from './lark-approval-recheck'
 import type { LarkBridge } from './lark-bridge'
 import type { LarkAppRuntimeState, LarkHostServiceDeps } from './lark-host-service-types'
 import { createLarkPlaceNamer } from './lark-identity-lookup'
-import { resolveLarkOwnerPlace } from './lark-message-text'
 import {
   defaultLarkCredentialStorePath,
   LarkCredentialStore,
   type LarkAppCredential
 } from './lark-credential-store'
 import { LarkEndpointOverrideError } from './lark-endpoint-overrides'
+import { resolveLarkOwnerPlace } from './lark-message-text'
 import { LarkRestClient } from './lark-rest-client'
+import { startLarkMessageRuns, type LarkUnaskedMessage } from './lark-message-triggers'
 import { invalidateLarkDirectory } from './lark-people-directory'
 import type { LarkRouter } from './lark-router'
 import { LarkStateStore } from './lark-state-store'
@@ -40,8 +42,8 @@ export class LarkHostService {
   readonly router: LarkRouter
   readonly bridge: LarkBridge
   readonly placeNames: ReturnType<typeof createLarkPlaceNamer>
-  private readonly deps: LarkHostServiceDeps
   private readonly isEnabled: () => boolean
+  private readonly replies = createLocalReplyBinding('lark', () => this.deps.replyJournal)
   private readonly appsCache = new Map<string, LarkAppCredential>()
   private readonly clients = new Map<string, LarkRestClient>()
   private readonly connectRetryTimers = new Map<string, ReturnType<typeof setTimeout>>()
@@ -52,8 +54,7 @@ export class LarkHostService {
   private started = false
   private closed = false
 
-  constructor(deps: LarkHostServiceDeps) {
-    this.deps = deps
+  constructor(private readonly deps: LarkHostServiceDeps) {
     this.isEnabled = deps.isEnabled ?? larkConnectorOn
     this.credentialStore =
       deps.credentialStore ??
@@ -72,6 +73,10 @@ export class LarkHostService {
       stateStore: this.stateStore,
       appsCache: this.appsCache,
       clients: this.clients,
+      isEnabled: this.isEnabled,
+      replyJournal: this.replies.journal,
+      onUnaskedMessage: (heard) => this.startMessageRuns(heard),
+      hasChat: this.hasChat,
       settingsOfApp: (appId) => this.settingsOfApp(appId),
       updateAppMetadata: this.updateAppMetadata.bind(this),
       askLarkCliPending: (appId) => void this.larkCli.askPending(appId),
@@ -95,6 +100,7 @@ export class LarkHostService {
   stop(): void {
     this.started = false
     this.pauseAll()
+    this.replies.clear()
     if (!this.closed) {
       this.closed = true
       this.stateStore.close()
@@ -105,6 +111,28 @@ export class LarkHostService {
   repliesFilled(): void {
     if (this.isEnabled()) {
       void this.bridge.drainReplies()
+    }
+  }
+
+  private hasChat = (externalId: string): boolean =>
+    Boolean(this.deps.seam()?.linkedChat({ source: 'lark', externalId }))
+
+  private async startMessageRuns(heard: LarkUnaskedMessage): Promise<void> {
+    const client = this.clients.get(heard.app.appId)
+    const { messageTriggers: triggers, now = Date.now } = this.deps
+    if (client && triggers) {
+      await startLarkMessageRuns(
+        {
+          triggers,
+          client,
+          now,
+          stateStore: this.stateStore,
+          placeName: (externalId, id) =>
+            this.placeNames.resolve(externalId, { kind: 'channel', id }),
+          hasChat: this.hasChat
+        },
+        heard
+      )
     }
   }
 
@@ -154,23 +182,24 @@ export class LarkHostService {
     }
     const { appId, appSecret, region } = credential
     const baseUrl = this.deps.domainOverride
-    const client = new LarkRestClient({ appId, appSecret, region, ...(baseUrl ? { baseUrl } : {}) })
+    const login = { appId, appSecret, region }
+    const client = new LarkRestClient({
+      ...login,
+      ...(baseUrl ? { baseUrl } : {}),
+      onQuotaChange: this.deps.onStateChanged
+    })
     this.clearRetryTimer(appId)
     this.appsCache.set(appId, credential)
+    this.replies.bind(appId, credential.installationId)
     if (!credential.ownerOpenId) {
       this.router.ensurePairingCode(appId)
     }
     this.clients.set(appId, client)
     this.bridge.startWatching(true)
-    const started = await this.wsManager.connectApp({
-      appId,
-      appSecret,
-      region,
-      domainOverride: baseUrl
-    })
+    const started = await this.wsManager.connectApp({ ...login, domainOverride: baseUrl })
     this.connectAttempts.delete(appId)
     void this.bridge.drainReplies(appId)
-    if (this.deps.runtime) {
+    if (this.deps.commands) {
       void this.larkCli.provision(appId, appSecret)
     }
     return started
@@ -226,29 +255,32 @@ export class LarkHostService {
 
   async disconnectApp(appId: string, options: { deleteCredentials?: boolean } = {}): Promise<void> {
     this.teardownAppMemory(appId)
-    if (options.deleteCredentials) {
-      await this.credentialStore.deleteApp(appId)
-      this.stateStore.purgeApp(appId)
-    }
+    await this.replies.runWithDiscard(appId, async () => {
+      if (options.deleteCredentials) {
+        await this.credentialStore.deleteApp(appId)
+        this.stateStore.purgeApp(appId)
+      }
+    })
     this.deps.onStateChanged?.()
   }
 
   async forgetBot(botId: string): Promise<string[]> {
-    const activeIds = [...this.appsCache.values()]
-      .filter((e) => e.botId === botId)
-      .map((e) => e.appId)
-    activeIds.forEach((appId) => this.teardownAppMemory(appId))
+    const active = [...this.appsCache.values()].filter((e) => e.botId === botId).map((e) => e.appId)
+    active.forEach((appId) => this.teardownAppMemory(appId))
+    const discards = active.map((appId) => this.replies.discard(appId))
     let storedIds: string[] = []
     try {
       storedIds = await this.credentialStore.deleteAppsForBot(botId)
     } finally {
-      for (const appId of new Set([...activeIds, ...storedIds])) {
+      for (const appId of new Set([...active, ...storedIds])) {
         this.teardownAppMemory(appId)
         this.stateStore.purgeApp(appId)
+        discards.push(this.replies.discard(appId, null))
       }
+      await Promise.all(discards)
       this.deps.onStateChanged?.()
     }
-    return [...new Set([...activeIds, ...storedIds])]
+    return [...new Set([...active, ...storedIds])]
   }
 
   get domainOverride(): string | undefined {
@@ -272,9 +304,8 @@ export class LarkHostService {
     return updated
   }
 
-  listAppStates(botId?: string): Promise<LarkAppRuntimeState[]> {
-    return listLarkAppStates(this, this.clients, botId)
-  }
+  listAppStates = (botId?: string): Promise<LarkAppRuntimeState[]> =>
+    listLarkAppStates(this, this.clients, botId)
 
   private recheck(app: LarkAppCredential): void {
     const opts = { lastCheckedAt: this.approvalRecheckAt, now: this.deps.now?.() }

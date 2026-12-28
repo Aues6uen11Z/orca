@@ -1,22 +1,22 @@
 import type {
   AgentJournalItemBody,
   AgentJournalMessageItem
-} from '../../../shared/agent-session/journal/agent-session-journal-types'
-import type { AgentJournalItemIdentity } from '../../../shared/agent-session/journal/agent-session-journal-identity'
-import type { AgentSessionRewindRecord } from '../../../shared/agent-session/lifecycle/rewind/agent-session-rewind'
-import { encodeAgentSessionRecord } from '../../../shared/agent-session/lifecycle/records/agent-session-record-stored-form'
+} from '#shared/agent-session/journal/agent-session-journal-types'
+import type { AgentJournalItemIdentity } from '#shared/agent-session/journal/agent-session-journal-identity'
+import type { AgentSessionRewindRecord } from '#shared/agent-session/lifecycle/rewind/agent-session-rewind'
+import { encodeAgentSessionRecord } from '#shared/agent-session/lifecycle/records/agent-session-record-stored-form'
 import {
   agentSessionOperationKey,
   pendingAgentSessionOperationRow
-} from '../../../shared/agent-session/lifecycle/operations/agent-session-operation-ledger'
+} from '#shared/agent-session/lifecycle/operations/agent-session-operation-ledger'
 import { agentSessionRecordFixture } from '../testing/agent-session-record-test-fixture'
 import { installJournalEndedTurnCounts } from './database/journal-ended-turn-counts'
-import { messageFixture } from './journal-sql-message.test-fixture'
-import { planJournalDomainRewindCut } from './journal-domain-rewind-cut'
-import { JournalSqlScope } from './journal-sql-scope'
+import { messageFixture } from './writing/journal-sql-message.test-fixture'
+import { planJournalDomainRewindCut } from './rewind/journal-domain-rewind-cut'
+import { JournalSqlScope } from './chat-reads/journal-sql-scope'
 import type { JournalItemAppendOptions } from './journal-store-contracts'
-import type { JournalWriterCommand, JournalWriterOperation } from './journal-writer-command'
-import type { JournalWriterHostFacts } from './journal-writer-host-facts'
+import type { JournalWriterCommand, JournalWriterOperation } from './writing/journal-writer-command'
+import type { JournalWriterHostFacts } from './writing/journal-writer-host-facts'
 
 export const rewindMessage = (
   text: string,

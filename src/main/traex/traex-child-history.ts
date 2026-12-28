@@ -1,6 +1,6 @@
-import type { AgentJournalProducerLinkage } from '../../shared/agent-session/journal/agent-session-journal-types'
-import { isSubagentBlock } from '../../shared/native-chat/native-chat-types'
-import type { NativeChatSubagentBlock } from '../../shared/native-chat/native-chat-types'
+import type { AgentJournalProducerLinkage } from '#shared/agent-session/journal/agent-session-journal-types'
+import { isSubagentBlock } from '#shared/native-chat/native-chat-types'
+import type { NativeChatSubagentBlock } from '#shared/native-chat/native-chat-types'
 import {
   boundSubagentLabel,
   subagentJournalBody,
@@ -12,7 +12,7 @@ import { traexChildAnnouncements } from './traex-child-work'
 import { catchUpTraexHistory, readTraexTurns } from './traex-thread-history'
 import { traexRecord, traexText, type TraexTurn, TraexRequestError } from './traex-protocol'
 import { refreshTraexBackgroundTerminals } from './traex-background-task-stops'
-import { agentJournalItemKey } from '../../shared/agent-session/journal/agent-session-journal-item-key'
+import { agentJournalItemKey } from '#shared/agent-session/journal/agent-session-journal-item-key'
 import { createLegacyProviderTimelineIdentityScheme } from '../native-chat/agent-session-timeline/provider-timeline-identity'
 
 export type TraexChildHistory = {

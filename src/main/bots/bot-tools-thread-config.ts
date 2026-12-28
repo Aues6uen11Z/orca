@@ -1,5 +1,5 @@
-import type { BotToolServer } from '../../shared/bot-tools'
-import { ORCA_AGENT_SESSION_ID_ENV } from '../../shared/agent-session/lifecycle/launch/agent-session-caller-env'
+import type { BotToolServer } from '#shared/bot-tools'
+import { ORCA_AGENT_SESSION_ID_ENV } from '#shared/agent-session/lifecycle/launch/agent-session-caller-env'
 
 /** Tool servers as additive app-server thread config. */
 export function botToolsThreadConfig(

@@ -18,7 +18,7 @@ vi.mock('electron', () => ({
   safeStorage
 }))
 
-import { _resetSecretStoreForTests, setSecretStore } from '../../shared/secure-storage/secret-store'
+import { _resetSecretStoreForTests, setSecretStore } from '#shared/secure-storage/secret-store'
 import { createDesktopSecretsHost } from './desktop-secrets-host'
 import { createDesktopSecretStore } from './desktop-secret-store-selection'
 import { PersonalFileSecretStore } from './personal-file-secret-store'

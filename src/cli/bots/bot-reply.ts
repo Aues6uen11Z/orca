@@ -1,5 +1,4 @@
 import { replyWithGeneratedFile } from './bot-reply-generated-file'
-import { refusalOf, refuseFlags, replyCaller, type ReplyCaller } from './bot-reply-caller'
 import { randomUUID } from 'node:crypto'
 import { readInjectedAgentSessionId } from '../../shared/agent-session/lifecycle/launch/agent-session-caller-env'
 import { hasHtmlFenceCandidate } from '../../shared/markdown/html-document-fences'
@@ -8,6 +7,7 @@ import {
   type ConnectorActionArgs
 } from '../../shared/connector-action-contract'
 import {
+  CONNECTOR_REPLY_UNAVAILABLE,
   CONNECTOR_REPLY_CLOUD_FILES,
   CONNECTOR_REPLY_HTML_PAGE_AS_FILE
 } from '../../shared/rpc-contract/connectors/connector-params'
@@ -19,6 +19,7 @@ import {
 } from '../arguments/flags'
 import { printResult } from '../output/command-result-output'
 import { RuntimeClientError } from '../runtime/connection/types'
+import { refuseFlags, replyCaller, type ReplyCaller } from './bot-reply-caller'
 import { readReplyNotes } from './bot-reply-notes'
 import { readReplyChoices } from './bot-reply-choices'
 import { readReplyCard } from './bot-reply-card'
@@ -39,6 +40,7 @@ import {
   formatCard,
   formatOffered,
   formatReply,
+  REPLY_REFUSALS,
   type BotReplyResult,
   type ConnectorReply
 } from './bot-reply-format'
@@ -48,6 +50,20 @@ const REPLY_TIMEOUT_MS = 180_000
 // File replies on local connectors upload bytes during the RPC call (up to 10 files).
 const FILE_REPLY_TIMEOUT_MS = 600_000
 
+// A host that can't post for anyone: connectors off or signed out.
+const REPLY_UNAVAILABLE_CODES = new Set(['connector_not_connected', 'connectors_disabled'])
+
+function refusalOf(error: unknown): never {
+  if (error instanceof RuntimeClientError && REPLY_UNAVAILABLE_CODES.has(error.code)) {
+    throw new RuntimeClientError('not_a_cloud_conversation', CONNECTOR_REPLY_UNAVAILABLE)
+  }
+  const refusal = error instanceof RuntimeClientError && REPLY_REFUSALS[error.code]
+  if (refusal) {
+    throw new RuntimeClientError(error.code, refusal)
+  }
+  throw error
+}
+
 type ActResponse =
   | { ok: true; result: ActionResult & { place?: string } }
   | { ok: false; refusal: string; message: string }
@@ -56,12 +72,13 @@ type ActResponse =
 async function replyAct(
   client: HandlerContext['client'],
   sessionId: string,
-  args: ConnectorActionArgs
+  args: ConnectorActionArgs,
+  localPath?: string
 ): Promise<RuntimeRpcSuccess<ActionResult & { place?: string }>> {
   const answer = await client
     .call<ActResponse>(
       'connector.act',
-      { sessionId, verb: 'reply', args },
+      { sessionId, verb: 'reply', args, ...(localPath ? { localPath } : {}) },
       { timeoutMs: REPLY_TIMEOUT_MS }
     )
     .catch(refusalOf)
@@ -124,7 +141,7 @@ async function stageReplyFiles(
   const staged: string[] = []
   for (const file of files) {
     const postId = newPostId()
-    const slot = await replyAct(client, sessionId, { ...uploadArgs(file), postId })
+    const slot = await replyAct(client, sessionId, { ...uploadArgs(file), postId }, file.path)
     if (!slot.result.upload) {
       throw new RuntimeClientError(
         'cloud_lacks_direct_files',

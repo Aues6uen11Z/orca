@@ -9,13 +9,13 @@ import {
   SelectValue
 } from '@/components/ui/select'
 import { useAgentLaunchPickerInventory } from '@/components/agent/use-agent-launch-picker-inventory'
-import { agentPickerModels } from '../../../../../shared/agent-launch/picker/agent-launch-picker-catalog'
-import { botLarkApps, type Bot, type BotLarkApp } from '../../../../../shared/bot-types'
-import { folderWorkspaceKey } from '../../../../../shared/workspace/identity/workspace-scope'
+import { agentPickerModels } from '#shared/agent-launch/picker/agent-launch-picker-catalog'
+import { botLarkApps, type Bot, type BotLarkApp } from '#shared/bot-types'
+import { folderWorkspaceKey } from '#shared/workspace/identity/workspace-scope'
 import { updateBot } from '@/lib/bot-catalog'
-import { BotConnectorSection } from '../bot-connector-people'
-import { botErrorMessage } from '../bot-presentation'
-import { useBotAgentMenu } from '../use-bot-agent-choices'
+import { BotConnectorSection } from '../connectors/bot-connector-people'
+import { botErrorMessage } from '../core/bot-presentation'
+import { useBotAgentMenu } from '../settings-view/use-bot-agent-choices'
 
 const FOLLOW_BOT = '__follow_bot__'
 

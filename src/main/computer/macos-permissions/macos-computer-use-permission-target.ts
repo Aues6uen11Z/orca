@@ -1,6 +1,6 @@
 import { release } from 'node:os'
 import { basename, dirname, extname } from 'node:path'
-import type { ComputerUsePermissionStatusResult } from '../../../shared/computer/computer-use-permissions-types'
+import type { ComputerUsePermissionStatusResult } from '#shared/computer/computer-use-permissions-types'
 
 export function nextPermissionStep(
   permissions: ComputerUsePermissionStatusResult['permissions'],

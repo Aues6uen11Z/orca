@@ -2,11 +2,12 @@ import type { ReactNode, Ref } from 'react'
 import type {
   AgentPickerDraft,
   AgentPickerEntry
-} from '../../../../shared/agent-launch/picker/agent-launch-picker'
-import type { AgentPickerEdit } from '../../../../shared/agent-launch/picker/agent-launch-picker-edits'
+} from '#shared/agent-launch/picker/agent-launch-picker'
+import type { AgentPickerEdit } from '#shared/agent-launch/picker/agent-launch-picker-edits'
 import type { AgentLaunchSetupSearch } from './agent-picker-search-rows'
 
 export type AgentLaunchSetupPanelProps = {
+  flatModelList?: boolean
   entry: AgentPickerEntry
   draft: AgentPickerDraft
   getDraft: () => AgentPickerDraft | undefined

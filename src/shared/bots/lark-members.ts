@@ -23,13 +23,6 @@ export const larkDirectMembersOf = (members: readonly BotMember[], appId: string
         (botMemberSource(m) === 'lark' && m.direct === true))
   )
 
-export const larkMembersOf = (members: readonly BotMember[], appId: string): BotMember[] =>
-  members.filter(
-    (m) =>
-      m.workspaceId === appId &&
-      (botMemberSource(m) === 'lark' || botMemberSource(m) === LARK_DIRECT_SOURCE)
-  )
-
 const legacyLarkMember = (m: BotMember): boolean =>
   botMemberSource(m) === 'lark' && !m.chatId && m.direct !== true && m.kind !== 'group'
 

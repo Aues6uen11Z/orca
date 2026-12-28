@@ -1,23 +1,25 @@
-import type { JournalForkPreparation } from './journal-fork-preparation'
+import type { JournalForkPreparation } from './forks/journal-fork-preparation'
 import { parentPort, workerData } from 'node:worker_threads'
 import { existsSync } from 'node:fs'
+import { dirname } from 'node:path'
 import Database from '../../sqlite/sync-database'
 import { SqliteIdleShrinkTimer } from '../../sqlite/row-cache/sqlite-idle-shrink-timer'
-import { journalSqlFailure, journalSqlSourceFailure } from './journal-sql-failure'
+import { journalSqlSourceFailure } from './journal-sql-failure'
+import { journalSqlStorageFailure } from './sql-writer/journal-sql-full-disk'
 import type { JournalSqlReaderRequest, JournalSqlReaderReply } from './journal-sql-reader-protocol'
 import { prepareJournalDomainImport, type JournalDomainImport } from './journal-domain-import'
-import { readJournalSqlDatabase } from './journal-sql-database-read'
+import { readJournalSqlDatabase } from './chat-reads/journal-sql-database-read'
 import { readJournalSqlFindTexts, readJournalSqlPoint } from './journal-sql-point-read'
-import { readJournalDomainHistoryFrame } from './journal-domain-history-page'
-import { journalDomainImportState } from './journal-domain-import-rows'
+import { readJournalDomainHistoryFrame } from './history/journal-domain-history-page'
+import { journalDomainImportState } from './history-import/journal-domain-import-rows'
 import * as LegacySource from './database/journal-legacy-source'
 import { compareJournalLegacyChat } from './database/journal-legacy-compare'
 import * as WorkerLedger from '../../worker-threads/worker-send-ledger'
-import { settleJournalLazyOutputs } from './journal-stored-output'
-import { measureJournalReaderReply } from './journal-sql-reader-reply-limit'
-import * as ReplyCredit from './journal-sql-reader-reply-credit'
-import { SlowSnapshotTimer } from './journal-read-snapshot-span'
-import { JournalSqlReaderWalGap } from './journal-sql-reader-wal-gap'
+import { settleJournalLazyOutputs } from './output/journal-stored-output'
+import { measureJournalReaderReply } from './sql-reader/journal-sql-reader-reply-limit'
+import * as ReplyCredit from './sql-reader/journal-sql-reader-reply-credit'
+import { SlowSnapshotTimer } from './sql-reader/journal-read-snapshot-span'
+import { JournalSqlReaderWalGap } from './sql-reader/journal-sql-reader-wal-gap'
 import {
   loadConversionStorage,
   loadHistoryPages,
@@ -35,6 +37,7 @@ if (
   throw new Error('journal SQL reader requires a database path and parent port')
 }
 const port = parentPort
+const databaseDirectory = dirname(workerData.filename)
 const idleShrink = new SqliteIdleShrinkTimer()
 const walGap = new JournalSqlReaderWalGap(workerData.filename)
 let db: Database.Database | undefined
@@ -110,7 +113,7 @@ try {
   }
   reply({ type: 'ready' })
 } catch (error) {
-  reply({ type: 'failed', error: journalSqlFailure(error) })
+  reply({ type: 'failed', error: journalSqlStorageFailure(error, databaseDirectory) })
   db?.close()
   db = undefined
   port.close()
@@ -161,7 +164,7 @@ async function handle(id: number, operation: JournalSqlReaderRequest['operation'
         if (fork || conversions.size) {
           throw new Error('fork reader reservation is not exclusive')
         }
-        const { JournalForkPreparation } = await import('./journal-fork-preparation')
+        const { JournalForkPreparation } = await import('./forks/journal-fork-preparation')
         fork = { id, preparation: new JournalForkPreparation(db, operation.input) }
         reply({ type: 'fork-prepared', id })
         break
@@ -281,7 +284,7 @@ async function handle(id: number, operation: JournalSqlReaderRequest['operation'
     }
     if (retire) {
       idleShrink.clear()
-      reply({ type: 'failed', error: journalSqlFailure(error) })
+      reply({ type: 'failed', error: journalSqlStorageFailure(error, databaseDirectory) })
       closeOriginal()
       try {
         db?.close()
@@ -293,7 +296,7 @@ async function handle(id: number, operation: JournalSqlReaderRequest['operation'
     const failed =
       operation.kind === 'conversion-prepare' || operation.kind === 'conversion-storage'
         ? journalSqlSourceFailure(error)
-        : journalSqlFailure(error)
+        : journalSqlStorageFailure(error, databaseDirectory)
     reply({ type: 'failed', id, error: failed })
   }
 }

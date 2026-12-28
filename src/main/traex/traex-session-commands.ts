@@ -1,4 +1,4 @@
-import type { AgentSessionSlashCommand } from '../../shared/agent-session/agent-session-wire'
+import type { AgentSessionSlashCommand } from '#shared/agent-session/agent-session-wire'
 import { traexRecord, traexText } from './traex-protocol'
 
 export async function readTraexSessionCommands(

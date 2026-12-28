@@ -6,10 +6,10 @@ import {
   AGENT_JOURNAL_THREAD_GOAL_STATUSES,
   type AgentJournalThreadGoalState,
   type AgentJournalItemBody
-} from '../../shared/agent-session/journal/agent-session-journal-types'
-import { spelledProviderTimelineItemKey } from '../../shared/agent-session/journal/provider-timeline-item-key'
+} from '#shared/agent-session/journal/agent-session-journal-types'
+import { spelledProviderTimelineItemKey } from '#shared/agent-session/journal/provider-timeline-item-key'
 import { journalPayload } from '../native-chat/agent-session-journal/item-lifecycle/journal-payload-bounds'
-import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
+import { lazyZodSchema } from '#shared/schema/lazy-zod-schema'
 import { traexRecord } from './traex-protocol'
 
 const goalSchema = lazyZodSchema(() =>

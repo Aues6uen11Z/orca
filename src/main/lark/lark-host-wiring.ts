@@ -1,4 +1,7 @@
-import { getStructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-registry'
+import type { LarkBridgeDeps } from './lark-bridge-types'
+import type { LarkRouterDeps } from './lark-router-types'
+import { openLarkAsyncQuestion } from './lark-prompt-delivery'
+import { isLateLarkMessageGone } from './lark-recalled-message'
 import { LarkBridge } from './lark-bridge'
 import { replyLarkNote, replyLarkText } from './lark-bridge-delivery'
 import { LarkCommands } from './lark-commands'
@@ -7,7 +10,7 @@ import type { LarkAppSettings } from './lark-app-settings'
 import type { LarkHostServiceDeps } from './lark-host-service-types'
 import {
   completeLarkOwnerPairing,
-  resolveLarkActorName,
+  findLarkPersonName,
   resolveLarkInboundSenderName
 } from './lark-identity-lookup'
 import { invalidateLarkDirectory } from './lark-people-directory'
@@ -22,6 +25,10 @@ export function createLarkHostWiring(input: {
   stateStore: LarkStateStore
   appsCache: Map<string, LarkAppCredential>
   clients: Map<string, LarkRestClient>
+  isEnabled: () => boolean
+  replyJournal: LarkBridgeDeps['replyJournal']
+  onUnaskedMessage: LarkRouterDeps['onUnaskedMessage']
+  hasChat: LarkRouterDeps['hasChat']
   settingsOfApp: (appId: string) => LarkAppSettings
   updateAppMetadata: (
     appId: string,
@@ -46,7 +53,7 @@ export function createLarkHostWiring(input: {
     getBotNameForApp: (appId) => localBotName(appId) ?? 'Orca',
     resolveLocalBotName: localBotName,
     resolveActorName: (appId, openId) =>
-      resolveLarkActorName(appId, openId, {
+      findLarkPersonName(appId, openId, {
         app: appsCache.get(appId),
         bots: deps.getBots(),
         stateStore
@@ -61,28 +68,32 @@ export function createLarkHostWiring(input: {
         now: deps.now?.()
       }),
     getRouter: () => router,
-    replyJournal:
-      deps.replyJournal ??
-      (() => getStructuredAgentSessionHost()?.deps.store.connectorReplies() ?? null),
+    getInstallationId: (appId) => appsCache.get(appId)?.installationId,
+    replyJournal: input.replyJournal,
     onSendOutcome: (appId, outcome) =>
       recordLarkSendOutcome(input.updateAppMetadata, appsCache.get(appId), outcome),
     now: deps.now,
     outboxRetryBaseMs: deps.outboxRetryBaseMs,
     topicHistoryTimeoutMs: deps.topicHistoryTimeoutMs
   })
-  const commands = deps.runtime
+  const commands = deps.commands
     ? new LarkCommands({
-        runtime: deps.runtime,
+        ...deps.commands,
         getBot: (botId) => deps.getBots().find((b) => b.id === botId) ?? null,
         getApp: (appId) => appsCache.get(appId) ?? null,
         getClient: (appId) => clients.get(appId) ?? null
       })
     : null
   const router = new LarkRouter({
-    runtime: deps.runtime,
     stateStore,
     getApp: (appId) => appsCache.get(appId) ?? null,
     getBot: (botId) => deps.getBots().find((b) => b.id === botId) ?? null,
+    asAsker: bridge.asAsker,
+    isMessageGone: (event) =>
+      isLateLarkMessageGone(clients.get(event.appId), event, (deps.now ?? Date.now)()),
+    answeredByTyping: bridge.answeredByTyping,
+    onUnaskedMessage: input.onUnaskedMessage,
+    hasChat: input.hasChat,
     onAuthorizedMessage: (routed) => {
       input.recheckApp(routed.app)
       return bridge.dispatchInbound(routed)
@@ -104,15 +115,15 @@ export function createLarkHostWiring(input: {
       )
       input.askLarkCliPending(app.appId)
     },
-    onPromptAnswer: (prompt, optionId, actorOpenId) =>
-      bridge.answerPrompt(prompt, optionId, actorOpenId),
+    onPromptAnswer: bridge.answerPrompt,
+    onStalePromptTap: (_, externalId, id) => openLarkAsyncQuestion(deps, externalId, id),
     onStopRequested: (appId, externalId, openMessageId, turnId) =>
       bridge.cancelConversation(appId, externalId, openMessageId, turnId),
     now: deps.now
   })
   const wsManager = new LarkWsManager({
     stateStore,
-    isEnabled: deps.isEnabled,
+    isEnabled: input.isEnabled,
     now: deps.now,
     failedRestartDelayMs: deps.failedRestartDelayMs,
     handlers: {

@@ -6,7 +6,11 @@ import { resetTranscriptConsumersForTests } from '../../ai-vault/transcripts/ses
 import { SessionSearchStore } from '../storage/session-search-store'
 import { openSessionSearchIndexFile } from '../storage/session-search-index-test-fixture'
 import { registerSessionSearchIndexConsumer } from './session-search-index-consumer'
-import { parseTranscript } from './session-search-transcript-fixtures'
+import { sessionCandidate } from './session-search-transcript-fixtures'
+import {
+  createSessionParseStats,
+  parseAgentSessionFileCached
+} from '../../ai-vault/parse-cache/session-scanner-parse-cache'
 
 it('refreshes an indexed Trae title after only its external title index changes', async () => {
   const index = await openSessionSearchIndexFile('ss-trae-title')
@@ -36,11 +40,19 @@ it('refreshes an indexed Trae title after only its external title index changes'
         `${JSON.stringify({ id: 'title-thread', thread_name: title })}\n`
       )
     await writeTitle('Rule page')
-    await parseTranscript(path, 'trae')
+    await parseAgentSessionFileCached(
+      await sessionCandidate('trae', path),
+      process.platform,
+      createSessionParseStats()
+    )
     expect(index.db.prepare('SELECT title FROM sessions').all()).toEqual([{ title: 'Rule page' }])
     await writeTitle('Updated rule page')
     resetSessionParseCacheForTests()
-    await parseTranscript(path, 'trae')
+    await parseAgentSessionFileCached(
+      await sessionCandidate('trae', path),
+      process.platform,
+      createSessionParseStats()
+    )
     expect(index.db.prepare('SELECT title FROM sessions').all()).toEqual([
       { title: 'Updated rule page' }
     ])

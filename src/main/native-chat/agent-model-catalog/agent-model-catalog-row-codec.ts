@@ -5,15 +5,15 @@ import type { AgentSessionOptionChoice } from '../../../shared/agent-session/age
 import type { AgentSessionModelOption } from '../../../shared/agent-session/options/model-catalog/agent-session-model-option'
 import {
   agentModelCatalogEntry,
-  serializedAgentModelCatalogListing,
   type AgentModelCatalogConfiguredDefault,
   type AgentModelCatalogEntry,
   type AgentModelCatalogListing
 } from './agent-model-catalog-entry'
+import { serializedAgentModelCatalogListing } from './agent-model-catalog-listing-key'
 import { configuredDeclarationModels } from './agent-model-catalog-models'
 import { AgentModelCatalogInternPool } from './agent-model-catalog-intern'
 import { isStructuredAgentId } from '../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle-encoding'
-import { isRecord } from '../../../shared/agent-status/child-work/agent-status-child-work-value-guards'
+import { asPlainRecord } from '../../../shared/validation/plain-record'
 
 const compressZstd = promisify(zstdCompress)
 const decompressZstd = promisify(zstdDecompress)
@@ -55,16 +55,12 @@ export async function decodeCatalogRowJson(raw: string): Promise<string> {
   return inflated.toString('utf8')
 }
 
-function asRecord(value: unknown): Record<string, unknown> | null {
-  return isRecord(value) ? value : null
-}
-
 function text(value: unknown): string | null {
   return typeof value === 'string' && value ? value : null
 }
 
 function parseChoice(value: unknown): AgentSessionOptionChoice | null {
-  const row = asRecord(value)
+  const row = asPlainRecord(value)
   const choice = text(row?.value)
   const label = text(row?.label)
   if (!choice || !label) {
@@ -75,7 +71,7 @@ function parseChoice(value: unknown): AgentSessionOptionChoice | null {
 }
 
 function parseModel(value: unknown): AgentSessionModelOption | null {
-  const row = asRecord(value)
+  const row = asPlainRecord(value)
   const id = text(row?.id)
   const label = text(row?.label)
   if (!row || !id || !label || !Array.isArray(row.efforts)) {
@@ -129,7 +125,7 @@ function parseListing(
   value: unknown,
   pool: AgentModelCatalogInternPool
 ): AgentModelCatalogListing | null {
-  const row = asRecord(value)
+  const row = asPlainRecord(value)
   if (
     !row ||
     (row.origin !== 'live-session' && row.origin !== 'probe') ||
@@ -143,7 +139,7 @@ function parseListing(
   if (models.some((model) => model === null)) {
     return null
   }
-  const support = asRecord(row.fastModeSupport)
+  const support = asPlainRecord(row.fastModeSupport)
   const supported = support?.supported
   const supportReason = text(support?.reason)
   return {
@@ -160,12 +156,14 @@ function parseListing(
       : {}),
     origin: row.origin,
     at: row.at,
+    ...(typeof row.listedAt === 'number' ? { listedAt: row.listedAt } : {}),
+    ...(row.listsEveryModel === true ? { listsEveryModel: true } : {}),
     ...(typeof row.complete === 'boolean' ? { complete: row.complete } : {})
   }
 }
 
 function parsePersistedConfigured(value: unknown): AgentModelCatalogConfiguredDefault | null {
-  const configured = asRecord(value)
+  const configured = asPlainRecord(value)
   const modelId = text(configured?.modelId)
   if (!configured || !modelId || typeof configured.at !== 'number') {
     return null
@@ -187,7 +185,7 @@ export function parseCatalogEntry(
   value: unknown,
   pool: AgentModelCatalogInternPool
 ): AgentModelCatalogEntry | null {
-  const row = asRecord(value)
+  const row = asPlainRecord(value)
   if (!row || !isStructuredAgentId(row.agent) || typeof row.fingerprint !== 'string') {
     return null
   }
@@ -216,6 +214,20 @@ export function parseCatalogEntry(
     unavailable,
     verifiedAt
   )
+  const fallback = asPlainRecord(row.startupFallback)
+  if (
+    entry?.agent === 'dsh' &&
+    fallback &&
+    inputStamp &&
+    verifiedAt === undefined &&
+    discovered &&
+    discovered.complete !== false
+  ) {
+    entry.startupFallback = {
+      ...(typeof fallback.retryAt === 'number' && { retryAt: fallback.retryAt }),
+      ...(fallback.restarted === true && { restarted: true })
+    }
+  }
   return entry ? { ...entry, models: pool.internModelList(entry.models) } : null
 }
 
@@ -229,6 +241,8 @@ function persistedEntry(entry: AgentModelCatalogEntry): unknown {
     ...(entry.configured ? { configured: entry.configured } : {}),
     ...(entry.inputStamp !== undefined ? { inputStamp: entry.inputStamp } : {}),
     ...(entry.verifiedAt !== undefined ? { verifiedAt: entry.verifiedAt } : {}),
+    ...(entry.startupFallback &&
+      entry.verifiedAt === undefined && { startupFallback: entry.startupFallback }),
     ...(entry.unavailable ? { unavailable: true } : {})
   }
 }
@@ -237,10 +251,6 @@ export function catalogRowKey(
   entry: Pick<AgentModelCatalogEntry, 'agent' | 'fingerprint'>
 ): string {
   return `${entry.agent}\u0000${entry.fingerprint}`
-}
-
-export function catalogRow(entry: AgentModelCatalogEntry): KeyedJsonRow {
-  return { key: catalogRowKey(entry), json: JSON.stringify(persistedEntry(entry)) }
 }
 
 export async function encodeCatalogRow(entry: AgentModelCatalogEntry): Promise<KeyedJsonRow> {
@@ -255,7 +265,7 @@ export function parseLegacyCatalogEntries(
   rawText: string,
   schemaVersion: number
 ): AgentModelCatalogEntry[] | null {
-  const root = asRecord(JSON.parse(rawText))
+  const root = asPlainRecord(JSON.parse(rawText))
   if (!root || root.version !== schemaVersion || !Array.isArray(root.entries)) {
     return null
   }

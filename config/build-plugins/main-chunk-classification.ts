@@ -23,13 +23,15 @@ export type MainChunkGraphSets = {
   agentSessionStartupRpcIds: Set<string>
   orchestrationDbIds: Set<string>
   workspaceCleanupRunnerIds: Set<string>
+  pluginHostStaticIds: Set<string>
   terminalEmulationIds: Set<string>
   workerCoreIds: Set<string>
   lightweightWorkerIds: Set<string>
+  pageMetadataParserIds: Set<string>
   watchdogWorkerIds: Set<string>
   sttWorkerIds: Set<string>
   sessionScannerIds: Set<string>
-  foreignSqliteStaticIds: Set<string>
+  sessionScannerStaticIds: Set<string>
   zodFreeWorkerIds: Set<string>
   zodLightWorkerIds: Set<string>
   zodIsolatedWorkerIds: Set<string>
@@ -100,6 +102,10 @@ export function classifyMainBuildModule(
   ) {
     return `${UNPACKED_CHUNK_PREFIX}worker-watchdog`
   }
+  // The journal reader also imports parse5. Keep it off unrelated workers' startup paths.
+  if (sets.pageMetadataParserIds.has(id)) {
+    return `${UNPACKED_CHUNK_PREFIX}worker-page-parser`
+  }
   if (
     sets.lightweightWorkerIds.has(id) &&
     (sets.daemonIds.has(id) ||
@@ -110,22 +116,32 @@ export function classifyMainBuildModule(
       sets.zodLightWorkerIds.has(id) ||
       sets.zodIsolatedWorkerIds.has(id))
   ) {
-    return `${UNPACKED_CHUNK_PREFIX}worker-shared`
+    // Keeps login-shell code out of the journal workers, which load worker-shared near their size limit.
+    return normalizedId.includes('/src/main/shell-environment/')
+      ? `${UNPACKED_CHUNK_PREFIX}worker-login-shell`
+      : `${UNPACKED_CHUNK_PREFIX}worker-shared`
   }
   if (sets.sessionScannerIds.has(id) && sets.daemonIds.has(id)) {
     return `${UNPACKED_CHUNK_PREFIX}daemon-scanner-shared`
   }
-  if (
-    sets.sessionScannerIds.has(id) &&
-    (sets.zodFreeWorkerIds.has(id) || sets.foreignSqliteStaticIds.has(id))
-  ) {
+  if (sets.sessionScannerIds.has(id) && sets.zodFreeWorkerIds.has(id)) {
     return `${UNPACKED_CHUNK_PREFIX}scanner-zodfree-shared`
   }
   if (sets.sessionScannerIds.has(id)) {
-    if (isMainStatic || sets.zodIsolatedStaticIds.has(id)) {
+    if (
+      isMainStatic ||
+      sets.zodIsolatedStaticIds.has(id) ||
+      // Browser cookie readers need these helpers without the scanner's desktop parser bundle.
+      normalizedId.endsWith('/src/shared/agent-launch/environment/xdg-app-config-directory.ts') ||
+      normalizedId.endsWith('/src/main/worker-threads/worker-thread-request-queue.ts')
+    ) {
       return `${UNPACKED_CHUNK_PREFIX}scanner-startup`
     }
-    return isDesktopStatic
+    // Loading a parser or the index must not make it part of every scan's startup.
+    if (!sets.sessionScannerStaticIds.has(id) && !isDesktopStatic) {
+      return `${UNPACKED_CHUNK_PREFIX}session-scanner-deferred`
+    }
+    return isDesktopStatic || sets.zodLightWorkerIds.has(id)
       ? `${UNPACKED_CHUNK_PREFIX}session-scanner-desktop`
       : `${UNPACKED_CHUNK_PREFIX}session-scanner`
   }
@@ -164,7 +180,10 @@ export function classifyMainBuildModule(
   ) {
     return TERMINAL_EMULATION_CHUNK
   }
-  if (sets.daemonIds.has(id) && sets.zodIsolatedWorkerIds.has(id)) {
+  if (
+    (sets.daemonIds.has(id) || sets.pluginHostStaticIds.has(id)) &&
+    sets.zodIsolatedWorkerIds.has(id)
+  ) {
     return `${UNPACKED_CHUNK_PREFIX}daemon-zod-isolated`
   }
   if (sets.daemonIds.has(id)) {
@@ -175,6 +194,11 @@ export function classifyMainBuildModule(
     return sets.nonDaemonIds.has(id)
       ? `${UNPACKED_CHUNK_PREFIX}daemon-desktop`
       : `${UNPACKED_CHUNK_PREFIX}daemon`
+  }
+  if (sets.pluginHostStaticIds.has(id)) {
+    return isMainStatic
+      ? `${UNPACKED_CHUNK_PREFIX}plugin-host-startup`
+      : `${UNPACKED_CHUNK_PREFIX}plugin-host`
   }
   if (sets.cliIds.has(id) && sets.zodIsolatedWorkerIds.has(id)) {
     return `${UNPACKED_CHUNK_PREFIX}cli-zod-shared`

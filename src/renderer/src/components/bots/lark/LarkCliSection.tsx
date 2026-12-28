@@ -3,9 +3,9 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { botLarkCalls } from '@/lib/bot-lark-calls'
-import type { Bot, BotLarkApp } from '../../../../../shared/bot-types'
-import { BotConnectorSection } from '../bot-connector-people'
-import { botErrorMessage } from '../bot-presentation'
+import type { Bot, BotLarkApp } from '#shared/bot-types'
+import { BotConnectorSection } from '../connectors/bot-connector-people'
+import { botErrorMessage } from '../core/bot-presentation'
 
 export function LarkCliSection({ bot, app }: { bot: Bot; app: BotLarkApp }): React.JSX.Element {
   const t = useTranslate()

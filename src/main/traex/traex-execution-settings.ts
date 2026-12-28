@@ -1,7 +1,7 @@
 import { AgentSessionOptionRejectedError } from '../native-chat/agent-session-wire/options/structured-agent-session-option-error'
 import type { TraexSession } from './traex-session'
 import { traexRecord } from './traex-protocol'
-import { effectiveAgentContextMode } from '../../shared/agent-session/options/model-catalog/agent-session-context-mode'
+import { effectiveAgentContextMode } from '#shared/agent-session/options/model-catalog/agent-session-context-mode'
 
 export function traexContextMode(
   session: TraexSession,

@@ -1,12 +1,12 @@
-import type { AgentJournalStatusItem } from '../../shared/agent-session/journal/agent-session-journal-types'
+import type { AgentJournalStatusItem } from '#shared/agent-session/journal/agent-session-journal-types'
 import {
   agentSessionFailureFact,
   providerDiagnostic,
   type AgentSessionFailureKind
-} from '../../shared/agent-session/failures/agent-session-failure'
-import { agentSessionFailureWords } from '../../shared/agent-session/failures/agent-session-failure-words'
+} from '#shared/agent-session/failures/agent-session-failure'
+import { agentSessionFailureWords } from '#shared/agent-session/failures/agent-session-failure-words'
 import { unhandledProviderFrameJournalItem } from '../native-chat/agent-session-wire/providers/unhandled-provider-frame'
-import { hookOutcomeRowBody } from '../../shared/agent-session/journal/agent-session-hook-outcome'
+import { hookOutcomeRowBody } from '#shared/agent-session/journal/agent-session-hook-outcome'
 import { traexRecord, traexText } from './traex-protocol'
 
 export function traexFailureNotice(value: unknown): AgentJournalStatusItem {

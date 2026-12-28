@@ -15,6 +15,8 @@ export type WorkerIdentity = Readonly<{
   agent: AgentType | null
   /** The paired server's name; null for a worker on this Orca. */
   hostLabel: string | null
+  /** The Run a paired-server Dispatch reports under, for routing its report to the originating chat. */
+  remoteRunId?: string
 }>
 
 /** The Task's title, else its display name. */
@@ -39,21 +41,22 @@ export function workerIdentity(db: OrchestrationDb, dispatchId: string): WorkerI
     return {
       dispatchId,
       taskId: remote.task_id,
-      title: workerTaskTitle(db.getTask(remote.task_id)),
+      title: workerTaskTitle(db.tasks.getTask(remote.task_id)),
       agent: remote.agent,
-      hostLabel: getRemoteRunLink(db, remote.conversation_id)?.server_name ?? null
+      hostLabel: getRemoteRunLink(db, remote.conversation_id)?.server_name ?? null,
+      remoteRunId: remote.run_id
     }
   }
-  const dispatch = db.getDispatchContextById(dispatchId)
+  const dispatch = db.dispatches.getDispatchContextById(dispatchId)
   if (!dispatch) {
     return null
   }
   return {
     dispatchId,
     taskId: dispatch.task_id,
-    title: workerTaskTitle(db.getTask(dispatch.task_id)),
+    title: workerTaskTitle(db.tasks.getTask(dispatch.task_id)),
     agent: senderDispatchLaunch(db)(dispatch),
-    hostLabel: db.getFederatedDispatch(dispatchId)?.environment_name ?? null
+    hostLabel: db.federatedDispatches.getFederatedDispatch(dispatchId)?.environment_name ?? null
   }
 }
 

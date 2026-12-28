@@ -4,7 +4,7 @@ import type { OrcaRuntimeService } from '../../../../orca-runtime'
 // run, read off the runtime's thread, then projected with the runtime's liveness evidence.
 import type { OrchestrationSessionWorker } from '../../../../../../shared/orchestration-session-workers'
 import { prefetchedSessionParties } from '../../../../orchestration/addressing/session-party-reader'
-import type { ConnectorWorkerCandidate } from '../../../../orchestration/db/connector-workers/connector-worker-candidates'
+import type { ConnectorWorkerCandidate } from '../../../../orchestration/db/connector-workers/connector-worker-candidate-types'
 import {
   ORCHESTRATION_FLEET_PAGE_MAX,
   type FleetDurableWorker

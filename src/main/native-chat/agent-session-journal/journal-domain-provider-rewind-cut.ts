@@ -1,5 +1,5 @@
-import type { JournalSqlScope } from './journal-sql-scope'
-import type { JournalRewindCut, JournalRewindSelection } from './journal-domain-rewind-cut'
+import type { JournalSqlScope } from './chat-reads/journal-sql-scope'
+import type { JournalRewindCut, JournalRewindSelection } from './rewind/journal-domain-rewind-cut'
 import {
   JOURNAL_REWIND_CONTEXT,
   JOURNAL_REWIND_JOINS,
@@ -9,7 +9,7 @@ import {
   rewindRetainedTurns,
   rewindKept,
   type JournalRewindMembership
-} from './journal-domain-rewind-membership'
+} from './rewind/journal-domain-rewind-membership'
 import {
   isProviderTimelineTurnInNamespace,
   providerTimelineKeyPart,

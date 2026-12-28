@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
-import { botErrorMessage } from '@/components/bots/bot-presentation'
-import { newBotHomeChat } from '@/components/bots/bot-session-open'
-import { useBotForWorkspace } from '@/components/bots/bot-workspace'
+import { botErrorMessage } from '@/components/bots/core/bot-presentation'
+import { newBotHomeChat } from '@/components/bots/chats/bot-session-open'
+import { useBotForWorkspace } from '@/lib/bots/workspaces/bot-workspace'
 import type { NativeChatStructuredComposerTransport } from './native-chat-structured-composer-transport'
 
 export function useNativeChatNewHomeChat(

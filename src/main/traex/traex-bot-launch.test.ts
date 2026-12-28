@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest'
-import { BOT_TOOLS_TOKEN_ENV } from '../../shared/agent-session/lifecycle/launch/agent-session-caller-env'
+import { BOT_TOOLS_TOKEN_ENV } from '#shared/agent-session/lifecycle/launch/agent-session-caller-env'
 import { SessionMcpTools } from '../mcp-servers/session-mcp-tools'
 import { traexLaunchPart } from './traex-launch-resolution'
 

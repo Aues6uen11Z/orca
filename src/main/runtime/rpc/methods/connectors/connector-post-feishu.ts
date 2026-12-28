@@ -1,13 +1,10 @@
-import type {
-  ConnectorActErrorCode,
-  ConnectorActionArgs
-} from '../../../../../shared/connector-action-contract'
+import type { ConnectorActErrorCode, ConnectorActionArgs } from '#shared/connector-action-contract'
 import type { OrcaRuntimeService } from '../../../../runtime/orca-runtime'
 import type { RpcContext } from '../../core'
-import { LARK_POST_REF } from '../../../../../shared/bots/lark-post'
+import { LARK_POST_REF } from '#shared/bots/lark-post'
 import { LarkPostFailed, LarkPostRefused } from '../../../../lark/lark-post'
 import { LarkApiError } from '../../../../lark/lark-rest-client'
-import { ConnectorActError } from '../connector-act-error'
+import { ConnectorActError } from './connector-act-error'
 
 const REFUSALS: Record<LarkPostRefused['reason'], [ConnectorActErrorCode, string]> = {
   invalid_request: [

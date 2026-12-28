@@ -1,26 +1,33 @@
 // Direct 1:1 appId -> botId router, card callbacks, and manual owner pairing over shared admission.
-import type { Bot } from '../../shared/bot-types'
-import { canActOnLocalConversation, LocalConnectorAdmission } from '../local-connectors/admission'
+import { botLarkApps, type Bot } from '#shared/bot-types'
+import { LocalConnectorAdmission } from '../local-connectors/admission'
+import {
+  canActOnLocalConversation,
+  localSenderRole,
+  refusedText
+} from '../local-connectors/sender-role'
 import { UNSUPPORTED_ATTACHMENT_NOTICE } from '../external-conversations/connector-inbound-attachments'
 import { listLarkMessageAttachments } from './lark-attachments'
 import { ConnectorPromptCards } from '../external-conversations/connector-prompt-cards'
-import { buildResolvedPromptCard } from './lark-cards'
+import { larkToast as toast, openLarkQuestionCard, staleLarkCard } from './lark-card-tap-responses'
 import type { LarkAppCredential } from './lark-credential-store'
 import { asLarkNumber, asLarkString } from './lark-http-transport'
 import {
   extractLarkMessageText,
+  findLarkGroupThread,
   isLarkAddressedToOther,
   larkConversationExternalId,
   larkGroupContainerId,
   parseLarkConversationExternalId,
   parseLarkGroupContainerId
 } from './lark-message-text'
+import { findLarkPersonName } from './lark-identity-lookup'
 import { LarkPairingCodeBook } from './lark-pairing-codes'
-import { DEFAULT_LARK_APP_SETTINGS } from './lark-app-settings'
+import { DEFAULT_LARK_APP_SETTINGS, type LarkAppSettings } from './lark-app-settings'
 import { readLarkCommand } from './lark-command-help'
-import { readThreadMute } from '../external-conversations/external-conversation-link-writes'
-import { threadMuteSaves } from '../connector-cloud/connector-thread-mute-saves'
-import type { LarkPendingPrompt, LarkRouterDeps } from './lark-router-types'
+import { larkConnectionNow, larkRoleNow } from './lark-role-now'
+import type { LarkPendingPrompt, LarkRoutedMessage, LarkRouterDeps } from './lark-router-types'
+import type { LarkThreadRecord } from './lark-state-store'
 import { runSerializedByKey } from './lark-topic-turn'
 import type {
   LarkCardActionEvent,
@@ -28,33 +35,60 @@ import type {
   LarkInboundMessageEvent
 } from './lark-ws-events'
 
-export type {
-  LarkBufferedLine,
-  LarkPendingPrompt,
-  LarkRoutedMessage,
-  LarkRouterDeps
-} from './lark-router-types'
-export { larkConversationExternalId, parseLarkConversationExternalId } from './lark-message-text'
-export {
-  DEFAULT_PAIRING_CODE_TTL_MS,
-  MAX_PAIRING_ATTEMPTS_PER_CODE,
-  MAX_PAIRING_ATTEMPTS_PER_SENDER
-} from './lark-pairing-codes'
+export type { LarkPendingPrompt, LarkRoutedMessage, LarkRouterDeps } from './lark-router-types'
+export { larkConversationExternalId } from './lark-message-text'
+export { DEFAULT_PAIRING_CODE_TTL_MS } from './lark-pairing-codes'
 
-const toast = (type: 'info' | 'success' | 'warning', content: string): LarkCardActionResponse => ({
-  toast: { type, content }
-})
+const mentionsApp = (app: LarkAppCredential, event: LarkInboundMessageEvent): boolean =>
+  Boolean(app.botOpenId && event.mentions.some((m) => m.openId === app.botOpenId))
 
-const staleCardResponse = (title: string, content: string): LarkCardActionResponse => ({
-  toast: { type: 'info', content },
-  card: { type: 'raw', data: buildResolvedPromptCard({ title, resolutionText: content }) }
-})
+const mentionedApp = (
+  app: LarkAppCredential,
+  event: LarkInboundMessageEvent,
+  thread: LarkThreadRecord | null
+): boolean =>
+  mentionsApp(app, event) || Boolean(!app.botOpenId && thread && event.mentions.length > 0)
+
+const larkMuteThreadId = (
+  event: LarkInboundMessageEvent,
+  thread: LarkThreadRecord | null,
+  isGroup: boolean,
+  settings: LarkAppSettings
+): string | undefined => {
+  if (!isGroup) {
+    return undefined
+  }
+  return (
+    thread?.threadId ??
+    event.threadId ??
+    event.rootId ??
+    (settings.groupConversationMode === 'shared' ? larkGroupContainerId(event.chatId) : undefined)
+  )
+}
+
+const larkContainerId = (
+  event: LarkInboundMessageEvent,
+  thread: LarkThreadRecord | null,
+  isGroup: boolean,
+  settings: LarkAppSettings
+): string | null => {
+  if (!isGroup) {
+    return event.chatId
+  }
+  return (
+    thread?.threadId ??
+    event.threadId ??
+    (settings.groupConversationMode === 'shared' ? larkGroupContainerId(event.chatId) : null)
+  )
+}
 
 export class LarkRouter {
   private readonly deps: LarkRouterDeps
   private readonly now: () => number
   private readonly admission: LocalConnectorAdmission
   private readonly topicQueues = new Map<string, Promise<void>>()
+  /** Group messages that mention no one of ours, while they are handled: one may start a run. */
+  private readonly starting = new Map<string, Promise<void>>()
   private readonly pairingCodes: LarkPairingCodeBook
   readonly promptCards = new ConnectorPromptCards<LarkPendingPrompt>(
     (card) => `${card.appId}:${card.openMessageId}`
@@ -91,63 +125,119 @@ export class LarkRouter {
     const app = this.deps.getApp(event.appId)
     const bot = app ? this.deps.getBot(app.botId) : null
     const author = { id: event.senderOpenId, fromBot: event.senderType !== 'user' }
-    if (!app || !bot || this.admission.isIgnoredSender(author, app.botOpenId)) {
+    if (!app || !bot) {
       return
     }
-    this.deps.stateStore.recordSeenPerson(
-      app.appId,
-      event.senderOpenId,
-      event.senderName ?? '',
-      this.now()
-    )
+    const namedInGroup = event.chatType === 'group' && mentionsApp(app, event)
+    if (this.admission.isIgnoredSender(author, { botSenderId: app.botOpenId, namedInGroup })) {
+      return
+    }
+    if (!author.fromBot) {
+      this.deps.stateStore.recordSeenPerson(
+        app.appId,
+        event.senderOpenId,
+        event.senderName ?? '',
+        this.now(),
+        event.chatType === 'p2p' ? event.chatId : undefined
+      )
+    }
     const text = extractLarkMessageText(event.msgType, event.content, event.mentions, app.botOpenId)
     if (event.chatType === 'p2p') {
-      if (text !== null && !bot.paused && (await this.tryManualOwnerPairing(app, event, text))) {
+      if (!bot.paused && (await this.tryManualOwnerPairing(app, event, text))) {
         return
       }
-      await this.routeAdmitted(app, bot, event, author, text, false)
+      await this.inTopicOrder(event, (onQueued) =>
+        this.routeAdmitted(app, event, author, text, false, onQueued)
+      )
       return
     }
     if (event.chatType !== 'group') {
       return
     }
-    const run = () => this.routeAdmitted(app, bot, event, author, text, true)
-    await (event.threadId
-      ? runSerializedByKey(this.topicQueues, `${app.appId}:${event.threadId}`, run)
-      : run())
+    // Started on arrival, so the lookups of one topic overlap; awaited in its queue to keep the order.
+    const asking = this.deps.asAsker?.(event)
+    const run = async (onQueued?: () => void): Promise<void> => {
+      const asked = (await asking) ?? event
+      const from = asked.writtenFor && this.deps.getApp(asked.writtenFor.appId)
+      // An assistant never asks itself through another app of its own.
+      if (from?.botId !== app.botId) {
+        await this.routeAdmitted(app, asked, author, text, true, onQueued)
+      }
+    }
+    if (event.rootId || event.threadId || mentionsApp(app, event)) {
+      // A reply waits for the run its message may be starting; in a topic, its queue does that.
+      await this.inTopicOrder(event, async (onQueued) => {
+        await this.starting.get(`${app.appId}:${event.rootId}`)
+        await run(onQueued)
+      })
+      return
+    }
+    await runSerializedByKey(this.starting, `${app.appId}:${event.messageId}`, () => run())
   }
 
-  private async routeAdmitted(
+  private inTopicOrder(
+    event: LarkInboundMessageEvent,
+    run: (onQueued?: () => void) => Promise<void>
+  ): Promise<void> {
+    const { appId, chatId, chatType, threadId } = event
+    const key =
+      threadId ||
+      (chatType === 'p2p' ? chatId : findLarkGroupThread(this.deps.stateStore, event)?.threadId)
+    // A topic never releases early: its next message looks for the chat this one opens.
+    return key
+      ? runSerializedByKey(this.topicQueues, `${appId}:${key}`, (release) =>
+          run(threadId ? undefined : release)
+        )
+      : run()
+  }
+
+  /** The thread a group message continues; a run that failed to start leaves its thread to people. */
+  private openThreadOf(event: LarkInboundMessageEvent): LarkThreadRecord | null {
+    const thread = findLarkGroupThread(this.deps.stateStore, event)
+    return thread?.openedByRun &&
+      !this.deps.hasChat?.(larkConversationExternalId(thread.appId, thread.threadId))
+      ? null
+      : thread
+  }
+
+  roleNow = (routed: LarkRoutedMessage) => larkRoleNow(this.deps, routed)
+
+  /** A person's new message, unless it's a reply or asks the bot through another of its apps. */
+  private async passOnUnasked(
     app: LarkAppCredential,
     bot: Bot,
     event: LarkInboundMessageEvent,
-    author: { id: string; fromBot: boolean },
     text: string | null,
-    isGroup: boolean
+    hasAttachments: boolean
   ): Promise<void> {
-    const mentionedBot = Boolean(
-      app.botOpenId && event.mentions.some((m) => m.openId === app.botOpenId)
-    )
-    const thread = isGroup
-      ? this.deps.stateStore.findThread(app.appId, {
-          threadId: event.threadId,
-          rootMessageId: event.rootId
-        })
-      : null
-    const attachments =
-      text === null ? listLarkMessageAttachments(event.msgType, event.content) : []
-    const mentioned = mentionedBot || Boolean(!app.botOpenId && thread && event.mentions.length > 0)
-    const decision = this.admission.evaluate(bot, app.ownerOpenId, {
-      accountId: app.appId,
-      botSenderId: app.botOpenId,
-      place: { kind: isGroup ? 'group' : 'dm', chatId: event.chatId, threadId: thread?.threadId },
-      author,
-      text,
-      hasContent: text !== null || attachments.some((a) => a.kind !== 'unsupported'),
-      mentioned,
-      addressedToOther: isGroup && isLarkAddressedToOther(event.mentions, app.botOpenId),
-      bufferTeammate: Boolean(thread)
-    })
+    const { onUnaskedMessage } = this.deps
+    // Each app sees other open_ids, so only a mention of the bot's other app is told by its name.
+    const names = botLarkApps(bot)
+      .filter((each) => each.appId !== app.appId || !app.botOpenId)
+      .map((each) => each.botName)
+    if (
+      !onUnaskedMessage ||
+      (!text && !hasAttachments) ||
+      event.rootId ||
+      event.parentId ||
+      event.mentions.some(({ name }) => name && names.includes(name))
+    ) {
+      return
+    }
+    await onUnaskedMessage({ app, bot, event, text: text ?? '' })
+  }
+
+  private async handleRefusedDecision(input: {
+    decision: Awaited<ReturnType<LocalConnectorAdmission['evaluateThread']>>
+    app: LarkAppCredential
+    bot: Bot
+    event: LarkInboundMessageEvent
+    text: string | null
+    isGroup: boolean
+    mentionedBot: boolean
+    hasAttachments: boolean
+  }): Promise<void> {
+    const { decision, app, bot, event, text, isGroup, mentionedBot, hasAttachments } = input
     if (decision.kind === 'notice') {
       if ((await this.deps.sendNotice(app, event, decision.text)) === false) {
         decision.releaseNotice()
@@ -155,51 +245,95 @@ export class LarkRouter {
       return
     }
     if (decision.kind === 'no_content') {
-      if (attachments.length > 0) {
+      if (hasAttachments) {
         await this.deps.sendNote?.(app, event, UNSUPPORTED_ATTACHMENT_NOTICE)
       }
       return
     }
-    if (decision.kind !== 'admit') {
+    if (decision.kind === 'ignore' && !decision.muted && isGroup && !mentionedBot) {
+      await this.passOnUnasked(app, bot, event, text, hasAttachments)
+    }
+  }
+
+  private async routeAdmitted(
+    receivedBy: LarkAppCredential,
+    event: LarkInboundMessageEvent,
+    author: { id: string; fromBot: boolean },
+    text: string | null,
+    isGroup: boolean,
+    onQueued?: () => void
+  ): Promise<void> {
+    // Read once its turn comes: people, a pause or the connection may have changed while it waited.
+    const now = larkConnectionNow(this.deps, receivedBy)
+    if (!now) {
       return
     }
+    const { app, bot } = now
+    const thread = isGroup ? this.openThreadOf(event) : null
+    const mentionedBot = mentionedApp(app, event, thread)
     const settings = this.deps.settingsOfApp?.(app.appId) ?? DEFAULT_LARK_APP_SETTINGS
-    const containerId = !isGroup
-      ? event.chatId
-      : (thread?.threadId ??
-        event.threadId ??
-        (settings.groupConversationMode === 'shared' ? larkGroupContainerId(event.chatId) : null))
-    const externalId = containerId ? larkConversationExternalId(app.appId, containerId) : null
-    if (isGroup && externalId && this.deps.runtime) {
-      const store = this.deps.runtime.requireStore()
-      const key = { source: 'lark' as const, externalId }
-      const muted = readThreadMute(store, key)
-      if (typeof muted === 'object' && muted?.muted) {
-        if (!mentionedBot) {
-          return
-        }
-        await threadMuteSaves(store)(key, false).catch(() => undefined)
-      }
-    }
-    if (text !== null && readLarkCommand(text) && this.deps.handleCommand) {
-      if (
-        await this.deps.handleCommand({
-          app,
-          bot,
-          event,
-          text,
-          isGroup,
-          externalId
-        })
-      ) {
-        return
-      }
-    }
-    try {
-      await this.deps.onAuthorizedMessage({
+    const attachments =
+      text === null ? listLarkMessageAttachments(event.msgType, event.content) : []
+    const muteThreadId = larkMuteThreadId(event, thread, isGroup, settings)
+    const decision = await this.admission.evaluateThread(bot, app.ownerOpenId, {
+      accountId: app.appId,
+      botSenderId: app.botOpenId,
+      place: {
+        kind: isGroup ? 'group' : 'dm',
+        chatId: event.chatId,
+        threadId: thread?.threadId,
+        externalId: muteThreadId ? larkConversationExternalId(app.appId, muteThreadId) : undefined
+      },
+      author,
+      text,
+      hasContent: text !== null || attachments.some((a) => a.kind !== 'unsupported'),
+      mentioned: mentionedBot,
+      addressedToOther: isGroup && isLarkAddressedToOther(event.mentions, app.botOpenId),
+      bufferTeammate: Boolean(thread),
+      conversationId: thread?.rootMessageId ?? event.rootId ?? event.messageId,
+      writtenFor: event.writtenFor?.openId
+    })
+    if (decision.kind !== 'admit') {
+      await this.handleRefusedDecision({
+        decision,
         app,
         bot,
         event,
+        text,
+        isGroup,
+        mentionedBot,
+        hasAttachments: attachments.length > 0
+      })
+      return
+    }
+    if (await this.deps.isMessageGone?.(event)) {
+      return
+    }
+    const containerId = larkContainerId(event, thread, isGroup, settings)
+    const externalId = containerId ? larkConversationExternalId(app.appId, containerId) : null
+    if (
+      text !== null &&
+      readLarkCommand(text) &&
+      (await this.deps.handleCommand?.({ app, bot, event, text, isGroup, externalId }))
+    ) {
+      return
+    }
+    try {
+      const routed: LarkRoutedMessage = {
+        app,
+        bot,
+        ...(event.writtenFor
+          ? {
+              event: { ...event, senderOpenId: event.writtenFor.openId, senderType: 'user' },
+              via: { userId: author.id, name: event.writtenFor.botName }
+            }
+          : { event }),
+        senderName:
+          findLarkPersonName(app.appId, event.writtenFor?.openId ?? author.id, {
+            app,
+            bots: [bot],
+            stateStore: this.deps.stateStore
+          }) ?? undefined,
         text: text ?? '',
         role: decision.role,
         isGroup,
@@ -207,8 +341,13 @@ export class LarkRouter {
         ...(thread
           ? { existingThreadId: thread.threadId, existingRootMessageId: thread.rootMessageId }
           : {}),
-        teammateContext: decision.teammateContext
-      })
+        teammateContext: [],
+        ...(onQueued ? { onQueued } : {})
+      }
+      if (!(await this.deps.answeredByTyping?.(routed))) {
+        routed.teammateContext = decision.takeTeammateContext()
+        await this.deps.onAuthorizedMessage(routed)
+      }
     } catch (error) {
       decision.restoreTeammateContext()
       throw error
@@ -234,7 +373,7 @@ export class LarkRouter {
           group: this.isGroupExternal(externalId)
         })
       ) {
-        return toast('warning', `Only authorized members can stop ${bot.name}.`)
+        return toast('warning', refusedText('stop this'))
       }
       const rawTurnId = asLarkString(event.actionValue.turnId)
       const turnId =
@@ -255,25 +394,43 @@ export class LarkRouter {
     const mapKey = `${event.appId}:${event.openMessageId}`
     const prompt = this.promptCards.find(mapKey)
     const optionId = asLarkString(event.actionValue.optionId)
-    if (
-      !canActOnLocalConversation(bot, 'lark', app.appId, app.ownerOpenId, event.operatorOpenId, {
-        chatId: event.openChatId,
-        group: this.isGroupExternal(prompt?.externalId)
-      })
-    ) {
-      return toast('warning', `Only authorized members can answer ${bot.name}.`)
+    const actionExternalId = prompt?.externalId ?? asLarkString(event.actionValue.externalId)
+    const role = localSenderRole(bot, 'lark', app.appId, app.ownerOpenId, event.operatorOpenId, {
+      chatId: event.openChatId,
+      group: this.isGroupExternal(actionExternalId)
+    })
+    if (!role) {
+      return toast('warning', refusedText('answer'))
     }
     if (!prompt || !optionId) {
-      return staleCardResponse(prompt?.title ?? bot.name, 'This prompt has already been resolved.')
+      if (this.promptCards.isSettled(mapKey)) {
+        return toast('info', 'This prompt is no longer pending.')
+      }
+      const promptId = asLarkString(event.actionValue.promptId)
+      const externalId =
+        asLarkString(event.actionValue.externalId) ??
+        larkConversationExternalId(event.appId, event.openChatId)
+      const open = promptId
+        ? await this.deps.onStalePromptTap?.(event.appId, externalId, promptId).catch(() => null)
+        : null
+      this.promptCards.markSettled(mapKey)
+      return open
+        ? openLarkQuestionCard(externalId, open)
+        : staleLarkCard(prompt?.title ?? bot.name)
     }
-    const settled = await this.deps.onPromptAnswer?.(prompt, optionId, event.operatorOpenId)
+    const settled = await this.deps.onPromptAnswer?.(prompt, optionId, event.operatorOpenId, {
+      role,
+      bindingId: app.installationId
+    })
     if (settled) {
       this.promptCards.drop(prompt)
       return toast('success', 'Response sent.')
     }
-    return this.promptCards.find(mapKey)
-      ? toast('info', 'This prompt is no longer pending.')
-      : staleCardResponse(prompt.title, 'This prompt is no longer pending.')
+    if (this.promptCards.find(mapKey) || this.promptCards.isSettled(mapKey)) {
+      return toast('info', 'This prompt is no longer pending.')
+    }
+    this.promptCards.markSettled(mapKey)
+    return staleLarkCard(prompt.title)
   }
 
   private isGroupExternal(externalId: string | undefined): boolean {
@@ -290,9 +447,10 @@ export class LarkRouter {
   private async tryManualOwnerPairing(
     app: LarkAppCredential,
     event: LarkInboundMessageEvent,
-    text: string
+    text: string | null
   ): Promise<boolean> {
     if (
+      text === null ||
       !this.pairingCodes.consumeMatch(app.appId, event.senderOpenId, text, Boolean(app.ownerOpenId))
     ) {
       return false

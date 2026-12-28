@@ -1,5 +1,6 @@
+import { errorMessage } from '#shared/errors/error-message'
 import { traexRecord, traexText } from './traex-protocol'
-import type { AgentSessionBtwResult } from '../../shared/agent-session/conversation-context/agent-session-btw'
+import type { AgentSessionBtwResult } from '#shared/agent-session/conversation-context/agent-session-btw'
 import type { TraexSession } from './traex-session'
 
 type Flight = {
@@ -68,7 +69,7 @@ export class TraexBtw {
         }
       )
     } catch (error) {
-      return { refused: error instanceof Error ? error.message : String(error) }
+      return { refused: errorMessage(error) }
     } finally {
       this.starting = false
     }

@@ -1,4 +1,4 @@
-import { BOT_ORCA_CLI } from '../bots/bot-preamble'
+import { BOT_ORCA_CLI } from '../bots/turns/bot-orca-cli-command'
 
 export const LARK_MESSAGE_INSTRUCTIONS = [
   'This conversation is in Feishu/Lark. Orca posts progress and your final answer automatically; ordinary progress does not need a separate send command.',

@@ -1,9 +1,11 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../../../../shared/schema/lazy-zod-schema'
+import { lazyZodSchema } from '#shared/schema/lazy-zod-schema'
 import type { OrchestrationDb } from '../orchestration-db'
 import { workerIdentity, type WorkerIdentity } from '../../workers/identity/worker-identity'
 
-type SenderSnapshot = Pick<WorkerIdentity, 'title' | 'agent' | 'hostLabel'>
+type SenderSnapshot = Pick<WorkerIdentity, 'title' | 'agent' | 'hostLabel'> & {
+  remoteRunId?: string
+}
 
 /** Records which Dispatch's worker sent a message, with who it was then, so its card can name it after
  *  its chat or terminal is gone. Immutable once written. */
@@ -19,7 +21,8 @@ export function recordMessageSenderDispatch(
   const snapshot: SenderSnapshot = {
     title: identity.title,
     agent: identity.agent,
-    hostLabel: identity.hostLabel
+    hostLabel: identity.hostLabel,
+    ...(identity.remoteRunId ? { remoteRunId: identity.remoteRunId } : {})
   }
   db.db
     .prepare(
@@ -53,11 +56,13 @@ export function readMessageSenderDispatch(
 }
 
 const OptionalText = lazyZodSchema(() => z.string().nullable().catch(null))
+const OptionalString = lazyZodSchema(() => z.string().optional().catch(undefined))
 const StoredSenderSnapshot = lazyZodSchema(() =>
   z.object({
     title: OptionalText,
     agent: OptionalText,
-    hostLabel: OptionalText
+    hostLabel: OptionalText,
+    remoteRunId: OptionalString
   })
 )
 

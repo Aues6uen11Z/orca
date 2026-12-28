@@ -4,11 +4,12 @@ import type { LarkWsFailureReason } from '../../shared/connector-bot-lark-contra
 import type { ConnectorReplyJournal } from '../connector-cloud/connector-reply-outbox'
 import type { ExternalConversationHost } from '../external-conversations/external-conversation-host'
 import type { ExternalConversationSeam } from '../external-conversations/external-conversation-seam'
+import type { LocalMessageTriggers } from '../local-connectors/message-triggers'
 import type { LarkAppCredential, LarkCredentialStore } from './lark-credential-store'
 import type { LarkApiErrorRecord } from './lark-rest-client'
 import type { LarkStateStore } from './lark-state-store'
 import type { LarkWsConnectionState, LarkWsHistoryEntry } from './lark-ws-manager'
-import type { OrcaRuntimeService } from '../runtime/orca-runtime'
+import type { LarkCommandBridge } from './lark-command-types'
 
 export type LarkAppRuntimeState = Omit<
   LarkAppCredential,
@@ -19,6 +20,7 @@ export type LarkAppRuntimeState = Omit<
   wsFailureDetail?: string
   wsHistory: LarkWsHistoryEntry[]
   apiErrors: LarkApiErrorRecord[]
+  overQuota?: boolean
   pairingCode?: string
   lastInboundMessageAt?: number
 }
@@ -29,11 +31,12 @@ export type LarkOwnerPairedMetadata = {
 
 export type LarkHostServiceDeps = {
   userDataPath: string
-  runtime?: OrcaRuntimeService
+  commands?: LarkCommandBridge
   getBots: () => readonly Bot[]
   seam: () => ExternalConversationSeam | null
   host: () => ExternalConversationHost
   replyJournal?: () => ConnectorReplyJournal | null
+  messageTriggers?: LocalMessageTriggers
   credentialStore?: LarkCredentialStore
   stateStore?: LarkStateStore
   isEnabled?: () => boolean

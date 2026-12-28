@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
-import { createOrcaSessionId } from '../../../../../shared/agent-session/identity/orca-session-address'
+import { createOrcaSessionId } from '#shared/agent-session/identity/orca-session-address'
 import { OrchestrationDb } from '../orchestration-db'
 import { openRemoteRunLink } from '../remote-owned/remote-run-links'
 import {
@@ -20,7 +20,7 @@ it('keeps only the recorded connector creator waiting through remote start, rest
   try {
     const session = createOrcaSessionId(() => '11111111-1111-4111-8111-111111111111')
     const other = createOrcaSessionId(() => '22222222-2222-4222-8222-222222222222')
-    const run = db.createRun({
+    const run = db.runs.createRun({
       objective: 'remote wait',
       coordinatorHandle: 'term_coord',
       coordinatorPaneKey: null

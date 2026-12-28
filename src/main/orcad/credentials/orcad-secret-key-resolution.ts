@@ -16,7 +16,7 @@ import {
   replaceRecord,
   restrictExistingRecord,
   type StoredKeyState
-} from './orcad-secret-key-record'
+} from '#shared/secure-storage/orcad-secret-key-record'
 import {
   describeOrcadHostKeyGap,
   describeOrcadDisposableProfile,
@@ -28,7 +28,7 @@ import {
   deriveOrcadSealingKey,
   ORCAD_MASTER_KEY_BYTES,
   orcadSealingKeyCheck
-} from './orcad-secret-sealing'
+} from '#shared/secure-storage/orcad-secret-sealing'
 
 export type StoreState =
   | { kind: 'pending' }

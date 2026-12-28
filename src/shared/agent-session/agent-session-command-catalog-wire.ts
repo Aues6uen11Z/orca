@@ -5,6 +5,8 @@ export type AgentSessionSlashCommand = {
   /** Membership is authoritative, but this provider report did not classify the name. */
   kindUnspecified?: true
   /** Provider-authored row text; absent when the report carried names only. */
+  /** Provider-authored display label when it differs from the name. */
+  displayName?: string
   description?: string
   /** Provider-authored argument sketch, e.g. `<issue-url>`. */
   argumentHint?: string

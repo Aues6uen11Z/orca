@@ -16,6 +16,7 @@ import opencode2 from './opencode2.json'
 import pi from './pi.json'
 import primeAgent from './prime-agent.json'
 import unknownPane from './unknown-pane.json'
+import zcode from './zcode.json'
 
 export function parseAgentStateRuleFiles(files: readonly unknown[]): AgentStateRulesFile[] {
   const parsed = files.map((file, index) => {
@@ -53,7 +54,8 @@ export const RAW_BUNDLED_AGENT_STATE_RULE_FILES: readonly unknown[] = [
   opencode2,
   pi,
   primeAgent,
-  unknownPane
+  unknownPane,
+  zcode
 ]
 
 // Inline imports keep packaged/headless builds independent of resource paths.

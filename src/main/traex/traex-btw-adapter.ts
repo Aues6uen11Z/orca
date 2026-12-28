@@ -1,4 +1,4 @@
-import type { AgentSessionBtwInput } from '../../shared/agent-session/conversation-context/agent-session-btw'
+import type { AgentSessionBtwInput } from '#shared/agent-session/conversation-context/agent-session-btw'
 import type { TraexSession } from './traex-session'
 import { traexBtw } from './traex-btw'
 

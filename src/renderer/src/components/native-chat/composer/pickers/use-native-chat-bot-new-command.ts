@@ -1,17 +1,17 @@
 import { useCallback, useRef, type Dispatch, type RefObject, type SetStateAction } from 'react'
 import { translate } from '@/i18n/i18n'
-import type { NativeChatPickerItem } from '../../../../../../shared/native-chat/input/composer/native-chat-picker-items'
+import type { NativeChatPickerItem } from '#shared/native-chat/input/composer/native-chat-picker-items'
 import {
   NATIVE_CHAT_BOT_NEW_COMMAND,
   parseNativeChatBotNewDraft
-} from '../../../../../../shared/native-chat/input/commands/native-chat-bot-new-command'
+} from '#shared/native-chat/input/commands/native-chat-bot-new-command'
 import type { NativeChatStructuredComposerTransport } from '../submit/native-chat-structured-composer-transport'
 import type { NativeChatPickerState } from './use-native-chat-picker-state'
 import {
   clearNativeChatComposerDraftIfUnchanged,
   readNativeChatComposerDraft
-} from '../../drafts/native-chat-composer-draft-store'
-import { structuredAgentSessionDraftScopeKey } from '../../drafts/native-chat-draft-scope'
+} from '../../../../store/native-chat/drafts/native-chat-composer-draft-store'
+import { structuredAgentSessionDraftScopeKey } from '../../../../store/native-chat/drafts/native-chat-draft-scope'
 import {
   writeNativeChatComposerText,
   type NativeChatComposerInput

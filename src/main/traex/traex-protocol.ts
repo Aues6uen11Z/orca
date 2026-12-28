@@ -2,8 +2,8 @@ import { z } from 'zod'
 import {
   providerDiagnostic,
   type ProviderDiagnostic
-} from '../../shared/agent-session/failures/agent-session-failure'
-import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
+} from '#shared/agent-session/failures/agent-session-failure'
+import { lazyZodSchema } from '#shared/schema/lazy-zod-schema'
 
 export const traexRecordSchema = lazyZodSchema(() => z.record(z.string(), z.unknown()))
 export const traexItemSchema = lazyZodSchema(() =>

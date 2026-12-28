@@ -14,10 +14,9 @@ import {
 } from '../senders/agent-message-relation'
 import { agentMessageSender, type SenderSnapshotResolver } from '../senders/agent-message-sender'
 import { answersConversationAsk } from '../senders/conversation-ask-answer'
-import { workerMailAddress } from './structured-mail-worker-record'
 import { exposeUtcTimestamp } from '../../db/utc-timestamp'
 import type { WorkerIdentity } from '../../workers/identity/worker-identity'
-import type { BotItemOwner } from '../../../../../shared/bots/bot-item-owner'
+import type { BotItemOwner } from '../../../../../shared/bots/items/bot-item-owner'
 import {
   createRunSenderCache,
   mailNoticeMessage,
@@ -28,6 +27,7 @@ import {
   type ReportFact,
   type StructuredMailProvenanceCache
 } from './structured-mail-sender-evidence'
+import { sharedAddressSenderIndexes } from './structured-mail-sender-index'
 
 export type { MailSourceMessage, StructuredMailProvenanceCache }
 
@@ -81,7 +81,11 @@ export function structuredMailBatchSource(input: StructuredMailSourceInput): {
   const senders: AgentMessageSender[] = []
   const memberResolvers: (() => StructuredMailSourceResult)[] = []
   for (const group of groups.values()) {
-    const address = workerMailAddress(input.db, group[0]!.recorded, group[0]!.message)
+    const first = group[0]!
+    const address =
+      first.message.type === 'worker_done' && first.recorded?.remoteRunId === first.message.run_id
+        ? `dispatch:${first.recorded.dispatchId}`
+        : first.message.from_handle
     const saved = readAnswerSenderSnapshot(group[0]!.message.answer_sender_snapshot)
     const accepted = saved?.party.address === address ? saved : undefined
     const reported = group.find(({ report }) => report.kind === 'valid')?.report
@@ -270,6 +274,7 @@ export function structuredMailBatchSource(input: StructuredMailSourceInput): {
       }
     }
   }
+  const senderIndexes = sharedAddressSenderIndexes([...groups.values()])
   const from: StructuredMailSourceResult = {
     kind: 'agent',
     senders,
@@ -277,7 +282,10 @@ export function structuredMailBatchSource(input: StructuredMailSourceInput): {
       message: 'mail-notice',
       mailbox: input.mailboxHandle,
       dispatchId: input.dispatchId,
-      messages: input.batch.map(mailNoticeMessage),
+      messages: input.batch.map((message, batchIndex) => ({
+        ...mailNoticeMessage(message),
+        ...senderIndexes.get(batchIndex)
+      })),
       ...(input.itemOwner ? { itemOwner: input.itemOwner } : {})
     }
   }

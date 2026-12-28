@@ -1,10 +1,10 @@
-import type { Bot } from '../../shared/bot-types'
+import type { Bot } from '#shared/bot-types'
 import type { LarkAppCredential } from './lark-credential-store'
 import {
   ensureLarkCliProfile,
   larkCliUserAuthorized,
   requestLarkCliUserAuthorization
-} from './lark-cli-profile'
+} from '../../shared/lark/lark-cli-profile'
 import type { LarkRestClient } from './lark-rest-client'
 
 export type LarkCliProfilesDeps = {

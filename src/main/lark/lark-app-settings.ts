@@ -1,5 +1,5 @@
-import type { Bot } from '../../shared/bot-types'
-import type { LarkGroupConversationMode } from '../../shared/connector-bot-lark-contract'
+import type { Bot } from '#shared/bot-types'
+import type { LarkGroupConversationMode } from '#shared/connector-bot-lark-contract'
 
 export type LarkAppSettings = {
   defaultModel: string | null

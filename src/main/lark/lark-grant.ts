@@ -1,5 +1,6 @@
-import type { BotMember } from '../../shared/bot-types'
-import { LARK_ALL_MEMBERS, LARK_DIRECT_SOURCE } from '../../shared/bots/lark-members'
+import { errorMessage } from '#shared/errors/error-message'
+import type { BotMember } from '#shared/bot-types'
+import { LARK_ALL_MEMBERS, LARK_DIRECT_SOURCE } from '#shared/bots/lark-members'
 import type { LarkCommandDeps, LarkCommandInput } from './lark-command-types'
 import type { LarkMessageMention } from './lark-ws-events'
 
@@ -72,7 +73,7 @@ export async function grantLark(
         : member.source === 'lark' &&
           member.workspaceId === app.appId &&
           member.chatId === event.chatId
-    await deps.runtime.bots.update(bot.id, (saved) => {
+    await deps.updateBot(bot.id, (saved) => {
       const listed = saved.members.filter(inScope)
       if (revoke && !all && !direct && listed.some((person) => person.id === LARK_ALL_MEMBERS)) {
         throw new Error('本群已全员授权，先用 /revoke all 撤销全员权限，再按人授权。')
@@ -99,6 +100,6 @@ export async function grantLark(
       all ? '全群成员' : targets.map((person) => person.name).join('、')
     }`
   } catch (error) {
-    return `授权未更改：${error instanceof Error ? error.message : String(error)}`
+    return `授权未更改：${errorMessage(error)}`
   }
 }

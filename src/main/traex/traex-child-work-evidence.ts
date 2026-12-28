@@ -1,8 +1,8 @@
 import type {
   AgentChildWorkEvidence,
   AgentChildWorkLiveObservation
-} from '../../shared/agent-status/child-work/agent-status-child-work-evidence'
-import type { AgentChildWorkOutcome } from '../../shared/agent-status/child-work/agent-status-child-work'
+} from '#shared/agent-status/child-work/agent-status-child-work-evidence'
+import type { AgentChildWorkOutcome } from '#shared/agent-status/child-work/agent-status-child-work'
 
 export type TraexChildAgent = {
   id: string

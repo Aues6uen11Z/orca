@@ -1,13 +1,12 @@
+import { errorMessage } from '#shared/errors/error-message'
 import { randomUUID } from 'node:crypto'
-import type { AgentSessionOptionsResult } from '../../shared/agent-session/options/protocol/agent-session-options-result'
+import type { AgentSessionOptionsResult } from '#shared/agent-session/options/protocol/agent-session-options-result'
 import {
   createStructuredAgentSessionOperationId,
   structuredAgentSessionPayloadFingerprint
-} from '../../shared/agent-session/lifecycle/operations/structured-agent-session-mutation'
+} from '#shared/agent-session/lifecycle/operations/structured-agent-session-mutation'
 import { findLink, removeLink } from '../external-conversations/external-conversation-links'
 import { getStructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-registry'
-import { runtimeBotChats } from '../bots/bot-chat-session'
-import { mintAgentSessionOperationId } from '../runtime/orchestration/mailbox/structured-pointer/structured-pointer-operation-id'
 
 import { larkHelp, loadSummary, readLarkCommand } from './lark-command-help'
 import { grantLark } from './lark-grant'
@@ -90,12 +89,12 @@ export class LarkCommands {
       if (!sessionId || !host) {
         return '这个话题还没有开始过对话，先发一条消息再使用命令。'
       }
-      const options = await host.readOptions(sessionId, { readsWithoutModel: false })
+      const options = await host.mutations.readOptions(sessionId, { readsWithoutModel: false })
       return name === 'model'
         ? await this.model(input, sessionId, options, argument)
         : await this.status(sessionId, options)
     } catch (error) {
-      return `命令执行失败：${error instanceof Error ? error.message : String(error)}`
+      return `命令执行失败：${errorMessage(error)}`
     }
   }
 
@@ -104,7 +103,7 @@ export class LarkCommands {
     if (!externalId) {
       return null
     }
-    const linked = findLink(this.deps.runtime.requireStore(), {
+    const linked = findLink(this.deps.store(), {
       source: 'lark',
       externalId
     })
@@ -112,7 +111,7 @@ export class LarkCommands {
       return linked.link.sessionId
     }
     if (!isGroup && app.ownerOpenId && event.senderOpenId === app.ownerOpenId) {
-      return runtimeBotChats(this.deps.runtime).ensure(bot.id, 'owner')
+      return this.deps.ensureOwnerChat(bot.id)
     }
     return null
   }
@@ -126,12 +125,12 @@ export class LarkCommands {
     if (!(await runningTurn(host, sessionId))) {
       return '当前没有正在进行的任务。'
     }
-    await host.cancel(
+    await host.mutations.cancel(
       { callerKey: `lark:${input.app.appId}` },
       {
         envelope: {
           sessionId,
-          clientOperationId: mintAgentSessionOperationId(Date.now()),
+          clientOperationId: createStructuredAgentSessionOperationId(randomUUID),
           expectedRuntimeFence: host.deps.store.getConversation(sessionId)?.currentFence ?? 0,
           payloadFingerprint: structuredAgentSessionPayloadFingerprint({
             method: 'agentSession.cancel',
@@ -149,11 +148,9 @@ export class LarkCommands {
     const ownerDm = !isGroup && app.ownerOpenId === event.senderOpenId
     await this.stop(input)
     if (ownerDm) {
-      await runtimeBotChats(this.deps.runtime).reset(bot.id, 'owner')
+      await this.deps.resetOwnerChat(bot.id)
     }
-    const linked = externalId
-      ? removeLink(this.deps.runtime.requireStore(), { source: 'lark', externalId })
-      : null
+    const linked = externalId ? removeLink(this.deps.store(), { source: 'lark', externalId }) : null
     if (ownerDm) {
       return '已开始新的对话，之前的对话保留在历史记录中。'
     }
@@ -196,7 +193,7 @@ export class LarkCommands {
       return `没有找到模型「${argument}」。回复 /model 查看可用模型。`
     }
     const fence = host.deps.store.getConversation(sessionId)?.currentFence ?? 0
-    const result = await host.setOption(
+    const result = await host.mutations.setOption(
       { callerKey: `lark:${input.app.appId}` },
       {
         envelope: {

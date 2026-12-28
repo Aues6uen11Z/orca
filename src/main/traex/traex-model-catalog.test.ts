@@ -3,8 +3,8 @@ import { readTraexModelCatalog } from './traex-model-catalog'
 import {
   applyStructuredAgentSessionOptions,
   createStructuredAgentSessionOptionState
-} from '../../shared/agent-session/options/structured-agent-session-options'
-import { structuredAgentSessionOptionSnapshot } from '../../shared/agent-session/options/view/structured-agent-session-option-snapshot'
+} from '#shared/agent-session/options/structured-agent-session-options'
+import { structuredAgentSessionOptionSnapshot } from '#shared/agent-session/options/view/structured-agent-session-option-snapshot'
 
 const model = {
   id: 'load-model',

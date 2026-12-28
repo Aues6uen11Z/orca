@@ -38,6 +38,8 @@ type NativeChatSessionOptionRowsProps = {
   options: readonly SessionOptionDescriptor[]
   /** A reason already shown above the list, so a row does not repeat it. */
   shownReason: string | null
+  /** Levels on the agent's longest list, when its models are known. */
+  longestLevelCount?: number
   /** Each pending descriptor holds only its own controls. */
   pendingIds: ReadonlySet<string>
   onSet: (descriptor: SessionOptionDescriptor, value: SessionOptionValue) => void
@@ -167,7 +169,7 @@ function OptionRow(props: {
         disabled={off}
         onPressedChange={onSet}
       >
-        <Zap className="size-3" />
+        <Zap className={cn('size-3', !gone && descriptor.kind.currentValue && 'fill-current')} />
         {say('fast')}
       </Toggle>
     ) : speed && descriptor.kind.type === 'select' ? (
@@ -267,6 +269,7 @@ function OptionRow(props: {
 export function NativeChatSessionOptionRows({
   options,
   shownReason,
+  longestLevelCount,
   pendingIds,
   onSet,
   onAction,
@@ -319,6 +322,7 @@ export function NativeChatSessionOptionRows({
       gone={gone(descriptor)}
       busy={pendingIds.has(descriptor.id)}
       reason={nativeChatSessionOptionDisabledReason(descriptor.disabledReason, say)}
+      longestLevelCount={longestLevelCount}
       part={part}
       onSet={(value) => onSet(descriptor, value)}
     />
@@ -330,7 +334,7 @@ export function NativeChatSessionOptionRows({
       busy={pendingIds.has(descriptor.id)}
       className={cn(chip && 'shrink-0')}
     >
-      <div data-option-id={descriptor.id}>
+      <div data-option-id={descriptor.id} className={cn(chip && 'flex items-center')}>
         <OptionRow
           descriptor={descriptor}
           layout={chip ? 'inline' : layout}

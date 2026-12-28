@@ -8,18 +8,16 @@ import type {
   ExternalConversationBot,
   ExternalConversationLink
 } from '../../shared/connectors/external-conversation-link'
-import { refusalOf } from './external-conversation-chain'
 import { isNativeChatAgent } from '../../shared/agent-launch/permissions/agent-chat-permission-support'
 import type { StructuredAgentSessionTargetSelection } from '../../shared/agent-session/requests/structured-agent-session-send-mutation'
 import { linkedChat, type LinkableChat } from './external-conversation-chat-delivery'
 import { findLink, type ExternalConversationLinkStore } from './external-conversation-links'
 import { writeLinkFact } from './external-conversation-link-writes'
-import { isBotAgent, type Bot } from '../../shared/bot-types'
+import type { Bot } from '../../shared/bot-types'
 import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
-import { isBotItemAskChoicePostId } from '../bots/bot-item-question-origin-card'
+import { isBotItemAskChoicePostId } from '../bots/items/bot-item-question-origin-card'
 import {
   refused,
-  type ConnectorStartInput,
   type ConnectorMessage,
   type ConversationKey,
   type ConversationOpener,
@@ -48,21 +46,6 @@ export type ConversationBots = {
     choice: ConnectorChoiceRef
     asker?: ConnectorAsker
   }): Promise<Delivery | null>
-}
-
-export async function startBotChat(
-  store: ExternalConversationLinkStore,
-  bots: ConversationBots | undefined,
-  key: ConversationKey,
-  input: ConnectorStartInput
-): Promise<LinkableChat | Delivery> {
-  if (input.transportSignal?.aborted) {
-    return refused(refusalOf(input.transportSignal))
-  }
-  if (!isBotAgent(input.agent)) {
-    return refused('unsupported_agent')
-  }
-  return botChatFor(store, bots, key, input.target, input)
 }
 
 /**

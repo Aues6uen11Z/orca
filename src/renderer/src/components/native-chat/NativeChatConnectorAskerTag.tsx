@@ -4,12 +4,12 @@ import { Badge } from '@/components/ui/badge'
 import { useTranslate } from '@/i18n/use-translate'
 import { openOwnedHttpLink } from '@/lib/browser/navigation/http-link-routing'
 import { DiscordIcon } from '../icons/DiscordIcon'
-import { FeishuIcon } from '../icons/FeishuIcon'
 import { GitHubIcon } from '../icons/GitHubIcon'
 import { IMessageIcon } from '../icons/IMessageIcon'
 import { LarkIcon } from '../icons/LarkIcon'
 import { LinearIcon } from '../icons/LinearIcon'
 import { SlackIcon } from '../icons/SlackIcon'
+import { TeamsIcon } from '../icons/TeamsIcon'
 import { TelegramIcon } from '../icons/TelegramIcon'
 import { connectorAskerTagView } from '../../../../shared/connectors/connector-message-asker-view'
 import type { ConnectorMessageAsker } from '../../../../shared/connector-message-asker'
@@ -22,9 +22,9 @@ export const CONNECTOR_SOURCE_ICONS: Record<
   github: GitHubIcon,
   linear: LinearIcon,
   discord: DiscordIcon,
+  teams: TeamsIcon,
   telegram: TelegramIcon,
   lark: LarkIcon,
-  'feishu-local': FeishuIcon,
   imessage: IMessageIcon
 }
 

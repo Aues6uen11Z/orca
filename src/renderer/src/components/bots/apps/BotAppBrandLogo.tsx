@@ -30,7 +30,6 @@ import telegramLogo from '@/assets/connector-brands/telegram.svg'
 import todoistLogo from '@/assets/connector-brands/todoist.svg'
 import vercelLogo from '@/assets/connector-brands/vercel.svg'
 import zapierLogo from '@/assets/connector-brands/zapier.svg'
-import { FeishuIcon } from '../../icons/FeishuIcon'
 import { DiscordIcon } from '../../icons/DiscordIcon'
 import { GitHubIcon } from '../../icons/GitHubIcon'
 import { GoogleIcon } from '../../icons/GoogleIcon'
@@ -56,7 +55,6 @@ type BotAppBrand = {
 
 /** By connector id or BOT_MCP_APPS id; a new MCP app adds its logo here, and its tile to LOGO_TILES.brand. */
 const BRANDS: Readonly<Record<string, BotAppBrand>> = {
-  'feishu-local': { Icon: FeishuIcon },
   slack: { logo: slackLogo, Icon: SlackIcon },
   discord: { Icon: DiscordIcon },
   telegram: { logo: telegramLogo, Icon: TelegramIcon },

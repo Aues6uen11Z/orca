@@ -1,6 +1,6 @@
 import type { TraexAppServerConnection } from './traex-app-server-connection'
 import type { StructuredAgentSessionLogger } from '../native-chat/agent-session-wire/host/structured-agent-session-logger'
-import type { AgentChatPermissionChoice } from '../../shared/agent-launch/permissions/agent-chat-permission-mode'
+import type { AgentChatPermissionChoice } from '#shared/agent-launch/permissions/agent-chat-permission-mode'
 import { traexRecord } from './traex-protocol'
 
 const SETUP_TIMEOUT_MS = 60_000

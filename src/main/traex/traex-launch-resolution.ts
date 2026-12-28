@@ -1,6 +1,6 @@
-import { requireLegacyAgentSessionAccountHome } from '../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
-import { agentSessionProviderHandleChainHead } from '../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
-import type { AgentChatPermissionChoice } from '../../shared/agent-launch/permissions/agent-chat-permission-mode'
+import { requireLegacyAgentSessionAccountHome } from '#shared/agent-session/lifecycle/accounts/agent-session-account-home'
+import { agentSessionProviderHandleChainHead } from '#shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
+import type { AgentChatPermissionChoice } from '#shared/agent-launch/permissions/agent-chat-permission-mode'
 import { checkAgentCliVersion } from '../agent-launch/preflight/agent-cli-version-probe'
 import { AgentCliInstallationError } from '../native-chat/agent-launch/agent-cli-installation-error'
 import { StructuredAgentArgumentsError } from '../native-chat/agent-launch/structured-agent-arguments-error'
@@ -14,7 +14,7 @@ import type { StructuredAgentLaunchPartResolver } from '../runtime/agent-session
 import { STRUCTURED_CHILD_ENV_TO_DELETE } from '../runtime/agent-session/environment/structured-session-child-env'
 import type { ProviderProcessLaunch } from '../provider-process/provider-process-launch'
 import type { StructuredAgentModelCatalogContext } from '../runtime/agent-session/installation/structured-agent-runtime-registration-types'
-import type { AgentSessionAccountHome } from '../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
+import type { AgentSessionAccountHome } from '#shared/agent-session/lifecycle/accounts/agent-session-account-home'
 import type { ProviderSavedSessionReads } from '../native-chat/agent-session-timeline/provider-timeline-unused-conversation'
 import { providerConversationHasNoTurns } from '../native-chat/agent-session-timeline/provider-timeline-unused-conversation'
 import { withSessionMcpToolsEnv } from '../mcp-servers/session-mcp-tools'
@@ -42,7 +42,7 @@ export type TraexLaunch = ProviderProcessLaunch & {
   threadConfig?: Record<string, unknown>
 }
 
-export { traexPrivateHome } from './traex-home'
+export { traexPrivateHome } from '../ai-vault/scanners/trae/traex-home'
 
 export function resolveTraexCommand(
   env: NodeJS.ProcessEnv,
@@ -196,7 +196,7 @@ export function traexLaunchPart(deps: {
     }
     const linkedSkills = await basis.linkedSkills()
     const developerInstructions = await basis.instructions(
-      linkedSkillsSection(linkedSkills.projects, linkedSkills.projects)
+      linkedSkillsSection(linkedSkills, linkedSkills.projects)
     )
     const tools = await basis.toolServers()
     const threadConfig = botToolsThreadConfig(tools.servers)

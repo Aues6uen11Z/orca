@@ -1,7 +1,7 @@
 import type {
   ConnectorLarkDiagnosticsResult,
   ConnectorLarkResult
-} from '../../shared/connector-bot-lark-contract'
+} from '#shared/connector-bot-lark-contract'
 import { buildLarkDiagnosticsBundle } from './lark-diagnostics'
 import type { LarkHostService } from './lark-host-service'
 

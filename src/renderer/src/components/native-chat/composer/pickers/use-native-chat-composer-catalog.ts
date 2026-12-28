@@ -9,7 +9,7 @@ import { nativeChatSessionSkills } from '../../../../../../shared/native-chat/in
 import { structuredSessionSlashCommands } from '../../../../../../shared/agent-session/view/structured-agent-session-slash-menu'
 import { withNativeChatResumeCommand } from '@/components/native-chat/composer/pickers/use-native-chat-resume-command'
 import { withNativeChatSideChatRows } from '@/components/native-chat/composer/pickers/use-native-chat-side-chat-command'
-import { withNativeChatBotNewCommand } from '../../../../../../shared/native-chat/input/commands/native-chat-bot-new-command'
+import { withNativeChatBotNewCommand } from '#shared/native-chat/input/commands/native-chat-bot-new-command'
 import { useTranslate } from '@/i18n/use-translate'
 import type { NativeChatStructuredComposerTransport } from '@/components/native-chat/composer/submit/native-chat-structured-composer-transport'
 

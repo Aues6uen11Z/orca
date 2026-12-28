@@ -4,8 +4,7 @@ import { withinSessionSearchDeadline } from '../../ai-vault-search/session-searc
 import type { SessionSearchIndexerOptions } from '../../ai-vault-search/indexing/session-search-indexer-options'
 import { unavailableSessionSearchStatus } from '../../../shared/ai-vault/search/ai-vault-search-unavailable-status'
 import { parseAiVaultSearchRequest } from '../../../shared/ai-vault/search/ai-vault-search-request-parse'
-import { SessionSearchInstance } from '../../ai-vault-search/session-search-instance'
-import { SessionSearchDirectStore } from '../../ai-vault-search/storage/session-search-direct-store'
+import type { SessionSearchInstance } from '../../ai-vault-search/session-search-instance'
 import {
   sameSessionSearchRoots,
   type SessionSearchScanRoots
@@ -100,33 +99,39 @@ export class SessionScannerServiceSearch {
     }
     this.databasePath = init.databasePath
     this.roots = init.roots
-    this.instance ??= new SessionSearchInstance({
-      databasePath: init.databasePath,
-      roots: init.roots,
-      resolveRoots: this.resolveRoots,
-      recentBeforeInitialSweep: true,
-      createStore: ({ databasePath, onError, onInvalidated }) =>
-        new SessionSearchDirectStore(databasePath, onError, onInvalidated),
-      onPassStarted: (status) => {
-        if (this.activeEpoch === this.epoch) {
-          this.onSearchState?.({ idle: false, status, epoch: this.activeEpoch })
+    if (!this.instance) {
+      const [{ SessionSearchInstance }, { SessionSearchDirectStore }] = await Promise.all([
+        import('../../ai-vault-search/session-search-instance'),
+        import('../../ai-vault-search/storage/session-search-direct-store')
+      ])
+      this.instance = new SessionSearchInstance({
+        databasePath: init.databasePath,
+        roots: init.roots,
+        resolveRoots: this.resolveRoots,
+        recentBeforeInitialSweep: true,
+        createStore: ({ databasePath, onError, onInvalidated }) =>
+          new SessionSearchDirectStore(databasePath, onError, onInvalidated),
+        onPassStarted: (status) => {
+          if (this.activeEpoch === this.epoch) {
+            this.onSearchState?.({ idle: false, status, epoch: this.activeEpoch })
+          }
+        },
+        onStatusSettled: (status) => {
+          if (status.lastSweepCompletedAt !== null) {
+            this.initialSweepActive = false
+          }
+          this.coldCatchupPending = false
+          this.coldCatchupTimedOut = false
+          if (this.activeEpoch === this.epoch) {
+            this.onSearchState?.({
+              idle: isSessionSearchStatusSettled(status),
+              status,
+              epoch: this.activeEpoch
+            })
+          }
         }
-      },
-      onStatusSettled: (status) => {
-        if (status.lastSweepCompletedAt !== null) {
-          this.initialSweepActive = false
-        }
-        this.coldCatchupPending = false
-        this.coldCatchupTimedOut = false
-        if (this.activeEpoch === this.epoch) {
-          this.onSearchState?.({
-            idle: isSessionSearchStatusSettled(status),
-            status,
-            epoch: this.activeEpoch
-          })
-        }
-      }
-    })
+      })
+    }
     this.activeEpoch = epoch
     this.initialSweepActive = init.settings.enabled
     this.coldCatchupPending = init.settings.enabled

@@ -56,17 +56,3 @@ export function savedEffectiveEffort(
   const spelled = agent === 'cursor' ? CURSOR_CHAT_EFFORT_IDS.get(effort) : undefined
   return levels.has(effort) || (spelled !== undefined && levels.has(spelled)) ? effort : undefined
 }
-
-export function shownModelEffort(
-  { model, effort }: { model?: string; effort?: string },
-  current: { model?: string; effort?: string },
-  agent: string,
-  resting: Parameters<typeof savedEffectiveEffort>[2]
-): string | undefined {
-  return (
-    effort ??
-    (model === current.model
-      ? current.effort
-      : savedEffectiveEffort({ model, effort: current.effort }, agent, resting))
-  )
-}

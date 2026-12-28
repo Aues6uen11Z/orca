@@ -1,13 +1,13 @@
 // Always report available to prevent plaintext fallback; throw on seal/unseal when the key is unavailable.
-import type { SecretStore } from '../../../shared/secure-storage/secret-store'
-import { sweepStaleRecordStaging } from './orcad-secret-key-record'
+import type { SecretStore } from '#shared/secure-storage/secret-store'
+import { sweepStaleRecordStaging } from './orcad-secret-record-sweep'
 import {
   orcadSecretStatePath,
   resolveState,
   type OrcadSecretStorePrepareOptions,
   type StoreState
 } from './orcad-secret-key-resolution'
-import { openOrcadSecret, sealOrcadSecret } from './orcad-secret-sealing'
+import { openOrcadSecret, sealOrcadSecret } from '#shared/secure-storage/orcad-secret-sealing'
 import { describeOrcadHostKeyGap } from './orcad-secret-protection-gap'
 
 export type OrcadSecretStore = SecretStore & {
